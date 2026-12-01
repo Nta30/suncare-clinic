@@ -327,6 +327,16 @@ class WorkScheduleIT {
     private java.util.List<java.util.Map<String,Object>> labSlots() {
         return java.util.List.of(java.util.Map.of("workDate",periodStart,"shiftId",shiftId));
     }
+    @Test void labSundayCanBeAssignedPublishedAndCannotOverlap() throws Exception {
+        labFixture();scheduleId=labDraft();
+        var sunday=java.util.List.<java.util.Map<String,Object>>of(java.util.Map.of("workDate",periodEnd,"shiftId",shiftId));
+        mvc.perform(labAssignment(scheduleId,labStaffId,sunday)).andExpect(status().isCreated())
+            .andExpect(jsonPath("$[0].workDate").value(periodEnd.toString()));
+        mvc.perform(labAssignment(scheduleId,labStaffId,sunday)).andExpect(status().isConflict());
+        mvc.perform(post("/api/head/schedules/"+scheduleId+"/publish").header("Authorization","Bearer "+headToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PUBLISHED"));
+    }
+
     @Test void labHeadAssignsPublishesAndMultipleStaffShareRoomWithoutPriceOrSpecialty() throws Exception {
         labFixture();scheduleId=labDraft();
         mvc.perform(get("/api/head/schedules/options?departmentId="+departmentId).header("Authorization","Bearer "+headToken))

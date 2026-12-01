@@ -8,6 +8,7 @@ async function request(path, method = 'GET', body, key) {
       headers: { Accept: 'application/json', Authorization: `Bearer ${getToken()}`,
         ...(body ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(method === 'GET' ? { signal: AbortSignal.timeout(20000) } : {}),
     })
   } catch { throw new Error('Chưa nhận được phản hồi máy chủ. Hãy thử lại yêu cầu đang chờ để kiểm tra kết quả.') }
   const data = await response.json().catch(() => null)

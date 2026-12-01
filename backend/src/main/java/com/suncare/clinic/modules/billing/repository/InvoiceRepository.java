@@ -142,9 +142,11 @@ public class InvoiceRepository {
                 LEFT JOIN dbo.Service s WITH (HOLDLOCK) ON s.id=l.service_id
                 WHERE l.invoice_id=? AND l.line_type='CLS' AND (
                     o.id IS NULL OR o.encounter_id<>? OR o.service_id<>l.service_id
-                    OR o.status<>'PENDING_PAYMENT' OR o.fully_paid_at IS NOT NULL
+                    OR (l.status='ACTIVE' AND (o.status<>'PENDING_PAYMENT' OR o.fully_paid_at IS NOT NULL
                     OR o.validity_days IS NOT NULL OR o.expires_at IS NOT NULL
-                    OR o.started_at IS NOT NULL OR o.completed_at IS NOT NULL OR o.cancelled_at IS NOT NULL
+                    OR o.started_at IS NOT NULL OR o.completed_at IS NOT NULL OR o.cancelled_at IS NOT NULL))
+                    OR (l.status='CANCELLED' AND (o.status<>'CANCELLED' OR o.started_at IS NOT NULL
+                        OR l.cancel_reason<>'ORDER_CANCELLED' OR o.cancelled_at IS NULL))
                     OR p.id IS NULL OR p.service_id<>l.service_id OR p.doctor_id IS NOT NULL
                     OR p.visit_mode IS NOT NULL OR s.id IS NULL OR s.service_type<>'CLS')
                 """,Integer.class,invoiceId,encounterId)==0;

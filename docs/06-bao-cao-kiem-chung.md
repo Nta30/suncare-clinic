@@ -70,7 +70,7 @@ Khoa trong báo cáo lượt khám là Appointment.department_id; khoa CLS là C
 | AT22 | MoMo và tiền mặt đồng thời trả cùng hóa đơn | Không allocate vượt charge; MoMo thực thu thừa có request hoàn. |
 | AT23 | Order vừa trả đủ nhưng chưa đến lab | READY, có hạn 10 ngày, chưa có queue. |
 | AT24 | Lab xác nhận có mặt trong hạn | Lệnh Tiếp nhận tạo active queue ACCEPTED và Order ACCEPTED nguyên tử, đúng phòng/ca; không tạo lịch khám mới. Hai nhân viên nhận cùng một chỉ định: chỉ một thành công. Một nhân viên nhận hai chỉ định khác nhau đồng thời: cả hai thành công nếu từng chỉ định đủ điều kiện. Reload giữ người phụ trách. |
-| AT25 | Hoãn sau xếp hàng/tiếp nhận nhưng chưa STARTED, quay lại nhiều lần | Queue cũ DEFERRED, row mới khi quay lại; cùng Order/Encounter/tiền/hạn, không thu lại. |
+| AT25 | P26 tự chuyển ngày trước bắt đầu; chưa check-in hoặc đã xếp hàng/tiếp nhận; quay lại nhiều lần | Tab Chưa thực hiện chỉ gồm Order ngày trước đủ tiền/còn hạn/started_at NULL. Queue cũ DEFERRED, row mới khi tiếp nhận lại; chưa check-in không sinh queue giả. Cùng Order/Encounter/tiền/hạn, Encounter WAITING_CLS có event/audit; Lab không tự tiếp tục khám. Kiểm ngày Việt Nam, không chuyển STARTED, rollback và đua với START/tiếp nhận trùng. |
 | AT26 | Cấu hình đổi từ 10 sang 7 ngày | Order cũ giữ 10 ngày; Order trả đủ sau thay đổi dùng 7. |
 | AT27 | Bắt đầu ở expires_at−1ms, kết quả sau hạn | Cho bắt đầu, job không hủy; phát hành bình thường. |
 | AT28 | Bắt đầu tại expires_at hoặc sau hạn | Chặn bắt đầu, job/command hủy và tạo yêu cầu hoàn. |
@@ -92,7 +92,7 @@ Khoa trong báo cáo lượt khám là Appointment.department_id; khoa CLS là C
 | AT44 | Video ngắt rồi kết nối lại | Thêm participation, Encounter không tự Complete. |
 | AT45 | Retry cùng command key nhưng payload khác | Trả xung đột, không ghi bản thứ hai hoặc lộ kết quả của tài khoản khác. |
 | AT46 | Upload/thay avatar Patient và Doctor | DB chỉ lưu URL/public_id; ảnh thuộc đúng tài khoản, DB lỗi không làm mất ảnh cũ. |
-| AT47 | Lab đính kèm nhiều ảnh Cloudinary, phát hành rồi đính chính | Ảnh gắn đúng ResultVersion; không sửa/xóa asset của bản phát hành cũ, người không có quyền không đọc được ảnh. |
+| AT47 | Lab đính kèm nhiều ảnh SQL VARBINARY(MAX), phát hành rồi đính chính | Theo quyết định2026-11-29: JPG/JPEG/PNG,5 MiB/ảnh,5 ảnh/kết quả; đúng ResultVersion, chỉ upload/xóa DRAFT, CONFIRMED/PUBLISHED bất biến, người ngoài phạm vi không đọc được bytes. P40.a nghiệm thu phần ảnh DRAFT/khóa/quyền; phát hành và đính chính thuộc bước riêng, không coi toàn AT47 PASS sớm. |
 | AT48 | Truy mã Patient/Service từ invoice sau cập nhật thông tin | Mã lấy qua FK, không cột mã snapshot; tên/giá tại thời điểm phát hành vẫn giữ nguyên. |
 | AT49 | Hủy một InvoiceLine đã trả và một dòng chưa trả | Dòng CANCELLED không còn khoản phải thu, giữ amount gốc; chỉ hoàn tiền đã thu, không cần bảng giảm giá. |
 

@@ -33,6 +33,16 @@ public class LabWorkspaceController {
         return lab.counts(account,roomId);
     }
 
+    @GetMapping("/history")
+    public LabHistoryResponse history(@AuthenticationPrincipal CurrentAccountResponse account,@RequestParam(defaultValue="0") int page) {
+        return lab.history(account,page);
+    }
+
+    @GetMapping("/history/{id}")
+    public LabOrderResponse historyDetail(@AuthenticationPrincipal CurrentAccountResponse account,@PathVariable long id,@RequestParam long roomId) {
+        return lab.historyDetail(account,id,roomId);
+    }
+
     @PostMapping("/orders/{id}/accept")
     public LabOrderResponse accept(@AuthenticationPrincipal CurrentAccountResponse account,@PathVariable long id,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody LabActionRequest request) {

@@ -16,7 +16,7 @@ import {
 const field = 'min-h-11 w-full rounded-xl border border-clinical-border-strong bg-white px-3 py-2 text-sm text-clinical-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-suncare-700'
 const HISTORY_PAGE_SIZE = 5
 const emptyOptions = { departments: [], staff: [], rooms: [], specialties: [], shifts: [] }
-const dayLabels = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
+const dayLabels = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
 
 const dateAtNoon = (value) => new Date(`${value}T12:00:00Z`)
 const toDateInput = (value) => dateAtNoon(value).toISOString().slice(0, 10)
@@ -580,7 +580,7 @@ export default function DepartmentScheduleManagement({ account, onSessionExpired
   }
 
   const weekStartDate = weekStart || (selectedSchedule ? mondayOf(selectedSchedule.periodStart) : todayInSaigon())
-  const visibleDays = Array.from({ length: 6 }, (_, index) => addDays(weekStartDate, index))
+  const visibleDays = Array.from({ length: isLab ? 7 : 6 }, (_, index) => addDays(weekStartDate, index))
   const sessionRows = (isLab ? ['LAB'] : ['ONSITE', 'ONLINE']).flatMap((mode) => [
     { shiftCode: 'MORNING', label: 'Buổi sáng' },
     { shiftCode: 'AFTERNOON', label: 'Buổi chiều' },
@@ -753,7 +753,7 @@ export default function DepartmentScheduleManagement({ account, onSessionExpired
 
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <Button onClick={() => changeWeek(-1)} disabled={weekStartDate <= firstWeek} aria-label='Tuần trước'><FontAwesomeIcon icon={faArrowLeft} /> Tuần trước</Button>
-          <p className='text-center text-sm font-semibold text-clinical-ink'>{displayDate(weekStartDate)} – {displayDate(addDays(weekStartDate, 5))}</p>
+          <p className='text-center text-sm font-semibold text-clinical-ink'>{displayDate(weekStartDate)} – {displayDate(visibleDays[visibleDays.length - 1])}</p>
           <Button onClick={() => changeWeek(1)} disabled={weekStartDate >= lastWeek} aria-label='Tuần sau'>Tuần sau <FontAwesomeIcon icon={faArrowRight} /></Button>
         </div>
 
@@ -772,7 +772,7 @@ export default function DepartmentScheduleManagement({ account, onSessionExpired
           className='overflow-x-auto rounded-2xl border border-clinical-border bg-white'
         >
           <table className='w-full min-w-[72rem] table-fixed border-collapse text-left'>
-            <caption className='sr-only'>Thời khóa biểu từ thứ Hai đến thứ Bảy, nhóm riêng ca trực tiếp và trực tuyến</caption>
+            <caption className='sr-only'>{isLab ? 'Thời khóa biểu LAB từ thứ Hai đến Chủ nhật' : 'Thời khóa biểu từ thứ Hai đến thứ Bảy'}, nhóm riêng theo hình thức và ca làm việc</caption>
             <thead className='bg-suncare-50'>
               <tr>
                 <th scope='col' className='w-[12rem] min-w-[12rem] max-w-[12rem] border-b border-clinical-border px-4 py-3 text-xs font-bold uppercase tracking-wide text-clinical-muted'>Hình thức · ca</th>

@@ -1,6 +1,14 @@
 
 # SUNCARE CLINIC — SQL SCHEMA PLAN
 
+### Bổ sung V24 — kiểu nhập chỉ số CLS (2026-11-28)
+
+Thêm duy nhất ServiceAnalyte.value_type varchar(16) NOT NULL, CHECK NUMERIC/TEXT,
+không default và không sửa V1–V23. Không tạo bảng mới hoặc thay đổi ResultVersion/ResultValue.
+Seed danh mục theo P27.a bằng script riêng:72 dòng/23 LAB,55 hoạt động/17 chờ xác nhận,
+toàn bộ reference_text NULL theo quyết định chủ dự án. Cách áp dụng và manifest:
+[SERVICE_ANALYTES.md](SERVICE_ANALYTES.md). Kết quả thực tế chỉ ghi ở PROGRESS.md.
+
 ### Bổ sung V21 — dữ liệu Drug, không đổi schema (2026-11-27)
 
 V21__seed_outpatient_drug_catalog.sql thêm400 công thức generic từ FDA NDC/openFDA vào Drug V8; không bảng/cột/index mới. Giữ bản ghi hiện có bằng kiểm mã và khóa ingredient/strength/dosage_form/unit; trùng mã khác công thức thì dừng, không ghi đè. Đã kiểm trên SuncareClinicMigrationTest; main chưa chạy. Nguồn/provenance và cách cập nhật main: [DRUG_CATALOG.md](DRUG_CATALOG.md). Kết quả và trạng thái thực tế chỉ ghi ở PROGRESS.md.
@@ -345,3 +353,11 @@ V23__complete_confirmed_drug_dispensing_units.sql điền 11 dispensing_unit NUL
 Theo quyết định mới ngày2026-11-27: thuốc viên cấp phát theo viên; thuốc lỏng/bôi dùng bao gói nguồn rõ; không thêm quy đổi. Thêm dose_unit/dispensing_unit nvarchar(50) nullable vào Drug và PrescriptionItem, giữ unit cũ cho dữ liệu cũ/tương thích. Không thêm bảng, không sửa V8/V21, không update đơn đã phát hành. API mới chỉ kê thuốc active có đủ hai đơn vị và chốt hai snapshot khi lưu; đơn cũ chưa phát hành phải xác nhận lại khi lưu trước khi issue.
 
 Nguồn và11 mục cần rà soát nằm trong scripts/data/outpatient-drug-units.json; script prepare_drug_units.py đọc manifest V21 đã chốt, không tự chọn dung tích. 400 dose_unit/389 dispensing_unit/11 NULL cần rà soát; các bản ghi source đã chỉnh khác công thức/định danh hoặc ngoài manifest không bị ghi đè. Chi tiết tại DRUG_CATALOG.md; bằng chứng migrationtest/migrationmain tại PROGRESS.md.
+
+## V25 — ảnh CLS nhị phân trong SQL Server (2026-11-29)
+
+Chủ dự án thay quyết định lưu ảnh CLS: không Cloudinary, dùng FileObject.binary_data VARBINARY(MAX) nullable và ResultAttachment hiện có. Tối đa5 MiB/ảnh,5 ảnh/ResultVersion, JPG/JPEG/PNG. Không thêm bảng hoặc thay ResultVersion/Order/Queue/Service/ResultValue. FileObject tăng từ15 lên16 cột.
+
+Hai cột cloudinary_public_id/url cho phép NULL để ảnh SQL không giả metadata Cloudinary. Thay unique constraint public_id bằng unique filtered index WHERE IS NOT NULL để nhiều ảnh SQL có NULL đồng thời và vẫn giữ unique public_id cũ. CHECK phân biệt: legacy binary NULL + public_id/url khác NULL; ảnh SQL binary khác NULL + hai cột cloud NULL + IMAGE/database/MEDICAL + MIME JPEG/PNG + DATALENGTH=byte_size trong(0,5242880]. Dữ liệu Cloudinary cũ không bị đổi. Giới hạn5 ảnh là kiểm dưới khóa transaction của Backend, không chỉ ở UI.
+
+Không sửa V1–V24. SqlClinicalImageMigrationIT áp dụng V25 có chủ đích trên migrationtest, validate/replay và đối chiếu snapshot các bảng nghiệp vụ khác trước khi áp dụng main bằng tham số suncare.images.database=SuncareClinic. Profile thường và migrationmain mặc định tắt Flyway; không để IDE chạy migrationmain trong lúc phát triển. P39 avatar Cloudinary vẫn là việc riêng; P41 phải đọc metadata/bytes có kiểm quyền và chỉ PUBLISHED, không nhúng binary trong JSON.

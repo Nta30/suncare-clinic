@@ -15,6 +15,7 @@ import {
   X
 } from 'lucide-react'
 import Button from '../../components/ui/Button'
+import ClinicalOrderCancellation from './ClinicalOrderCancellation'
 import {
   createClinicalOrder,
   getClinicalOrderOptions,
@@ -80,7 +81,9 @@ export default function EncounterClinicalOrders({
   onCreated,
   onPresenceChange,
   onRemoveStep,
-  onOpenInvoices
+  onOpenInvoices,
+  results = null,
+  cancellationDisabled = false
 }) {
   const id = useId()
   const [list, setList] = useState({ loading: true, items: [] })
@@ -100,6 +103,7 @@ export default function EncounterClinicalOrders({
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [detail, setDetail] = useState(null)
+  const [cancelling, setCancelling] = useState(null)
   const sending = useRef(false)
   const form = useRef(null)
   const uncertain = drafts.some((item) => item.uncertain)
@@ -109,6 +113,13 @@ export default function EncounterClinicalOrders({
   )
   const rooms = selected?.rooms || []
   const totals = clinicalTotals(list.items)
+  const currentResults = results == null ? null : new Map(results.filter((item) => item.current).map((item) => [item.orderId, item]))
+  function reviewLabel(orderId) {
+    if (currentResults == null) return 'Chưa tải kết quả'
+    const result = currentResults.get(orderId)
+    if (!result) return 'Chưa có kết quả phát hành'
+    return `${result.review ? 'Đã review' : 'Chưa review'} · bản ${result.versionNo}`
+  }
   useEffect(() => {
     onGuardChange?.('clinical-order', dirty)
     return () => onGuardChange?.('clinical-order', false)
@@ -143,7 +154,7 @@ export default function EncounterClinicalOrders({
           }))
       })
     return () => controller.abort()
-  }, [active, encounterId, reload, onPresenceChange, onSessionExpired])
+  }, [active, encounterId, reload, results, onPresenceChange, onSessionExpired])
   useEffect(() => {
     if (!active || !writable || !expanded) return undefined
     const controller = new AbortController()
@@ -360,6 +371,9 @@ export default function EncounterClinicalOrders({
       className='min-w-0 space-y-4 rounded-xl border border-clinical-border bg-white p-3 sm:p-4'
       aria-labelledby={`${id}-title`}
     >
+      {cancelling && <ClinicalOrderCancellation key={cancelling.id} encounterId={encounterId} order={cancelling} writable={writable}
+        onSessionExpired={onSessionExpired} onGuardChange={onGuardChange} onClose={() => setCancelling(null)}
+        onChanged={() => { refresh(); onCreated?.() }} />}
       <header className='flex flex-wrap items-start justify-between gap-3'>
         <div className='flex min-w-0 items-start gap-3'>
           <span className='rounded-lg bg-clinical-leaf-soft p-2 text-clinical-success'>
@@ -410,7 +424,7 @@ export default function EncounterClinicalOrders({
             'text-clinical-warning'
           ],
           [FlaskConical, 'Đang thực hiện', inProgress, 'text-clinical-info'],
-          [CircleCheck, 'Có kết quả', null, 'text-clinical-success']
+          [CircleCheck, 'Có kết quả', currentResults?.size, 'text-clinical-success']
         ].map(([Icon, label, value, color]) => (
           <div
             key={label}
@@ -427,8 +441,7 @@ export default function EncounterClinicalOrders({
         ))}
       </dl>
       <p className='text-xs text-clinical-muted'>
-        Kết quả và đánh giá chưa khả dụng. Phòng ưu tiên chưa phải phòng thực
-        hiện chính thức.
+        Phòng ưu tiên chưa phải phòng thực hiện chính thức. Xem kết quả đã phát hành và review ở phần bên dưới.
       </p>
       {message && (
         <p
@@ -917,9 +930,14 @@ export default function EncounterClinicalOrders({
                     </Badge>
                   </td>
                   <td className='p-2 text-clinical-muted'>
-                    Chưa có dữ liệu đánh giá
+                    {reviewLabel(item.id)}
                   </td>
                   <td className='p-2'>
+                    {((writable && ['PENDING_PAYMENT', 'READY', 'QUEUED'].includes(item.status)) || item.status === 'CANCELLED') && <Button
+                      variant={item.status === 'CANCELLED' ? 'outline' : 'danger'} className='mb-2 whitespace-nowrap'
+                      disabled={dirty || locked || list.loading || Boolean(list.error) || cancellationDisabled || Boolean(cancelling)}
+                      aria-label={`${item.status === 'CANCELLED' ? 'Xem thông tin hủy' : 'Hủy chỉ định'} ${item.code}`}
+                      onClick={() => setCancelling(item)}>{item.status === 'CANCELLED' ? 'Thông tin hủy' : 'Hủy chỉ định'}</Button>}
                     <Button
                       title='Xem chi tiết chỉ định'
                       aria-label={`Xem chi tiết ${item.code}`}
@@ -970,8 +988,7 @@ export default function EncounterClinicalOrders({
               Hóa đơn: {item.invoiceCode || 'Chưa xác minh'}
             </p>
             <p>
-              Kết quả và đánh giá chưa khả dụng; chỉ định đã lập không sửa tại
-              đây.
+              {reviewLabel(item.id)}. Xem nội dung kết quả và review ở phần bên dưới; chỉ định đã lập không sửa tại đây.
             </p>
           </section>
         ))}

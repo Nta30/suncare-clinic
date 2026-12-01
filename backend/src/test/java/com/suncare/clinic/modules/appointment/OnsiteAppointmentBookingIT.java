@@ -56,6 +56,7 @@ class OnsiteAppointmentBookingIT {
     private static final String COMMAND_TYPE = "ONSITE_APPOINTMENT_BOOKING";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Saigon");
 
+    @Autowired private com.suncare.clinic.modules.clinical.service.LabCarryoverService carryover;
     @Autowired private WebApplicationContext context;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
@@ -71,6 +72,7 @@ class OnsiteAppointmentBookingIT {
     @MockitoSpyBean private com.suncare.clinic.modules.clinical.repository.ClinicalOrderRepository orderRepository;
 
     @MockitoSpyBean private com.suncare.clinic.modules.clinical.repository.LabWorkspaceRepository labRepository;
+    @MockitoSpyBean private com.suncare.clinic.modules.clinical.repository.ClinicalResultRepository resultRepository;
     private MockMvc mvc;
     private String prefix;
     private long departmentId;
@@ -183,7 +185,21 @@ class OnsiteAppointmentBookingIT {
         reset(prescriptionRepository);
         reset(orderRepository);
         reset(labRepository);
+        reset(resultRepository);
         if (prefix == null) return;
+        jdbc.update("DELETE FROM dbo.AuditEvent WHERE actor_type='SYSTEM' AND entity_type='ClinicalOrder' AND entity_id IN (SELECT id FROM dbo.ClinicalOrder WHERE service_id IN (SELECT id FROM dbo.Service WHERE code=?))",prefix+"CLS");
+        jdbc.update("DELETE FROM dbo.AuditEvent WHERE actor_type='SYSTEM' AND entity_type='Encounter' AND entity_id IN (SELECT encounter_id FROM dbo.ClinicalOrder WHERE service_id IN (SELECT id FROM dbo.Service WHERE code=?))",prefix+"CLS");
+        jdbc.update("DELETE dbo.CommandReceipt WHERE command_type IN ('CLINICAL_RESULT_DRAFT_SAVE','CLINICAL_IMAGE_UPLOAD','CLINICAL_RESULT_CONFIRMED','CLINICAL_RESULT_PUBLISHED','CLINICAL_RESULT_REVIEW') AND account_id IN (?,?)",accountIdForStaff(doctorOneId),accountIdForStaff(doctorTwoId));
+        jdbc.update("DELETE dbo.AuditEvent WHERE entity_type='ClinicalReview' AND actor_id IN (?,?)",accountIdForStaff(doctorOneId),accountIdForStaff(doctorTwoId));
+        jdbc.update("DELETE dbo.AuditEvent WHERE entity_type='ResultVersion' AND actor_id IN (?,?)",accountIdForStaff(doctorOneId),accountIdForStaff(doctorTwoId));
+        String resultIds="SELECT r.id FROM dbo.ResultVersion r JOIN dbo.ClinicalOrder o ON o.id=r.order_id JOIN dbo.Service s ON s.id=o.service_id WHERE s.code=?";
+        jdbc.update("DELETE dbo.ClinicalReview WHERE result_version_id IN ("+resultIds+")",prefix+"CLS");
+        jdbc.update("DELETE dbo.ResultAttachment WHERE result_version_id IN ("+resultIds+")",prefix+"CLS");
+        jdbc.update("DELETE dbo.FileObject WHERE delivery_type='database' AND uploaded_by IN (?,?) AND NOT EXISTS(SELECT 1 FROM dbo.ResultAttachment a WHERE a.file_id=FileObject.id)",accountIdForStaff(doctorOneId),accountIdForStaff(doctorTwoId));
+        jdbc.update("DELETE dbo.ResultValue WHERE result_version_id IN ("+resultIds+")",prefix+"CLS");
+        jdbc.update("DELETE dbo.ResultVersion WHERE id IN ("+resultIds+")",prefix+"CLS");
+        jdbc.update("DELETE dbo.ServiceAnalyte WHERE service_id IN (SELECT id FROM dbo.Service WHERE code=?)",prefix+"CLS");
+        jdbc.update("DELETE dbo.FileObject WHERE cloudinary_public_id=?",prefix+"result");
         jdbc.update("DELETE FROM dbo.ClinicalQueueEntry WHERE order_id IN (SELECT id FROM dbo.ClinicalOrder WHERE service_id IN (SELECT id FROM dbo.Service WHERE code=?))",prefix+"CLS");
         jdbc.update("DELETE FROM dbo.WorkAssignment WHERE schedule_id IN (SELECT id FROM dbo.WorkSchedule WHERE department_id=?)",labDepartmentId);
         jdbc.update("DELETE FROM dbo.WorkSchedule WHERE department_id=?",labDepartmentId);
@@ -1279,7 +1295,7 @@ class OnsiteAppointmentBookingIT {
                 .andExpect(status().isOk());
         jdbc.update("INSERT dbo.ClinicalOrder(code,encounter_id,service_id,performing_department_id,ordered_by,indication,status) VALUES (?,?,?,?,?,N'Fixture CLS','PENDING_PAYMENT')",
                 prefix + "CLS", encounterId, serviceId, departmentId, accountIdForStaff(doctorOneId));
-        mvc.perform(completeRequest(encounterId)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ENCOUNTER_CLS_NOT_SUPPORTED"));
+        mvc.perform(completeRequest(encounterId)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CLINICAL_RESULTS_NOT_REVIEWED"));
         assertEquals("IN_PROGRESS", jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?", String.class, encounterId));
         jdbc.update("DELETE dbo.ClinicalOrder WHERE encounter_id=?", encounterId);
         mvc.perform(completeRequest(encounterId)).andExpect(status().isOk());
@@ -3159,6 +3175,293 @@ class OnsiteAppointmentBookingIT {
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder labRequest(long id,String action,String token,String key,String body) {
         return post("/api/lab/orders/"+id+"/"+action).header("Authorization","Bearer "+token).header("Idempotency-Key",key).contentType(MediaType.APPLICATION_JSON).content(body);
     }
+    // P27.c uses the existing real SQL Server/P25 fixture; all added records are removed above.
+    private long resultSetup() throws Exception {
+        long id=labSetup(true)[0];
+        mvc.perform(labRequest(id,"accept",doctorToken,prefix+"accept",labBody(id,true))).andExpect(status().isOk());
+        mvc.perform(labRequest(id,"start",doctorToken,prefix+"start",labBody(id,false))).andExpect(status().isOk());
+        long service=jdbc.queryForObject("SELECT service_id FROM dbo.ClinicalOrder WHERE id=?",Long.class,id);
+        for(String[] row:new String[][]{{"N","NUMERIC","1"},{"T","TEXT","1"},{"OFF","TEXT","0"}}) {
+            jdbc.update("INSERT dbo.ServiceAnalyte(service_id,code,name,default_unit,reference_text,sort_order,is_active,value_type) VALUES (?,?,?,'test-unit',NULL,?,?,?)",
+                    service,row[0],"Fixture "+row[0],row[0].equals("N")?1:2,Integer.parseInt(row[2]),row[1]);
+        }
+        return id;
+    }
+    private long resultAnalyte(long id,String code) {
+        return jdbc.queryForObject("SELECT a.id FROM dbo.ServiceAnalyte a JOIN dbo.ClinicalOrder o ON o.service_id=a.service_id WHERE o.id=? AND a.code=?",Long.class,id,code);
+    }
+    private java.util.Map<String,Object> resultBody(long id,String version,java.util.List<?> values) {
+        var body=new java.util.HashMap<String,Object>();
+        body.put("roomId",labRoom);body.put("orderVersion",labRepository.detail(id).version());
+        body.put("version",version);body.put("description","Draft report");body.put("conclusion",null);body.put("values",values);
+        return body;
+    }
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder resultRequest(long id,String token,String key,Object body) throws Exception {
+        return put("/api/lab/orders/"+id+"/result/draft").header("Authorization","Bearer "+token)
+                .header("Idempotency-Key",key).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
+    }
+    private tools.jackson.databind.JsonNode resultSave(long id,String key,Object body) throws Exception {
+        return json.readTree(mvc.perform(resultRequest(id,doctorToken,prefix+key,body)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    @Test
+    void clinicalResultLabReloadRetrySnapshotsAndAttachmentIdentity() throws Exception {
+        long id=resultSetup(),numeric=resultAnalyte(id,"N"),text=resultAnalyte(id,"T");
+        mvc.perform(get("/api/lab/orders/"+id+"/result-config").param("roomId",""+labRoom).header("Authorization","Bearer "+doctorToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.analytes.length()").value(2))
+                .andExpect(jsonPath("$.analytes[0].valueType").value("NUMERIC")).andExpect(jsonPath("$.analytes[1].valueType").value("TEXT"));
+        mvc.perform(get("/api/lab/orders/"+id+"/result").param("roomId",""+labRoom).header("Authorization","Bearer "+doctorToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result").isEmpty());
+        var body=resultBody(id,null,java.util.List.of(java.util.Map.of("analyteId",numeric,"numericValue",new BigDecimal("12.123456")),java.util.Map.of("analyteId",text,"textValue","Negative")));
+        var first=resultSave(id,"save",body).get("result");long resultId=first.get("id").asLong();
+        resultSave(id,"save",body); // Transport retry must not add a header, values, audit or receipt.
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ResultVersion WHERE order_id=?",Integer.class,id));
+        assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ResultValue WHERE result_version_id=?",Integer.class,resultId));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditEvent WHERE entity_type='ResultVersion' AND entity_id=?",Integer.class,resultId));
+        long file=jdbc.queryForObject("INSERT dbo.FileObject(cloudinary_public_id,url,resource_type,delivery_type,original_name,media_type,byte_size,uploaded_by,access_class,status) OUTPUT INSERTED.id VALUES (?,'https://example.invalid/test','IMAGE','authenticated','fixture.png','image/png',0,?,'MEDICAL','ACTIVE')",Long.class,prefix+"result",accountIdForStaff(doctorOneId));
+        jdbc.update("INSERT dbo.ResultAttachment(result_version_id,file_id) VALUES (?,?)",resultId,file);
+        jdbc.update("UPDATE dbo.ServiceAnalyte SET name='Changed catalog',default_unit='changed',reference_text='Unconfirmed fixture note' WHERE id=?",numeric);
+        var update=resultBody(id,first.get("version").asText(),java.util.List.of(java.util.Map.of("analyteId",numeric,"numericValue",new BigDecimal("13"))));
+        var second=resultSave(id,"update",update).get("result");
+        assertEquals(resultId,second.get("id").asLong());assertEquals(first.get("values").get(0).get("id").asLong(),second.get("values").get(0).get("id").asLong());
+        assertEquals("Fixture N",second.get("values").get(0).get("analyteName").asText());
+        assertEquals("test-unit",second.get("values").get(0).get("unit").asText());assertTrue(second.get("values").get(0).get("referenceText").isNull());
+        assertTrue(second.get("values").get(0).get("abnormalFlag").isNull());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ResultAttachment WHERE result_version_id=? AND file_id=?",Integer.class,resultId,file));
+        mvc.perform(get("/api/lab/orders/"+id+"/result").param("roomId",""+labRoom).header("Authorization","Bearer "+doctorToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.id").value(resultId)).andExpect(jsonPath("$.result.values.length()").value(1))
+                .andExpect(jsonPath("$.result.values[0].numericValue").value(13)).andExpect(jsonPath("$.result.status").value("DRAFT"));
+        assertEquals("IN_PROGRESS",labRepository.detail(id).status());
+        assertEquals("STARTED",jdbc.queryForObject("SELECT status FROM dbo.ClinicalQueueEntry WHERE order_id=?",String.class,id));
+    }
+
+    @Test
+    void clinicalResultImagingAndPartialTextReports() throws Exception {
+        long id=resultSetup();
+        var first=resultSave(id,"partial",resultBody(id,null,java.util.List.of())).get("result");
+        jdbc.update("UPDATE dbo.Service SET result_type='IMAGING' WHERE id=(SELECT service_id FROM dbo.ClinicalOrder WHERE id=?)",id);
+        mvc.perform(get("/api/lab/orders/"+id+"/result-config").param("roomId",""+labRoom).header("Authorization","Bearer "+doctorToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resultType").value("IMAGING")).andExpect(jsonPath("$.analytes").isEmpty());
+        var body=resultBody(id,first.get("version").asText(),java.util.List.of());body.put("description","Imaging description");body.put("conclusion","Imaging conclusion");
+        var saved=resultSave(id,"imaging",body).get("result");assertEquals("Imaging conclusion",saved.get("conclusion").asText());
+        mvc.perform(get("/api/lab/orders/"+id+"/result").param("roomId",""+labRoom).header("Authorization","Bearer "+doctorToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.description").value("Imaging description"));
+        body.put("version",saved.get("version").asText());body.put("values",java.util.List.of(java.util.Map.of("analyteId",resultAnalyte(id,"N"),"numericValue",1)));
+        mvc.perform(resultRequest(id,doctorToken,prefix+"badimage",body)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("IMAGING_VALUES_NOT_ALLOWED"));
+    }
+
+    @Test
+    void clinicalResultRejectsInvalidTypesForeignInactiveDuplicatesAndPrecision() throws Exception {
+        long id=resultSetup(),n=resultAnalyte(id,"N"),t=resultAnalyte(id,"T"),off=resultAnalyte(id,"OFF");
+        long foreign=jdbc.queryForObject("SELECT TOP 1 a.id FROM dbo.ServiceAnalyte a WHERE a.service_id<>(SELECT service_id FROM dbo.ClinicalOrder WHERE id=?)",Long.class,id);
+        var invalid=java.util.List.of(
+            java.util.List.of(java.util.Map.of("analyteId",n,"textValue","12")),
+            java.util.List.of(java.util.Map.of("analyteId",t,"numericValue",12)),
+            java.util.List.of(java.util.Map.of("analyteId",t,"textValue","   ")),
+            java.util.List.of(java.util.Map.of("analyteId",n,"numericValue",12,"textValue","both")),
+            java.util.List.of(java.util.Map.of("analyteId",n)),
+            java.util.List.of(java.util.Map.of("analyteId",off,"textValue","inactive")),
+            java.util.List.of(java.util.Map.of("analyteId",foreign,"numericValue",12)),
+            java.util.List.of(java.util.Map.of("analyteId",n,"numericValue",12),java.util.Map.of("analyteId",n,"numericValue",13)),
+            java.util.List.of(java.util.Map.of("analyteId",n,"numericValue",new BigDecimal("1.1234567"))),
+            java.util.List.of(java.util.Map.of("analyteId",n,"numericValue",new BigDecimal("1000000000000"))),
+            java.util.List.of(java.util.Map.of("analyteId",n,"numericValue","<0.1")),
+            java.util.List.of(java.util.Map.of("analyteId",t,"textValue","x".repeat(1001))));
+        int i=0;for(var values:invalid) mvc.perform(resultRequest(id,doctorToken,prefix+"invalid"+(i++),resultBody(id,null,values))).andExpect(status().isBadRequest());
+        var bad=resultBody(id,null,java.util.List.of());bad.put("orderVersion","bad");
+        mvc.perform(resultRequest(id,doctorToken,prefix+"badversion",bad)).andExpect(status().isBadRequest());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ResultVersion WHERE order_id=?",Integer.class,id));
+    }
+
+    @Test
+    void clinicalResultScopeRoleRoomShiftAndRoomServiceGuards() throws Exception {
+        long id=resultSetup();var body=resultBody(id,null,java.util.List.of());
+        mvc.perform(get("/api/lab/orders/"+id+"/result").param("roomId",""+labRoom)).andExpect(status().isUnauthorized());
+        mvc.perform(resultRequest(id,patientOneToken,prefix+"patient",body)).andExpect(status().isForbidden());
+        mvc.perform(resultRequest(id,doctorTwoToken,prefix+"other",body)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/lab/orders/"+id+"/result-config").param("roomId",""+labRoom).header("Authorization","Bearer "+doctorTwoToken)).andExpect(status().isNotFound());
+        body.put("roomId",99999999);
+        mvc.perform(resultRequest(id,doctorToken,prefix+"room",body)).andExpect(status().isNotFound());body.put("roomId",labRoom);
+        jdbc.update("UPDATE dbo.RoomService SET is_active=0 WHERE room_id=?",labRoom);
+        mvc.perform(resultRequest(id,doctorToken,prefix+"unsupported",body)).andExpect(status().isConflict());
+        jdbc.update("UPDATE dbo.RoomService SET is_active=1 WHERE room_id=?",labRoom);
+        jdbc.update("UPDATE dbo.WorkAssignment SET ends_at=DATEADD(second,-1,SYSUTCDATETIME()) WHERE staff_id=? AND room_id=?",doctorOneId,labRoom);
+        mvc.perform(resultRequest(id,doctorToken,prefix+"shift",body)).andExpect(status().isConflict());
+        mvc.perform(get("/api/lab/orders/"+id+"/result").param("roomId",""+labRoom).header("Authorization","Bearer "+doctorToken)).andExpect(status().isOk());
+        jdbc.update("DELETE dbo.AccountRole WHERE account_id=? AND role_id=(SELECT id FROM dbo.Role WHERE code='LAB_STAFF')",accountIdForStaff(doctorOneId));
+        mvc.perform(resultRequest(id,doctorToken,prefix+"revoked",body)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void clinicalResultRequiresStartButAllowsSavingAfterDeadline() throws Exception {
+        long id=labSetup(true)[0];
+        mvc.perform(labRequest(id,"accept",doctorToken,prefix+"accept",labBody(id,true))).andExpect(status().isOk());
+        mvc.perform(resultRequest(id,doctorToken,prefix+"early",resultBody(id,null,java.util.List.of()))).andExpect(status().isConflict());
+        mvc.perform(labRequest(id,"start",doctorToken,prefix+"start",labBody(id,false))).andExpect(status().isOk());
+        jdbc.update("UPDATE dbo.ClinicalOrder SET fully_paid_at=DATEADD(day,-11,SYSUTCDATETIME()),started_at=DATEADD(day,-2,SYSUTCDATETIME()),expires_at=DATEADD(day,-1,SYSUTCDATETIME()) WHERE id=?",id);
+        resultSave(id,"late",resultBody(id,null,java.util.List.of()));
+        jdbc.update("UPDATE dbo.ClinicalQueueEntry SET status='DONE',closed_at=SYSUTCDATETIME() WHERE order_id=?",id);
+        var current=resultRepository.latest(id);
+        mvc.perform(resultRequest(id,doctorToken,prefix+"donequeue",resultBody(id,current.version(),java.util.List.of()))).andExpect(status().isConflict());
+    }
+
+    @Test
+    void clinicalResultOptimisticVersionsIdempotencyAndImmutableStatuses() throws Exception {
+        long id=resultSetup();var body=resultBody(id,null,java.util.List.of());
+        var saved=resultSave(id,"first",body).get("result");
+        mvc.perform(resultRequest(id,doctorToken,prefix+"duplicate",body)).andExpect(status().isConflict());
+        body.put("description","different");
+        mvc.perform(resultRequest(id,doctorToken,prefix+"first",body)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+        var update=resultBody(id,saved.get("version").asText(),java.util.List.of());resultSave(id,"second",update);
+        mvc.perform(resultRequest(id,doctorToken,prefix+"stale",update)).andExpect(status().isConflict());
+        update.put("version",resultRepository.latest(id).version());jdbc.update("UPDATE dbo.ClinicalOrder SET indication='Concurrent change' WHERE id=?",id);
+        mvc.perform(resultRequest(id,doctorToken,prefix+"staleorder",update)).andExpect(status().isConflict());
+        for(String state:java.util.List.of("CONFIRMED","PUBLISHED")) {
+            jdbc.update("UPDATE dbo.ResultVersion SET status=?,confirmed_by=?,confirmed_at=SYSUTCDATETIME(),published_by=?,published_at=SYSUTCDATETIME() WHERE order_id=?",state,accountIdForStaff(doctorOneId),accountIdForStaff(doctorOneId),id);
+            mvc.perform(resultRequest(id,doctorToken,prefix+state,resultBody(id,resultRepository.latest(id).version(),java.util.List.of())))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESULT_NOT_DRAFT"));
+        }
+    }
+
+    @Test
+    void clinicalResultRollsBackHeaderValuesAndReceiptOnFailure() throws Exception {
+        long id=resultSetup();var body=resultBody(id,null,java.util.List.of(java.util.Map.of("analyteId",resultAnalyte(id,"N"),"numericValue",1)));
+        doThrow(new IllegalStateException("P27 audit fault")).when(resultRepository).record(anyLong(),anyLong(),anyString(),anyString(),org.mockito.ArgumentMatchers.anyBoolean(),org.mockito.ArgumentMatchers.any());
+        assertThrows(Exception.class,()->mvc.perform(resultRequest(id,doctorToken,prefix+"rollback",body)));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ResultVersion WHERE order_id=?",Integer.class,id));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.CommandReceipt WHERE idempotency_key=?",Integer.class,prefix+"rollback"));
+        reset(resultRepository);var first=resultSave(id,"rollback",body).get("result");
+        var update=resultBody(id,first.get("version").asText(),java.util.List.of());
+        doThrow(new IllegalStateException("P27 update audit fault")).when(resultRepository).record(anyLong(),anyLong(),anyString(),anyString(),org.mockito.ArgumentMatchers.anyBoolean(),org.mockito.ArgumentMatchers.any());
+        assertThrows(Exception.class,()->mvc.perform(resultRequest(id,doctorToken,prefix+"rollback2",update)));
+        reset(resultRepository);assertEquals(first.get("version").asText(),resultRepository.latest(id).version());assertEquals(1,resultRepository.latest(id).values().size());
+    }
+
+    @Test
+    void clinicalResultConcurrentCreationUsesIndependentSqlConnections() throws Exception {
+        long id=resultSetup();var body=resultBody(id,null,java.util.List.of());
+        var barrier=new java.util.concurrent.CyclicBarrier(2);var connections=java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+        org.mockito.Mockito.doAnswer(invocation->{connections.add(jdbc.queryForObject("SELECT @@SPID",Integer.class));barrier.await(15,java.util.concurrent.TimeUnit.SECONDS);return invocation.callRealMethod();}).when(labRepository).encounterId(id);
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var a=pool.submit(()->mvc.perform(resultRequest(id,doctorToken,prefix+"raceA",body)).andReturn().getResponse().getStatus());
+            var b=pool.submit(()->mvc.perform(resultRequest(id,doctorToken,prefix+"raceB",body)).andReturn().getResponse().getStatus());
+            var statuses=new java.util.ArrayList<>(java.util.List.of(a.get(25,java.util.concurrent.TimeUnit.SECONDS),b.get(25,java.util.concurrent.TimeUnit.SECONDS)));java.util.Collections.sort(statuses);
+            assertEquals(java.util.List.of(200,409),statuses);assertEquals(2,connections.size());
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ResultVersion WHERE order_id=?",Integer.class,id));
+        } finally {pool.shutdownNow();reset(labRepository);}
+    }
+
+    private void previousLabDay(long id) {
+        jdbc.update("UPDATE dbo.ClinicalOrder SET created_at=DATEADD(day,-1,SYSUTCDATETIME()) WHERE id=?",id);
+        jdbc.update("UPDATE dbo.ClinicalQueueEntry SET checked_in_at=DATEADD(day,-1,SYSUTCDATETIME()),accepted_at=DATEADD(day,-1,SYSUTCDATETIME()) WHERE order_id=? AND status IN ('WAITING','ACCEPTED')",id);
+    }
+
+    @Test
+    void labCarryoverReturnRepeatedlyPreservesOrderEncounterPaymentAndDeadline() throws Exception {
+        long id=labSetup(true)[0];
+        long encounter=labRepository.encounterId(id);
+        var original=jdbc.queryForMap("SELECT encounter_id,fully_paid_at,validity_days,expires_at FROM dbo.ClinicalOrder WHERE id=?",id);
+        int payments=jdbc.queryForObject("SELECT COUNT(*) FROM dbo.PaymentAllocation pa JOIN dbo.InvoiceLine l ON l.id=pa.invoice_line_id WHERE l.order_id=?",Integer.class,id);
+        for(int round=0;round<2;round++) {
+            mvc.perform(labRequest(id,"accept",doctorToken,prefix+"before"+round,labBody(id,true))).andExpect(status().isOk());
+            previousLabDay(id);
+            carryover.refresh(labRoom);
+            assertEquals("READY",labRepository.detail(id).status());
+            assertTrue(labRepository.detail(id).pending());
+            assertEquals("WAITING_CLS",jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?",String.class,encounter));
+            assertEquals(round+1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status='DEFERRED' AND closed_at IS NOT NULL",Integer.class,id));
+            carryover.refresh(labRoom);
+            assertEquals(round+1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=?",Integer.class,id));
+        }
+        String body=labBody(id,true);
+        mvc.perform(labRequest(id,"accept",doctorTwoToken,prefix+"return",body)).andExpect(status().isOk()).andExpect(jsonPath("$.pending").value(false));
+        mvc.perform(labRequest(id,"accept",doctorTwoToken,prefix+"return",body)).andExpect(status().isOk());
+        mvc.perform(labRequest(id,"accept",doctorToken,prefix+"duplicate",labBody(id,true))).andExpect(status().isConflict());
+        assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=?",Integer.class,id));
+        assertEquals(original,jdbc.queryForMap("SELECT encounter_id,fully_paid_at,validity_days,expires_at FROM dbo.ClinicalOrder WHERE id=?",id));
+        assertEquals(payments,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.PaymentAllocation pa JOIN dbo.InvoiceLine l ON l.id=pa.invoice_line_id WHERE l.order_id=?",Integer.class,id));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.EncounterEvent WHERE encounter_id=? AND to_status='WAITING_CLS'",Integer.class,encounter));
+        mvc.perform(labRequest(id,"start",doctorTwoToken,prefix+"returnStart",labBody(id,false))).andExpect(status().isOk());
+        assertEquals("WAITING_CLS",jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?",String.class,encounter));
+    }
+
+    @Test
+    void labCarryoverDoesNotMoveStartedExpiredUnpaidOrTodayOrders() throws Exception {
+        long[] ids=labSetup(true);
+        mvc.perform(labRequest(ids[0],"accept",doctorToken,prefix+"accept",labBody(ids[0],true))).andExpect(status().isOk());
+        mvc.perform(labRequest(ids[0],"start",doctorToken,prefix+"start",labBody(ids[0],false))).andExpect(status().isOk());
+        previousLabDay(ids[0]);
+        carryover.refresh(labRoom);
+        assertEquals("IN_PROGRESS",labRepository.detail(ids[0]).status());
+        assertFalse(labRepository.detail(ids[0]).pending());
+        assertFalse(labRepository.detail(ids[1]).pending());
+        previousLabDay(ids[1]);
+        jdbc.update("UPDATE dbo.InvoiceLine SET status='CANCELLED',cancelled_at=SYSUTCDATETIME(),cancel_reason='ORDER_CANCELLED' WHERE order_id=?",ids[1]);
+        carryover.refresh(labRoom);
+        mvc.perform(get("/api/lab/orders?roomId="+labRoom).header("Authorization","Bearer "+doctorTwoToken)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        jdbc.update("UPDATE dbo.InvoiceLine SET status='ACTIVE',cancelled_at=NULL,cancel_reason=NULL WHERE order_id=?",ids[1]);
+        jdbc.update("UPDATE dbo.ClinicalOrder SET fully_paid_at=DATEADD(day,-11,SYSUTCDATETIME()),expires_at=DATEADD(day,-1,SYSUTCDATETIME()) WHERE id=?",ids[1]);
+        carryover.refresh(labRoom);
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=?",Integer.class,ids[1]));
+        mvc.perform(get("/api/lab/orders?roomId="+labRoom).header("Authorization","Bearer "+doctorTwoToken)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void labCarryoverUnqueuedPreviousDayAndRollbackAreAtomic() throws Exception {
+        long[] ids=labSetup(true);long id=ids[0];
+        mvc.perform(labRequest(id,"accept",doctorToken,prefix+"accept",labBody(id,true))).andExpect(status().isOk());
+        previousLabDay(id);
+        previousLabDay(ids[1]);
+        org.mockito.Mockito.doAnswer(call->{call.callRealMethod();throw new IllegalStateException("P26 audit rollback");})
+            .when(labRepository).carryover(org.mockito.ArgumentMatchers.eq(id),anyLong(),org.mockito.ArgumentMatchers.any());
+        assertThrows(Exception.class,()->carryover.refresh(labRoom));
+        assertEquals("IN_PROGRESS",jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?",String.class,labRepository.encounterId(id)));
+        assertEquals("ACCEPTED",labRepository.detail(id).status());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status='DEFERRED'",Integer.class,id));
+        reset(labRepository);
+        mvc.perform(get("/api/lab/orders?roomId="+labRoom).header("Authorization","Bearer "+doctorToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == "+id+")].pending").value(org.hamcrest.Matchers.contains(true)));
+        assertEquals("WAITING_CLS",jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?",String.class,labRepository.encounterId(id)));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=?",Integer.class,ids[1]));
+    }
+
+    @Test
+    void labCarryoverUsesVietnamMidnightRatherThanUtcDate() throws Exception {
+        long id=labSetup(true)[0];
+        var midnight=labRepository.now().toInstant(java.time.ZoneOffset.UTC).atZone(BUSINESS_ZONE)
+            .toLocalDate().atStartOfDay(BUSINESS_ZONE).withZoneSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime();
+        jdbc.update("UPDATE dbo.ClinicalOrder SET created_at=? WHERE id=?",midnight,id);
+        assertFalse(labRepository.detail(id).pending());
+        jdbc.update("UPDATE dbo.ClinicalOrder SET created_at=? WHERE id=?",midnight.minusNanos(1000000),id);
+        assertTrue(labRepository.detail(id).pending());
+        carryover.refresh(labRoom);
+        assertEquals("WAITING_CLS",jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?",String.class,labRepository.encounterId(id)));
+    }
+
+    @Test
+    void labCarryoverRacesStartAcrossIndependentSqlSessions() throws Exception {
+        long id=labSetup(true)[0];
+        mvc.perform(labRequest(id,"accept",doctorToken,prefix+"accept",labBody(id,true))).andExpect(status().isOk());
+        previousLabDay(id);
+        String body=labBody(id,false);
+        var sessions=java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+        var barrier=new java.util.concurrent.CyclicBarrier(2);
+        org.mockito.Mockito.doAnswer(call->{sessions.add(jdbc.queryForObject("SELECT @@SPID",Integer.class));barrier.await(15,java.util.concurrent.TimeUnit.SECONDS);return call.callRealMethod();})
+            .when(labRepository).encounterId(anyLong());
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        try {
+            var start=pool.submit(()->mvc.perform(labRequest(id,"start",doctorToken,prefix+"raceStart",body)).andReturn().getResponse().getStatus());
+            var rollover=pool.submit(()->{carryover.refresh(labRoom);return true;});
+            int code=start.get(30,java.util.concurrent.TimeUnit.SECONDS);
+            assertTrue(rollover.get(30,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(2,sessions.size());
+            assertEquals(409,code);
+            assertEquals("READY",labRepository.detail(id).status());
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status='DEFERRED'",Integer.class,id));
+        } finally {pool.shutdownNow();reset(labRepository);}
+    }
+
     @Test
     void labAcceptStartReloadAndReplayPreserveAssignment() throws Exception {
         long[] orders=labSetup(true); long id=orders[0];

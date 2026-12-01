@@ -17,8 +17,9 @@ import java.util.List;
 public class LabWorkspaceService {
     private final LabWorkspaceRepository lab;
     private final InvoiceRepository commands;
-    public LabWorkspaceService(LabWorkspaceRepository lab,InvoiceRepository commands) {
-        this.lab=lab; this.commands=commands;
+    private final LabCarryoverService carryover;
+    public LabWorkspaceService(LabWorkspaceRepository lab,InvoiceRepository commands,LabCarryoverService carryover) {
+        this.lab=lab; this.commands=commands; this.carryover=carryover;
     }
 
     private long staff(CurrentAccountResponse account) {
@@ -34,12 +35,14 @@ public class LabWorkspaceService {
     public List<LabOrderResponse> queue(CurrentAccountResponse account,long roomId) {
         long staffId=staff(account);
         boolean duty=lab.assignments(staffId,true).stream().anyMatch(a->a.roomId()==roomId);
+        if(duty) carryover.refresh(roomId);
         return lab.queue(staffId,roomId,duty);
     }
 
     public java.util.Map<String,Integer> counts(CurrentAccountResponse account,long roomId) {
         long staffId=staff(account);
         if(lab.assignments(staffId,true).stream().noneMatch(a->a.roomId()==roomId)) return java.util.Map.of();
+        carryover.refresh(roomId);
         var counts=lab.counts(roomId);
         counts.put("READY",(int)lab.queue(staffId,roomId,true).stream().filter(o->"READY".equals(o.status())).count());
         return counts;
@@ -55,6 +58,17 @@ public class LabWorkspaceService {
                 || !lab.supports(id,roomId) || !"READY".equals(order.status()) || !order.paid()
                 || order.expiresAt()==null || !java.time.Instant.parse(order.expiresAt()).isAfter(java.time.Instant.now()))
             throw notFound();
+        return order;
+    }
+
+    public com.suncare.clinic.modules.clinical.dto.LabHistoryResponse history(CurrentAccountResponse account,int page) {
+        if(page<0 || page>100000) throw new ApiException(HttpStatus.BAD_REQUEST,"INVALID_PAGE","Trang lịch sử không hợp lệ.");
+        return lab.history(staff(account),page);
+    }
+
+    public LabOrderResponse historyDetail(CurrentAccountResponse account,long id,long roomId) {
+        var order=lab.historyDetail(staff(account),id,roomId);
+        if(order==null) throw notFound();
         return order;
     }
 
@@ -92,10 +106,14 @@ public class LabWorkspaceService {
             throw conflict("LAB_ORDER_EXPIRED","Chỉ định đã hết hạn thực hiện.");
         if(start) {
             if(!"ACCEPTED".equals(order.status())) throw conflict("LAB_STATE_CONFLICT","Chỉ định không còn ở trạng thái đã tiếp nhận.");
+            if(order.acceptedAt()==null || java.time.Instant.parse(order.acceptedAt())
+                    .atZone(java.time.ZoneId.of("Asia/Saigon")).toLocalDate().isBefore(
+                        now.toInstant(java.time.ZoneOffset.UTC).atZone(java.time.ZoneId.of("Asia/Saigon")).toLocalDate()))
+                throw conflict("LAB_REACCEPT_REQUIRED","Lượt tiếp nhận thuộc ngày trước. Hãy tải lại và tiếp nhận lại khi bệnh nhân có mặt.");
             lab.start(id,account.accountId(),now);
         } else {
             if(!request.patientPresent()) throw new ApiException(HttpStatus.BAD_REQUEST,"PATIENT_NOT_PRESENT","Cần xác nhận đúng bệnh nhân và bệnh nhân đã có mặt.");
-            if(!"READY".equals(order.status()) || order.acceptedBy()!=null)
+            if(!"READY".equals(order.status()) || order.acceptedBy()!=null || order.startedAt()!=null)
                 throw conflict("LAB_STATE_CONFLICT","Chỉ định đã được tiếp nhận hoặc không còn sẵn sàng.");
             lab.accept(id,request.roomId(),account.accountId(),staffId,now);
         }

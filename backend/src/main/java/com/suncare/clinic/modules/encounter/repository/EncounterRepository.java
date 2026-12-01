@@ -21,6 +21,14 @@ public class EncounterRepository {
                 (rs, n) -> rs.getLong(1), encounterId).stream().findFirst().orElse(null);
     }
 
+    public boolean activeDoctor(long accountId, long staffId) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.Account a JOIN dbo.Staff s ON s.id=a.staff_id
+                JOIN dbo.AccountRole ar ON ar.account_id=a.id JOIN dbo.Role r ON r.id=ar.role_id
+                WHERE a.id=? AND s.id=? AND a.status='ACTIVE' AND s.is_active=1 AND r.code='DOCTOR'
+                """, Integer.class, accountId, staffId) > 0;
+    }
+
     public long patientId(long appointmentId) {
         return jdbc.queryForObject("SELECT patient_id FROM dbo.Appointment WHERE id = ?", Long.class, appointmentId);
     }
@@ -96,9 +104,41 @@ public class EncounterRepository {
 
     public record Appointment(long patientId, String status, String visitMode) {}
 
-    public boolean hasOrders(long encounterId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrder WITH (UPDLOCK,HOLDLOCK) WHERE encounter_id=?",
-                Integer.class, encounterId) > 0;
+    public boolean clinicalResultsReviewed(long encounterId) {
+        var orders = jdbc.query("""
+                SELECT id,status FROM dbo.ClinicalOrder WITH (UPDLOCK,HOLDLOCK)
+                WHERE encounter_id=? ORDER BY id
+                """, (rs, n) -> new ClinicalOrder(rs.getLong("id"), rs.getString("status")), encounterId);
+        for (var order : orders) {
+            if ("CANCELLED".equals(order.status())) continue;
+            if (!"COMPLETED".equals(order.status())) return false;
+            // A draft successor does not hide the latest published version.
+            var results = jdbc.query("""
+                    SELECT TOP (1) id FROM dbo.ResultVersion WITH (UPDLOCK,HOLDLOCK)
+                    WHERE order_id=? AND status='PUBLISHED' ORDER BY version_no DESC
+                    """, (rs, n) -> rs.getLong(1), order.id());
+            if (results.isEmpty()) return false;
+            if (jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM dbo.ClinicalReview WITH (UPDLOCK,HOLDLOCK)
+                    WHERE encounter_id=? AND result_version_id=?
+                    """, Integer.class, encounterId, results.getFirst()) == 0) return false;
+        }
+        return true;
+    }
+
+    public void resume(long encounterId, long actorId) {
+        jdbc.update("""
+                UPDATE dbo.Encounter SET status='IN_PROGRESS',updated_at=SYSUTCDATETIME()
+                WHERE id=? AND status='WAITING_CLS'
+                """, encounterId);
+        jdbc.update("""
+                INSERT dbo.EncounterEvent(encounter_id,from_status,to_status,actor_id,occurred_at)
+                VALUES (?,'WAITING_CLS','IN_PROGRESS',?,SYSUTCDATETIME())
+                """, encounterId, actorId);
+        jdbc.update("""
+                INSERT dbo.AuditEvent(actor_id,actor_type,action,entity_type,entity_id,occurred_at,correlation_id)
+                VALUES (?,'USER','ENCOUNTER_RESUMED','Encounter',?,SYSUTCDATETIME(),?)
+                """, actorId, encounterId, UUID.randomUUID().toString());
     }
 
     public boolean hasFinalDiagnosis(long encounterId) {
@@ -112,8 +152,12 @@ public class EncounterRepository {
     }
 
     public boolean billingSettled(long encounterId) {
-        var invoices = jdbc.query("SELECT id,status FROM dbo.Invoice WITH (UPDLOCK,HOLDLOCK) WHERE encounter_id=? ORDER BY id",
-                (rs, n) -> new Invoice(rs.getLong("id"), rs.getString("status")), encounterId);
+        var invoices = jdbc.query("""
+                SELECT id,status FROM dbo.Invoice WITH (UPDLOCK,HOLDLOCK)
+                WHERE encounter_id=? OR hold_id=(SELECT a.hold_id FROM dbo.Appointment a
+                    JOIN dbo.Encounter e ON e.appointment_id=a.id WHERE e.id=?) ORDER BY id
+                """,
+                (rs, n) -> new Invoice(rs.getLong("id"), rs.getString("status")), encounterId, encounterId);
         boolean examination = false;
         for (var invoice : invoices) {
             if ("VOID".equals(invoice.status())) continue;
@@ -121,7 +165,11 @@ public class EncounterRepository {
             var lines = jdbc.query("""
                     SELECT l.id,l.line_type,l.amount,
                         COALESCE((SELECT SUM(pa.amount) FROM dbo.PaymentAllocation pa WITH (UPDLOCK,HOLDLOCK)
-                                  WHERE pa.invoice_line_id=l.id),0) AS allocated
+                                  WHERE pa.invoice_line_id=l.id),0)
+                        - COALESCE((SELECT SUM(f.amount) FROM dbo.PaymentAllocation pa WITH (UPDLOCK,HOLDLOCK)
+                                    JOIN dbo.RefundRequest rr WITH (UPDLOCK,HOLDLOCK) ON rr.allocation_id=pa.id
+                                    JOIN dbo.Refund f WITH (UPDLOCK,HOLDLOCK) ON f.request_id=rr.id
+                                    WHERE pa.invoice_line_id=l.id),0) AS allocated
                     FROM dbo.InvoiceLine l WITH (UPDLOCK,HOLDLOCK)
                     WHERE l.invoice_id=? AND l.status='ACTIVE' ORDER BY l.id
                     """, (rs, n) -> new PaidLine(rs.getString("line_type"),
@@ -165,5 +213,6 @@ public class EncounterRepository {
     }
 
     private record Invoice(long id, String status) {}
+    private record ClinicalOrder(long id, String status) {}
     private record PaidLine(String type, java.math.BigDecimal amount, java.math.BigDecimal allocated) {}
 }

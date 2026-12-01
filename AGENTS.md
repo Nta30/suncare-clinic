@@ -87,7 +87,7 @@ Code và SQL cho biết hiện trạng triển khai; tài liệu 01–06 cho bi�
 | `prescription` | Danh mục Drug, đơn và chi tiết đơn | V8 |
 | `billing` | Giá khám theo bác sĩ/hình thức, hóa đơn, thu/phân bổ/hoàn tiền | V3, V9 |
 | `medicalrecord` | Truy vấn EMR từ hồ sơ đã có, không tạo bảng EMR sao chép | V5–V8 |
-| `media` | Cloudinary, FileObject, quyền truy cập tệp | V4, V7 |
+| `media` | Ảnh CLS SQL VARBINARY(MAX), FileObject/quyền truy cập; avatar Cloudinary thuộc P39 riêng | V4, V7, V25 |
 | `video` | VideoSession và lịch sử tham gia | V10 |
 | `reporting` | Dashboard, CSV đúng phạm vi; tổng hợp không cộng trùng | V11 và các bảng nghiệp vụ |
 
@@ -158,7 +158,7 @@ Thực hiện theo thứ tự phụ thuộc dưới đây. Mỗi hàng là một
 | P24 | Tạo ClinicalOrder và dòng hóa đơn nháp nguyên tử, giữ giá; sau phát hành tạo hóa đơn bổ sung. Thu đủ từng dòng mới READY và chốt hạn (TX07, AT20–23, AT26). |
 | P25 | Lab check-in → queue → tiếp nhận → bắt đầu; API + UI đúng phòng/lịch trực, kiểm tra hạn dưới khóa và một queue active/order (TX08, AT24, AT27–28). |
 | P26 | Hoãn/quay lại CLS và Encounter WAITING_CLS; giữ cùng chỉ định, không thu lại hoặc gia hạn (AT25). |
-| P27 | Nhập chỉ số/báo cáo, xác nhận/phát hành ResultVersion; hoàn tất Order/queue, bản phát hành không sửa. Tệp đính kèm thực hiện tại P40. |
+j
 | P28 | Bác sĩ review đúng phiên bản và hoàn tất Encounter có CLS; không review chéo lượt khám, kết quả mới cần review mới (TX10, AT34–36). |
 | P29 | Hủy chỉ định trước tiếp nhận/hết hạn, hủy InvoiceLine và tạo RefundRequest; thử job lặp, đua với START và rollback toàn bộ (TX09, AT29–32, AT49). |
 | P30 | Thu ngân xử lý hoàn thủ công với bằng chứng sau khi chốt quyền vận hành; chống chi vượt/trùng, không ghi Refund giả khi thất bại (TX11, AT33). |
@@ -181,7 +181,7 @@ Thực hiện theo thứ tự phụ thuộc dưới đây. Mỗi hàng là một
 | Mã | Việc và điều kiện nghiệm thu |
 |---|---|
 | P39 | Upload avatar qua Cloudinary, thay ảnh đúng quyền/version; DB lỗi không xóa ảnh cũ, DB chỉ lưu URL/public_id (AT46). |
-| P40 | Tệp CLS gắn ResultVersion và đọc có kiểm tra quyền; đính chính bằng successor sau khi chốt quy trình, không sửa/xóa bản cũ (AT35, AT47). |
+| P40 | Ảnh CLS SQL VARBINARY(MAX) gắn ResultVersion,5 ảnh/kết quả,5 MiB/ảnh JPG/JPEG/PNG; API bytes có kiểm tra quyền, chỉ upload/xóa DRAFT, khóa CONFIRMED/PUBLISHED. P40.a làm sớm theo quyết định2026-11-29; đính chính dùng successor ở bước riêng sau khi chốt quy trình (AT35, AT47). |
 | P41 | EMR cho bệnh nhân/bác sĩ đúng phạm vi, chỉ trả nội dung được công bố; không tạo bản sao bệnh án, không lộ draft/file người khác (AT37–38, AT48). |
 | P42 | Bản in/HTML/PDF hóa đơn nội bộ có snapshot và trạng thái QR hiện hành; không lấy giá/tên mới thay nội dung đã chốt (AT43). |
 | P43 | Dashboard và truy vấn thống kê theo vai trò; tách việc con theo lượt khám/lịch/CLS/thu-hoàn/workload, kiểm tra tổng không nhân do JOIN và ngày Việt Nam (AT39–41). |
