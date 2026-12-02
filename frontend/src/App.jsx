@@ -24,6 +24,7 @@ const AllergenManagement = lazy(() => import('./features/encounter/AllergenManag
 const DrugManagement = lazy(() => import('./features/prescription/DrugManagement'))
 const LabWorkspace = lazy(() => import('./features/clinical/LabWorkspace'))
 const CashierPayments = lazy(() => import('./features/billing/CashierPayments'))
+const CashierRefunds = lazy(() => import('./features/billing/CashierRefunds'))
 
 const roleLabels = {
   PATIENT: 'Bệnh nhân', DOCTOR: 'Bác sĩ', LAB_STAFF: 'Nhân viên cận lâm sàng',
@@ -211,6 +212,8 @@ function App() {
                 <button onClick={() => setMode('lab-workspace')} className='rounded-lg px-3 py-2 hover:bg-suncare-100'>Cận lâm sàng</button>}
               {account?.roles.includes('CASHIER') &&
                 <button onClick={() => setMode('cashier-payments')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Thu phí</button>}
+              {account?.roles.includes('CASHIER') && account?.permissions.includes('REFUND_PROCESS') &&
+                <button onClick={() => setMode('cashier-refunds')} className='rounded-lg px-3 py-2 hover:bg-suncare-100'>Hoàn tiền</button>}
               <button onClick={openLogoutDialog} className="rounded-lg bg-suncare-100 px-3 py-2 hover:bg-suncare-200">Đăng xuất</button>
             </> : <>
               <button onClick={() => changeMode('login')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Đăng nhập</button>
@@ -220,7 +223,7 @@ function App() {
         </div>
       </header>
 
-      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['patient-appointments', 'doctor-appointments', 'doctor-encounters', 'doctor-online-encounters', 'online-booking', 'allergens', 'drugs', 'cashier-payments', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'w-full flex-1 px-3 py-5 sm:px-5 lg:px-8' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
+      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['patient-appointments', 'doctor-appointments', 'doctor-encounters', 'doctor-online-encounters', 'online-booking', 'allergens', 'drugs', 'cashier-payments', 'cashier-refunds', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'w-full flex-1 px-3 py-5 sm:px-5 lg:px-8' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
         {authState === 'signedIn' && mode === 'drugs' && account?.permissions.includes('CATALOG_MANAGE') &&
           <Suspense fallback={<p role='status'>Đang tải danh mục thuốc...</p>}>
             <DrugManagement key={account.accountId} onSessionExpired={handleSessionExpired} />
@@ -354,6 +357,10 @@ function App() {
         {authState === 'signedIn' && mode === 'cashier-payments' && account?.roles.includes('CASHIER') &&
           <Suspense fallback={<p role='status'>Đang tải màn thu phí...</p>}>
             <CashierPayments key={account.accountId} accountId={account.accountId} onSessionExpired={handleSessionExpired} />
+          </Suspense>}
+        {authState === 'signedIn' && mode === 'cashier-refunds' && account?.roles.includes('CASHIER') && account?.permissions.includes('REFUND_PROCESS') &&
+          <Suspense fallback={<p role='status'>Đang tải màn hoàn tiền…</p>}>
+            <CashierRefunds key={account.accountId} accountId={account.accountId} onSessionExpired={handleSessionExpired} />
           </Suspense>}
       </main>
       <dialog ref={logoutDialogRef} aria-labelledby="logout-title" aria-describedby="logout-description"

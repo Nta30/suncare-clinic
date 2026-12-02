@@ -83,7 +83,7 @@ Bắt đầu chỉ khi nhân viên đã nhận tại chính phòng đó, Order A
 
 Hàng chờ hiển thị READY đủ tiền/còn hạn trong phòng đang trực, không có queue active, thứ tự fully_paid_at rồi ID; ghim ACCEPTED/IN_PROGRESS của chính Staff lên trước, kể cả ở phòng khác. Không trả chỉ định nhân viên khác đang xử lý. Thống kê ACCEPTED/IN_PROGRESS tính toàn phòng. requested_room_id là phòng ưu tiên; phòng nhận thực tế phải cùng khoa thực hiện và hỗ trợ service.
 
-Hoãn trước bắt đầu: đóng entry DEFERRED, trả Order READY, Encounter WAITING_CLS; không sửa mốc tiền/hạn. Quay lại mở entry mới. Mỗi Order chỉ một queue entry active. Queue DONE không được mở lại để thực hiện lần hai.
+P26 (quyết định 2026-11-28): không có nút hoãn thủ công. Mốc ngày là 00:00 Asia/Saigon; dùng created_at của Order để phân chỉ định từ ngày trước, checked_in_at để xác định queue cũ. Tác vụ tự động mỗi 60 giây và khi tải hàng chờ/thống kê ở phòng đang trực dùng cùng service chuyển ngày. Mỗi Order một transaction ngắn, khóa Encounter → Order; đọc lại tiền/hạn/started_at/trạng thái sau khóa. Chỉ đóng queue WAITING/ACCEPTED ngày trước DEFERRED và trả Order READY nếu chưa bắt đầu, đủ tiền, còn hạn, Encounter còn IN_PROGRESS/WAITING_CLS. Nếu READY chưa từng vào queue thì không sinh queue. Chuyển Encounter IN_PROGRESS → WAITING_CLS một lần có event/audit SYSTEM; không thay mốc tiền/hạn, Appointment hoặc snapshot. Lỗi rollback queue/Order/Encounter/event/audit. Lệnh START dùng cùng khóa Encounter; ACCEPTED từ ngày trước bị chặn và yêu cầu tiếp nhận lại kể cả tác vụ chuyển ngày chưa chạy. Đã started_at thì không chuyển. Quay lại xác nhận có mặt và dùng accept P25, queue mới ACCEPTED; unique active/order, rowversion và idempotency giữ nguyên. Queue DONE không được mở lại. Lab không tự đưa Encounter WAITING_CLS về IN_PROGRESS; đó là quyết định bác sĩ.
 
 ### TX09 — Hết hạn hoặc hủy CLS
 
@@ -91,11 +91,21 @@ Job lấy batch có fully_paid_at, started_at NULL, expires_at <= now, status RE
 
 Bác sĩ hủy chuyên môn trước tiếp nhận theo quy tắc tương tự; Order chưa trả tiền cũng hủy dòng InvoiceLine nếu đã phát hành. Draft chưa phát hành có thể bỏ line, ghi audit. Không hủy Order IN_PROGRESS bằng luồng thường. Encounter không tự COMPLETED khi job hủy.
 
+P29.a giữ cả dòng DRAFT bằng trạng thái CANCELLED để không mất lịch sử; tổng gốc Invoice và amount/snapshot không đổi, net charge dòng hủy bằng0. Validate phát hành cho phép dòng CLS CANCELLED khi liên kết đúng Order đã hủy, vẫn kiểm dòng còn lại; hủy cập nhật Invoice rowversion. API bác sĩ chỉ nhận PATIENT_REQUEST/CLINICAL_DECISION, note bắt buộc, Encounter IN_PROGRESS/WAITING_CLS và Order PENDING_PAYMENT/READY/QUEUED, chưa started_at/result/queue đã tiếp nhận. Khóa Appointment→Encounter→Order→command→Invoice, chung Encounter với Lab/thu tiền. RefundRequest mới theo từng allocation bằng allocation.amount trừ tổng amount các request đã có (bao gồm đang chờ); không trừ actual Refund thêm lần nữa. Order/queue WAITING/InvoiceLine/refund requests/event/audit/receipt nguyên tử, replay đúng actor/key/body kiểm quyền hiện hành trước khi trả kết quả. P29.a chưa bật job hết hạn hoặc chi hoàn.
+
+P29.b tái sử dụng phần ghi hủy/refund với nguồn SYSTEM, không nới API bác sĩ. Batch tối đa100 theo expires_at/id, mỗi Order một transaction REQUIRES_NEW; khóa Encounter→Order→Invoice và kiểm lại bằng giờ SQL sau khi đợi khóa. Chỉ xử lý đã có fully_paid_at, started_at NULL, READY/QUEUED/ACCEPTED và expires_at<=SYSUTCDATETIME; không kết quả hoặc queue STARTED/DONE. Đóng WAITING/ACCEPTED thành EXPIRED, dòng ORDER_EXPIRED; event/audit và requested_by/cancelled_by SYSTEM dùng actor NULL. Không giữ transaction cả batch; lỗi một Order rollback rồi tiếp tục Order khác. Trạng thái CANCELLED và unique key request hoàn theo Order+allocation chống worker/job lặp. Job opt-in SUNCARE_CLS_EXPIRY_ENABLED=true, mặc định tắt để source reload không tự ghi main; chu kỳ60 giây. Đã bắt đầu trong hạn vẫn lưu/hoàn thành kết quả sau hạn; không tự kết thúc Encounter/Appointment hoặc chi Refund. Kết quả kiểm chứng và giới hạn ghi tại PROGRESS.md.
+
 ### TX10 — Kết quả và hoàn tất khám
 
 Phát hành result khóa Order và các version. Xác nhận cùng Order, nội dung có báo cáo hoặc chỉ số hợp lệ; bản IMAGING cần kết luận, LAB cần ít nhất một chỉ số hoặc báo cáo văn bản. Ghi actor/time, chuyển Order COMPLETED lần đầu và đóng queue. Sau PUBLISHED khóa sửa content/value/attachment; đính chính tạo successor duy nhất, lý do bắt buộc.
 
+P27.e: xác nhận và phát hành lần đầu là2 command riêng DRAFT→CONFIRMED→PUBLISHED. Khóa Encounter→Staff→Order→ResultVersion dùng chung với lưu nháp/ảnh SQL. Xác nhận kiểm chỉ số active/đúng dịch vụ/kiểu, ký confirmed_by/at và khóa nội dung/ảnh ngay ở CONFIRMED; phát hành giữ snapshot đã ký, không lấy catalog mới thay nội dung. Phát hành ký published_by/at, đổi Order/queue/event/audit/receipt trong cùng transaction; lỗi rollback toàn bộ. Không tự hoàn tất/mở lại Encounter hoặc Appointment. START trong hạn vẫn được hoàn thành sau hạn. CommandReceipt kiểm quyền/chủ sở hữu trước replay, retry đúng key/body/actor không ghi lại kể cả qua ca; ghi mới phải đúng ca/phòng. Đính chính và review không thuộc2 API này.
+
 Review tham chiếu đúng result version/order/Encounter. Hoàn tất khóa Encounter, Orders, invoice liên quan (gồm hold invoice) và kiểm tra lại chẩn đoán FINAL, tất cả current published result đã review hoặc Order đã hủy, không draft prescription, mọi outstanding=0. Chuyển Encounter và Appointment COMPLETED nguyên tử. Nếu published correction đến sau hoàn tất, giữ trạng thái và ghi review bổ sung, không tự mở lại hoặc tự xóa chẩn đoán.
+
+P28.a chỉ ghi review: khóa Appointment→Encounter→Order→ResultVersion→command, kiểm lại role/Account/Staff và bác sĩ phụ trách. INSERT ClinicalReview kiểm Order cùng Encounter, PUBLISHED hiện hành, rowversion và Order COMPLETED; dùng UQ(encounter_id,result_version_id) hiện có. Review + audit + receipt trong cùng transaction, lỗi rollback toàn bộ, không sửa ResultVersion/ResultValue/ảnh/Order/queue/Encounter/Appointment. Replay kiểm quyền và liên kết trước receipt, đúng key/actor/body trả cùng review kể cả sau hoàn tất hoặc có version mới; key khác cùng assessment/actor trả cùng review và thêm receipt, không thêm audit. Assessment khác bị409, không ghi đè. DRAFT successor không thay current published; bản mới PUBLISHED cần review mới. P28.a chưa mở command đính chính, review bổ sung sau hoàn tất hoặc điều kiện hoàn tất khám có CLS.
+
+P28.c tái sử dụng complete P23 cho ONSITE: khóa Appointment→Encounter, khóa tập Order theo Encounter và bản PUBLISHED mới nhất/review của từng Order, rồi kiểm FINAL/đơn DRAFT/hóa đơn/phân bổ. Order chưa hoàn tất hoặc thiếu review hiện hành trả CLINICAL_RESULTS_NOT_REVIEWED; CANCELLED bỏ qua kết quả, nhưng dòng thu ACTIVE chưa được hủy vẫn phải trả đủ. Hóa đơn gồm nguồn Encounter và hold liên kết Appointment; RefundRequest đang chờ không là khoản phải thu. Complete chỉ từ IN_PROGRESS, cập nhật hai trạng thái/event/audit nguyên tử; retry trạng thái COMPLETED trả lại completed_at, không thêm event. Bác sĩ chủ động gọi start với presenceConfirmed=true để tiếp tục WAITING_CLS→IN_PROGRESS, event/audit cùng transaction, giữ snapshot và started_at cũ. Review/Lab không tự thực hiện chuyển đổi này. UI complete có CLS thuộc P28.d; chưa mở workflow đính chính.
 
 ### Đơn thuốc — phạm vi P22.b.1
 
@@ -109,19 +119,29 @@ Audit và CommandReceipt(resource_type=Prescription) cùng transaction với đ�
 
 ### TX11 — Hoàn tiền thủ công
 
+Quyết định P30 ngày2026-11-30: chỉ CASHIER có REFUND_PROCESS được ghi nhận chi CASH, không duyệt riêng; SYSTEM_ADMIN chỉ audit. Refund.external_reference bắt buộc mã phiếu biên nhận có ký nhận, trim1–150 ký tự; evidence_file_id NULL, chưa upload bằng chứng. Backend phải từ chối MANUAL_TRANSFER hoặc file bằng chứng trong phạm vi v1, dù schema có sẵn cột/enum dự phòng. PROCESSING là đang xử lý, không là đã duyệt/đã chi. Retry ghi nhận cùng khoản đã giao tiền, không thực hiện giao tiền lần nữa khi mất phản hồi. Không thay schema hoặc dùng ảnh MEDICAL làm bằng chứng PAYMENT.
+
 Khóa RefundRequest và Payment nguồn. Tổng yêu cầu hoàn chưa được giải quyết không vượt số tiền còn có thể hoàn; LINE_CANCELLED còn bị giới hạn theo allocation của dòng đã hủy tương ứng. Tiền chi được ghi bằng Refund với bằng chứng/reference và command key; tổng chi không vượt request và tổng refund/payment không vượt Payment.amount. Hoàn thất bại không tạo dòng Refund thành công. COMPLETED khi đủ số tiền; mọi lần chi được audit. Không gọi API tự hoàn MoMo trong v1.
 
 ## Bổ sung kỹ thuật bắt buộc: CommandReceipt
 
 Để request retry không tạo lại lịch/hóa đơn/hoàn tiền, dùng bảng `CommandReceipt`: `id bigint IDENTITY PK`, `account_id? FK Account`, `command_type varchar(60)`, `idempotency_key varchar(100)`, `request_hash char(64)`, `resource_type varchar(60)`, `resource_id bigint`, `created_at datetime2(3)`. UNIQUE(command_type,idempotency_key); key gắn identity phía server, không cho đọc kết quả command của tài khoản khác. Cùng key khác hash trả xung đột, không ghi nghiệp vụ. Ghi receipt cùng transaction thành công; lỗi rollback không để receipt thành công giả. Hold/payment/refund vẫn giữ key tại bảng nguồn để đối soát.
 
-## Upload ảnh Cloudinary
+## Ảnh CLS lưu SQL Server — quyết định 2026-11-29
+
+- FileObject.binary_data VARBINARY(MAX) + ResultAttachment hiện có; không Cloudinary/Base64/URL công khai cho CLS. JPG/JPEG/PNG, tối đa5 MiB/ảnh và5 ảnh/ResultVersion, ảnh không bắt buộc. Binary chỉ qua API nội dung có xác thực, không nằm trong JSON danh sách.
+- Backend kiểm quyền trước giải mã MultipartFile, đối chiếu MIME/đuôi với định dạng thật, kích thước, giải mã/re-encode bỏ metadata/payload ngoài ảnh. Giới hạn an toàn25 triệu pixel để tránh ảnh nén gây cạn bộ nhớ; kiểm cả kích thước đầu vào và sau chuẩn hóa. Xử lý ảnh ngoài transaction SQL.
+- Trong transaction: khóa Encounter→Staff→Order→ResultVersion, kiểm lại LAB_STAFF hoạt động/người phụ trách/phòng/ca/Order-queue, DRAFT và rowversion. Đếm ảnh dưới khóa trước INSERT để không vượt5 khi cạnh tranh. Ghi bytes/FileObject/liên kết/audit/idempotency cùng transaction; lỗi rollback toàn bộ, không có tệp mồ côi ở ngoài SQL. START hợp lệ vẫn được tiếp tục sau hạn.
+- Xóa chỉ DRAFT và đúng version, gỡ liên kết rồi xóa FileObject khi không còn tham chiếu. CONFIRMED/PUBLISHED khóa upload/xóa; đọc ảnh vẫn cần quyền theo ResultVersion. Không ghi đè ảnh, không đính chính ở P40.a. Phát hành P27.e và EMR P41 phải tiếp tục dùng cùng kiểm quyền, không đưa binary vào danh sách hoặc lộ draft.
+- P39 avatar là phạm vi riêng bên dưới, không phải phụ thuộc bắt buộc để lưu ảnh CLS bằng SQL. V25 không thay Patient/Staff/avatar hay các bảng nghiệp vụ P25–P27.
+
+## Upload avatar Cloudinary — P39, chưa triển khai trong P40.a
 
 - Patient.avatar_url và Staff.avatar_url lưu link HTTPS trả về sau upload thành công, public_id lưu để quản lý asset. NULL nghĩa chưa có ảnh, UI dùng ảnh mặc định; không lưu binary/base64 vào SQL Server.
-- Nhân viên sửa ảnh bản thân, bệnh nhân sửa ảnh bản thân; admin được cập nhật ảnh staff. Ảnh kết quả chỉ lab được phân công thêm khi ResultVersion chưa phát hành. Kết quả đã phát hành giữ nguyên liên kết; đính chính dùng version mới.
+- Nhân viên sửa ảnh bản thân, bệnh nhân sửa ảnh bản thân; admin được cập nhật ảnh staff. Các quy tắc avatar này không áp dụng cho ảnh CLS đã chuyển sang lưu SQL ở phần trên.
 - Upload ngoài transaction DB. Backend kiểm tra asset thuộc upload được cấp quyền, loại tệp/kích thước và URL thuộc cấu hình Cloudinary của dự án; không tin URL bất kỳ do client gửi. Sau thành công mới transaction ghi URL/public_id. Ghi DB thất bại thì ghi log để dọn asset mồ côi.
 - Thay avatar: upload mới → cập nhật DB có kiểm tra version → dọn ảnh cũ sau commit nếu không còn tham chiếu. Không xóa asset y tế của version cũ khi đính chính. Cấu hình giới hạn dung lượng/định dạng và cloud được chốt khi triển khai.
-- FileObject giữ metadata Cloudinary và URL gốc không chứa credential tạm thời. Backend kiểm tra quyền trước cấp URL đọc ảnh CLS; không đưa URL ảnh y tế vào CSV thống kê.
+- Metadata Cloudinary cũ của FileObject vẫn được bảo toàn; ảnh CLS SQL không có URL Cloudinary và không xuất binary vào CSV thống kê.
 
 ## Chỉ mục đề xuất
 

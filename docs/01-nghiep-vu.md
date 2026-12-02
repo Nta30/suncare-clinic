@@ -28,7 +28,7 @@ Một cơ sở, khám ngoại trú trực tiếp và online; tài khoản, khoa/
 | D18 | Hoàn tiền thủ công, lưu riêng yêu cầu và giao dịch hoàn. Chờ hoàn không chặn hoàn tất khám. |
 | D19 | Một khoa chính/nhân viên tại một thời điểm; bác sĩ nhiều chuyên khoa; nhiều lab staff cùng phòng/ca. |
 | D20 | EMR tổng hợp; CSV theo vai trò, video không ghi hình, bảng hỏi trước khám đơn giản. |
-| D21 | Bệnh nhân và bác sĩ có ảnh; ảnh lưu Cloudinary, CSDL lưu URL. Staff dùng chung trường ảnh đại diện; ảnh CLS gắn với phiên bản kết quả qua FileObject/ResultAttachment. |
+| D21 | Quyết định cập nhật 2026-11-29: ảnh CLS lưu nhị phân VARBINARY(MAX) trong FileObject, gắn đúng ResultVersion qua ResultAttachment; không dùng Cloudinary/Base64 cho CLS. Tối đa5 ảnh/kết quả,5 MiB/ảnh, JPG/JPEG/PNG, không bắt buộc. Upload/xóa chỉ khi DRAFT, CONFIRMED/PUBLISHED chỉ đọc theo quyền. Avatar Patient/Staff thuộc P39, giữ định hướng Cloudinary và chưa triển khai trong P40.a. |
 | D22 | ID và code nghiệp vụ không thay đổi/không tái sử dụng; dùng FK để truy mã, không lưu bản sao mã định danh trên chứng từ. Nội dung dễ thay đổi như tên, địa chỉ, giá và liều dùng vẫn chốt theo thời điểm phát hành. |
 | D23 | Không có bảng giảm giá hoặc CreditNote. Dịch vụ bị hủy được đánh dấu trên InvoiceLine; hoàn tiền dùng RefundRequest và Refund. |
 | D24 | Quyết định ngày 2026-11-02: phòng khám ONLINE là tài nguyên được tạo, phân công và chống trùng lịch như phòng vật lý. Trưởng khoa phân lịch trong khoa mình phụ trách; màn hình chia calendar thứ Hai–thứ Bảy và bảng nhân viên có tìm kiếm/bộ lọc, chọn khoảng ngày của đợt phân ca. Mỗi đợt có bản nháp và lịch sử riêng; chọn đợt cũ phải nạp đúng phân công lên calendar. Cần migration mới cho Room và WorkAssignment trước khi triển khai lịch online; không sửa migration đã áp dụng. |
@@ -49,7 +49,11 @@ Yêu cầu bổ sung ngày 2026-11-25 về dị ứng: một bệnh nhân có th
 
 **Phân lịch LAB (quyết định 2026-11-28):** trưởng khoa LAB có DOCTOR + DEPARTMENT_HEAD và nhiệm kỳ đúng khoa được tạo/công bố lịch cho nhân viên LAB_STAFF thuộc khoa. Admin gán phân khoa và nhiệm kỳ, không tự có quyền công bố. Dùng ca sáng/chiều đã cấu hình và calendar thứ Hai–thứ Bảy hiện có; LAB không nhận chuyên khoa, sức chứa hoặc giá khám, không sinh OnlineSlot. Phòng LAB đang hoạt động phải có ít nhất một dịch vụ CLS đang được hỗ trợ. Nhiều nhân viên được cùng phòng/cùng ca; một nhân viên không giao ca giữa LAB/ONSITE/ONLINE. Lịch DRAFT được thêm/bỏ phân công; PUBLISHED chỉ đọc, không đổi công việc đang có chỉ định.
 
+**Cập nhật phân lịch LAB ngày 2026-11-29:** chủ dự án xác nhận Lab làm việc cả Chủ nhật. Calendar LAB hiển thị thứ Hai–Chủ nhật và API cho phép tạo/công bố ca LAB Chủ nhật, vẫn kiểm phân khoa, vai trò, phòng, ca và trùng giờ. Quyết định này thay phần giới hạn ngày của phân lịch LAB ngày 2026-11-28 ở trên; chưa mở rộng chính sách đặt khám ONSITE/ONLINE Chủ nhật. Theo yêu cầu phân công từ 29/11 đến hết 06/12/2026, bổ sung kỳ phân khoa nối tiếp cho nhân viên Lab Demo đến hết ngày 06/12, giữ phân công PUBLISHED đã có và chỉ thêm ca thiếu theo giờ ca hiện hành.
+
 **Hoãn CLS:** chỉ định đã đủ tiền nhưng chưa bắt đầu → không vào hàng đợi, hoặc đóng lượt xếp hàng hiện tại → Encounter WAITING_CLS → quay lại trong hạn → lab xác nhận có mặt, mở lượt hàng đợi mới → tiếp tục. Hết hạn: hủy chỉ định, hủy dòng khoản phải thu trên InvoiceLine, tạo yêu cầu hoàn; bác sĩ quyết định kết thúc/tiếp tục khám.
+
+**P26 — quyết định 2026-11-28:** không cần thao tác hoãn thủ công. Màn Lab giữ quy trình P25 và chia Hàng chờ hôm nay / Chưa thực hiện. Chỉ định được tạo trước ngày hiện tại (Asia/Saigon), đã đủ tiền, chưa bắt đầu và còn hạn xuất hiện ở Chưa thực hiện. Queue WAITING/ACCEPTED từ ngày trước được tự đóng DEFERRED, Order trở lại READY; chưa từng check-in thì không tạo queue giả. Hệ thống chuyển Encounter IN_PROGRESS sang WAITING_CLS có event/audit khi còn CLS như trên. Tiếp nhận lại xác nhận có mặt, đúng quyền/phòng/ca/tiền/hạn rồi mở queue mới bằng P25; Lab không tự đưa Encounter về IN_PROGRESS. Queue đã tiếp nhận lại hôm nay nằm ở Hàng chờ hôm nay. Không chuyển Order đã có started_at, không mở lại DONE, không thu lại/gia hạn/tạo lượt khám.
 
 ## Mặc định kỹ thuật của bản thiết kế
 
@@ -72,9 +76,16 @@ Không chặn thiết kế quan hệ; chưa tự đưa các chính sách này v�
 
 - Thời gian ca sáng/chiều, sức chứa và giá thực tế: dữ liệu cấu hình cần chủ dự án cung cấp.
 - Cách xử lý bệnh nhân vắng mặt trực tiếp, bác sĩ nghỉ đột xuất, thay bác sĩ cho Encounter chờ lâu: không cho hệ thống tự hủy hoặc đổi lịch thay bệnh nhân.
-- Ai thực hiện chi tiền hoàn thủ công, ai duyệt và hoàn qua kênh nào: bản v1 gán CASHIER xử lý, lưu ADMIN audit; cần xác nhận vận hành trước bật chức năng chi tiền.
 - Nhà cung cấp video, thông tin merchant MoMo, thời hạn giữ QR hóa đơn thông thường, lưu trữ tệp và thời gian lưu dữ liệu: cấu hình khi triển khai. Không suy đoán giao thức/field chính thức của MoMo trong bản thiết kế.
 - Kết quả đính chính sau khi Encounter đã hoàn tất: giữ Encounter đã hoàn tất, tạo review mới cho bác sĩ; cần xác nhận kênh thông báo và xử lý lâm sàng trước bật quy trình đính chính.
+
+### Quyết định P30 — hoàn tiền thủ công (2026-11-30)
+
+Chủ dự án đã chốt: CASHIER có quyền REFUND_PROCESS ghi nhận khoản hoàn đã chi thực tế, không có bước duyệt riêng. SYSTEM_ADMIN chỉ xem audit, không tự có quyền chi hoàn. V1 chỉ mở CASH; MANUAL_TRANSFER vẫn là giá trị schema dự phòng, chưa được phép dùng ở API/UI v1. Không gọi API hoàn tự động MoMo/ngân hàng.
+
+Bắt buộc mã phiếu biên nhận có ký nhận cho từng khoản chi, lưu tại Refund.external_reference (sau trim không rỗng, tối đa150 ký tự). Chưa upload file bằng chứng; evidence_file_id để NULL, không tái sử dụng ảnh CLS hoặc đổi access_class để lách ràng buộc. Không cần schema mới cho phạm vi đã chốt.
+
+Refund chỉ ghi khi đã xác minh giao tiền thực tế thành công. REQUESTED/PROCESSING không đồng nghĩa đã chi; COMPLETED chỉ khi tổng Refund đủ số yêu cầu. Nếu mất phản hồi/ghi DB thất bại sau khi tiền đã giao, phải xác minh và retry ghi nhận cùng khoản chi/key/reference, không hướng dẫn giao tiền lần nữa. Giữ transaction/idempotency/giới hạn theo request, allocation và Payment của TX11. Đây là quyết định nghiệp vụ cho triển khai P30.b/c, không phải xác nhận API/UI chi hoàn đã hoàn thành.
 
 ## Bổ sung ngày 2026-11-25 — tiền sử, lịch sử khám và mã chẩn đoán
 

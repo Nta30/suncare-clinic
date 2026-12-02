@@ -41,6 +41,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/cashier/invoices/*/cash-payments",
                                 "/api/cashier/invoices/*/momo-checkout",
                                 "/api/cashier/invoices/*/momo-reconciliation").hasRole("CASHIER")
+                        .requestMatchers(HttpMethod.GET, "/api/cashier/refund-requests", "/api/cashier/refund-requests/*").hasAuthority("REFUND_PROCESS")
+                        .requestMatchers(HttpMethod.POST, "/api/cashier/refund-requests/*/start", "/api/cashier/refund-requests/*/refunds").hasAuthority("REFUND_PROCESS")
                         .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
                         .requestMatchers("/api/lab/**").hasRole("LAB_STAFF")
                         .requestMatchers("/api/accounts/profile", "/api/accounts/profile/avatar").authenticated()
@@ -74,7 +76,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/doctor/encounters/*/histories/*", "/api/doctor/encounters/*/allergies/*").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/doctor/encounters/*/clinical").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/clinical-orders").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/clinical-orders/*/cancel").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/doctor/encounters/*/clinical-orders/*/cancellation").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/doctor/encounters/*/clinical-orders", "/api/doctor/encounters/*/clinical-orders/options").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/doctor/encounters/*/clinical-results", "/api/doctor/encounters/*/clinical-results/*",
+                                "/api/doctor/encounters/*/clinical-results/*/attachments/*/content").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/clinical-results/*/review").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/doctor/symptoms").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/doctor/drugs", "/api/doctor/encounters/*/prescriptions").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/prescriptions", "/api/doctor/encounters/*/prescriptions/*/issue").hasRole("DOCTOR")

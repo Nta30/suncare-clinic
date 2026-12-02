@@ -63,6 +63,9 @@ public class LabWorkspaceRepository {
                 CONVERT(varchar(23),o.expires_at,126)+'Z' AS expires_utc,
                 CONVERT(varchar(23),o.started_at,126)+'Z' AS started_utc,
                 CONVERT(varchar(23),q.accepted_at,126)+'Z' AS accepted_utc,
+                CASE WHEN o.status='READY' AND o.started_at IS NULL
+                  AND o.created_at<DATEADD(hour,-7,CAST(CAST(DATEADD(hour,7,SYSUTCDATETIME()) AS date) AS datetime2))
+                  THEN 1 ELSE 0 END AS pending,
                 CASE WHEN i.status='ISSUED' AND l.status='ACTIVE'
                   AND COALESCE((SELECT SUM(pa.amount) FROM dbo.PaymentAllocation pa WHERE pa.invoice_line_id=l.id),0)
                     -COALESCE((SELECT SUM(f.amount) FROM dbo.PaymentAllocation pa
@@ -85,17 +88,34 @@ public class LabWorkspaceRepository {
             rs.getString("doctor_name"),rs.getString("indication"),rs.getString("ordered_utc"),rs.getString("paid_utc"),
             rs.getString("expires_utc"),rs.getString("started_utc"),rs.getObject("room_id",Long.class),
             rs.getString("room_name"),rs.getObject("accepted_by",Long.class),rs.getString("staff_name"),
-            rs.getString("accepted_utc"),rs.getBoolean("paid"));
+            rs.getString("accepted_utc"),rs.getBoolean("paid"),rs.getBoolean("pending"));
     }
 
     public LabOrderResponse detail(long id) {
         return jdbc.query(SELECT+" WHERE o.id=?",this::map,id).stream().findFirst().orElse(null);
     }
 
+    private static final String HISTORY_SELECT = SELECT.replace("q.status IN ('WAITING','ACCEPTED','STARTED')", "q.status='DONE'");
+    private static final String HISTORY_FILTER = """
+            WHERE o.status='COMPLETED' AND q.accepted_by=? AND st.is_active=1
+            AND EXISTS (SELECT 1 FROM dbo.ResultVersion rv WHERE rv.order_id=o.id AND rv.status='PUBLISHED')
+            """;
+
+    public com.suncare.clinic.modules.clinical.dto.LabHistoryResponse history(long staffId,int page) {
+        long total=jdbc.queryForObject("SELECT COUNT_BIG(*) FROM ("+HISTORY_SELECT+HISTORY_FILTER+") h",Long.class,staffId);
+        var orders=jdbc.query(HISTORY_SELECT+HISTORY_FILTER+" ORDER BY o.completed_at DESC,o.id DESC OFFSET ? ROWS FETCH NEXT 20 ROWS ONLY",
+                this::map,staffId,(long)page*20);
+        return new com.suncare.clinic.modules.clinical.dto.LabHistoryResponse(orders,total,page,20);
+    }
+
+    public LabOrderResponse historyDetail(long staffId,long id,long roomId) {
+        return jdbc.query(HISTORY_SELECT+HISTORY_FILTER+" AND o.id=? AND q.room_id=?",this::map,staffId,id,roomId).stream().findFirst().orElse(null);
+    }
+
     public List<LabOrderResponse> queue(long staffId,long roomId,boolean duty) {
         return jdbc.query(SELECT+"""
                 WHERE (q.accepted_by=? AND o.status IN ('ACCEPTED','IN_PROGRESS'))
-                  OR (?=1 AND o.status='READY' AND o.fully_paid_at IS NOT NULL AND o.expires_at>SYSUTCDATETIME()
+                  OR (?=1 AND o.status='READY' AND o.started_at IS NULL AND o.fully_paid_at IS NOT NULL AND o.expires_at>SYSUTCDATETIME()
                     AND i.status='ISSUED' AND l.status='ACTIVE' AND q.id IS NULL
                     AND EXISTS (SELECT 1 FROM dbo.Room r JOIN dbo.RoomService rs ON rs.room_id=r.id
                       WHERE r.id=? AND r.department_id=o.performing_department_id AND rs.service_id=o.service_id
@@ -168,5 +188,65 @@ public class LabWorkspaceRepository {
                 INSERT dbo.CommandReceipt(account_id,command_type,idempotency_key,request_hash,resource_type,resource_id)
                 VALUES (?,?,?,?,'ClinicalOrder',?)
                 """,actor,type,key,hash,id);
+    }
+
+    public List<Long> carryoverCandidates(long roomId) {
+        return jdbc.query("""
+                SELECT o.id FROM dbo.ClinicalOrder o JOIN dbo.Encounter e ON e.id=o.encounter_id
+                WHERE o.started_at IS NULL AND o.status IN ('READY','QUEUED','ACCEPTED')
+                  AND o.expires_at>SYSUTCDATETIME() AND e.status IN ('IN_PROGRESS','WAITING_CLS')
+                  AND (?=0 OR EXISTS (SELECT 1 FROM dbo.RoomService rs JOIN dbo.Room r ON r.id=rs.room_id
+                    WHERE r.id=? AND r.department_id=o.performing_department_id AND rs.service_id=o.service_id
+                      AND rs.is_active=1 AND r.is_active=1))
+                  AND ((o.status='READY' AND e.status='IN_PROGRESS'
+                    AND o.created_at<DATEADD(hour,-7,CAST(CAST(DATEADD(hour,7,SYSUTCDATETIME()) AS date) AS datetime2)))
+                    OR EXISTS (SELECT 1 FROM dbo.ClinicalQueueEntry q WHERE q.order_id=o.id
+                      AND q.status IN ('WAITING','ACCEPTED')
+                      AND q.checked_in_at<DATEADD(hour,-7,CAST(CAST(DATEADD(hour,7,SYSUTCDATETIME()) AS date) AS datetime2))))
+                ORDER BY o.encounter_id,o.id
+                """,(rs,n)->rs.getLong(1),roomId,roomId);
+    }
+
+    public void carryover(long id,long encounterId,java.time.LocalDateTime now) {
+        String encounterStatus=jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?",String.class,encounterId);
+        if(!List.of("IN_PROGRESS","WAITING_CLS").contains(encounterStatus)) return;
+        var midnight=now.toInstant(java.time.ZoneOffset.UTC).atZone(java.time.ZoneId.of("Asia/Saigon"))
+                .toLocalDate().atStartOfDay(java.time.ZoneId.of("Asia/Saigon")).withZoneSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime();
+        var order=detail(id);
+        if(order==null || order.startedAt()!=null || !order.paid() || order.fullyPaidAt()==null
+                || order.expiresAt()==null || !java.time.Instant.parse(order.expiresAt()).isAfter(now.toInstant(java.time.ZoneOffset.UTC))) return;
+        if(List.of("QUEUED","ACCEPTED").contains(order.status())) {
+            int closed=jdbc.update("""
+                    UPDATE dbo.ClinicalQueueEntry SET status='DEFERRED',closed_at=?,updated_at=?
+                    WHERE order_id=? AND status IN ('WAITING','ACCEPTED') AND checked_in_at<?
+                    """,now,now,id,midnight);
+            if(closed==0) return;
+            jdbc.update("UPDATE dbo.ClinicalOrder SET status='READY',updated_at=? WHERE id=?",now,id);
+            jdbc.update("""
+                    INSERT dbo.ClinicalOrderEvent(order_id,from_status,to_status,reason,occurred_at)
+                    VALUES (?,?,'READY',N'Chưa bắt đầu thực hiện trong ngày; chờ bệnh nhân quay lại.',?)
+                    """,id,order.status(),now);
+            systemAudit("CLINICAL_DEFERRED","ClinicalOrder",id,now);
+        } else if(!"READY".equals(order.status()) || !order.pending()) return;
+        int changed=jdbc.update("UPDATE dbo.Encounter SET status='WAITING_CLS',updated_at=? WHERE id=? AND status='IN_PROGRESS'",now,encounterId);
+        if(changed>0) {
+            jdbc.update("""
+                    INSERT dbo.EncounterEvent(encounter_id,from_status,to_status,reason,occurred_at)
+                    VALUES (?,'IN_PROGRESS','WAITING_CLS',N'Còn chỉ định CLS chưa bắt đầu từ ngày trước.',?)
+                    """,encounterId,now);
+            systemAudit("ENCOUNTER_WAITING_CLS","Encounter",encounterId,now);
+        }
+    }
+
+    private void systemAudit(String action,String entity,long id,java.time.LocalDateTime now) {
+        jdbc.update("""
+                INSERT dbo.AuditEvent(actor_type,action,entity_type,entity_id,occurred_at,correlation_id)
+                VALUES ('SYSTEM',?,?,?,?,?)
+                """,action,entity,id,now,UUID.randomUUID().toString());
+    }
+
+    public void lockCarryover(long encounterId,long orderId) {
+        jdbc.queryForList("SELECT id FROM dbo.Encounter WITH (UPDLOCK,HOLDLOCK) WHERE id=?",encounterId);
+        jdbc.queryForList("SELECT id FROM dbo.ClinicalOrder WITH (UPDLOCK,HOLDLOCK) WHERE id=?",orderId);
     }
 }

@@ -1,0 +1,19 @@
+.section { margin-top:24px; padding-top:18px; border-top:1px solid var(--color-clinical-border) }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; margin-top:16px }
+.item { min-width:0; padding:12px; border:1px solid var(--color-clinical-border); border-radius:10px }
+.preview { min-height:140px; display:grid; place-items:center; background:var(--color-clinical-canvas); border-radius:8px; overflow:hidden }
+.previewButton { display:grid; width:100%; text-align:center; cursor:zoom-in; padding:6px }
+.previewButton:focus-visible { outline:2px solid var(--color-suncare-700); outline-offset:-2px }
+.preview img { width:100%; height:160px; object-fit:contain }
+.previewButton span { display:block; padding:8px; font-size:13px; color:var(--color-clinical-info) }
+.actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:16px }
+.message,.error { margin-top:12px; padding:12px; border-radius:8px; font-size:14px }
+.message { background:var(--color-clinical-gold-soft); color:var(--color-clinical-warning) }
+.error { border:1px solid var(--color-clinical-danger); color:var(--color-clinical-danger) }
+.zoom { margin:auto; width:min(1000px,calc(100% - 32px)); max-height:90svh; overflow:auto; padding:18px; border:1px solid var(--color-clinical-border); border-radius:12px; background:var(--color-clinical-surface); color:var(--color-clinical-ink); animation:appear 160ms ease }
+.zoom::backdrop { background:color-mix(in srgb,var(--color-clinical-ink) 65%,transparent) }
+.zoom img { max-height:70svh; width:100%; object-fit:contain }
+.closing { animation:disappear 160ms ease forwards }
+@keyframes appear { from { opacity:0 } to { opacity:1 } }
+@keyframes disappear { to { opacity:0 } }
+@media(prefers-reduced-motion:reduce) { .zoom,.closing { animation:none } }

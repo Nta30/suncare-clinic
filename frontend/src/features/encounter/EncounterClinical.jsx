@@ -219,7 +219,7 @@ export default function EncounterClinical({ encounterId, onSessionExpired, secti
       <p role='status' className='flex min-w-0 items-center gap-2'><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' /><span>{message}</span></p>
       <Button onClick={() => setMessage('')} aria-label='Đóng thông báo lưu thành công' className='shrink-0 border-transparent px-3'><FontAwesomeIcon icon={faXmark} aria-hidden='true' /></Button>
     </div>, document.body)}
-    {!state.data.editable && <p className='text-sm text-clinical-muted'>Hồ sơ chỉ đọc. Chỉ được ghi nhận khi lượt khám đang diễn ra.</p>}
+    {!state.data.editable && <p className='text-sm text-clinical-muted'>Phần ghi nhận khám lâm sàng đang chỉ đọc.</p>}
     <ClinicalWorkspace key={reload} data={state.data} {...{ encounterId, section, footerProps, locked, sidebar, invoices, prescriptions, orders, onActivateOrders, onSessionExpired, perform, busy, errors, onGuardChange }} />
   </div>
 }

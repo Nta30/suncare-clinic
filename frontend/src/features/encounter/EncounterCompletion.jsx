@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleCheck, faCircleXmark, faCircleExclamation, faXmark } from '@fortawesome/free-solid-svg-icons'
 import Button from '../../components/ui/Button'
-import { completeEncounter, getEncounterClinical, getEncounterBillingSummary, getClinicalOrders } from '../../services/encounterApi'
+import { completeEncounter, getEncounter, getEncounterClinical, getEncounterBillingSummary, getClinicalOrders, getClinicalResults } from '../../services/encounterApi'
 import { getPrescriptions } from '../../services/prescriptionApi'
 import { completionChecks } from './completionChecks'
 
@@ -13,7 +13,7 @@ const statusStyle = {
   warning: { label: 'Cảnh báo', icon: faCircleExclamation, className: 'text-clinical-warning' },
 }
 
-export default function EncounterCompletion({ encounterId, patientName, encounterCode, encounterStatus, blockers = [], onLockChange, onCompleted, onSessionExpired }) {
+export default function EncounterCompletion({ encounterId, patientName, encounterCode, encounterStatus, blockers = [], onLockChange, onCompleted, onSessionExpired, disabled = false }) {
   const dialog = useRef(null)
   const sending = useRef(false)
   const closing = useRef(false)
@@ -39,7 +39,7 @@ export default function EncounterCompletion({ encounterId, patientName, encounte
   async function load() {
     const requestId = ++sequence.current
     setCheck({ loading: true })
-    const results = await Promise.allSettled([getEncounterClinical(encounterId), getEncounterBillingSummary(encounterId), getPrescriptions(encounterId), getClinicalOrders(encounterId)])
+    const results = await Promise.allSettled([getEncounterClinical(encounterId), getEncounterBillingSummary(encounterId), getPrescriptions(encounterId), getClinicalOrders(encounterId), getClinicalResults(encounterId), getEncounter(encounterId)])
     if (requestId !== sequence.current) return
     const expired = results.find((result) => result.status === 'rejected' && result.reason.status === 401)
     if (expired) { onSessionExpired(expired.reason.message); return }
@@ -48,12 +48,14 @@ export default function EncounterCompletion({ encounterId, patientName, encounte
     const billing = value(1)
     const prescriptions = value(2)
     const orders = value(3)
-    const failures = results.flatMap((result, index) => result.status === 'rejected' ? [`${['Chẩn đoán', 'Viện phí', 'Đơn thuốc', 'Chỉ định CLS'][index]}: ${result.reason.message}`] : [])
-    if ((orders && !Array.isArray(orders)) || (clinical && !Array.isArray(clinical.diagnoses)) || (billing && (!Array.isArray(billing.invoices) || billing.invoices.some(({ invoice }) => !Array.isArray(invoice?.lines)))) || (prescriptions && !Array.isArray(prescriptions))) {
+    const published = value(4)
+    const encounter = value(5)
+    const failures = results.flatMap((result, index) => result.status === 'rejected' ? [`${['Chẩn đoán', 'Viện phí', 'Đơn thuốc', 'Chỉ định CLS', 'Kết quả CLS', 'Trạng thái lượt khám'][index]}: ${result.reason.message}`] : [])
+    if ((orders && !Array.isArray(orders)) || (published && !Array.isArray(published)) || (encounter && !encounter.encounter?.status) || (clinical && !Array.isArray(clinical.diagnoses)) || (billing && (!Array.isArray(billing.invoices) || billing.invoices.some(({ invoice }) => !Array.isArray(invoice?.lines)))) || (prescriptions && !Array.isArray(prescriptions))) {
       setCheck({ error: 'Dữ liệu kiểm tra không hợp lệ. Hãy kiểm tra lại.' })
       return
     }
-    setCheck({ clinical, billing, prescriptions, orders, error: failures.join(' ') })
+    setCheck({ clinical, billing, prescriptions, orders, results: published, encounterStatus: encounter?.encounter.status, error: failures.join(' ') })
   }
   function launch() {
     setOpen(true)
@@ -70,9 +72,9 @@ export default function EncounterCompletion({ encounterId, patientName, encounte
       setOpen(false)
     }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180)
   }
-  const rows = completionChecks({ ...check, blockers }).map((row) => row.name === 'Chỉ định cận lâm sàng' && rejectionCode === 'ENCOUNTER_CLS_NOT_SUPPORTED'
-    ? { ...row, status: 'fail', detail: 'Hệ thống xác nhận lượt khám có chỉ định CLS; chưa hỗ trợ hoàn tất lượt này tại đây.' } : row)
-  const ready = !check.loading && !check.error && !rejectionCode && check.clinical && check.billing && check.prescriptions && rows.every((row) => row.status !== 'fail') && encounterStatus === 'IN_PROGRESS'
+  const rows = completionChecks({ ...check, encounterId, blockers })
+  const actualStatus = check.encounterStatus || encounterStatus
+  const ready = !check.loading && !check.error && !rejectionCode && rows.every((row) => row.status === 'pass') && actualStatus === 'IN_PROGRESS'
   async function complete() {
     if (sending.current || closing.current || (!pending && !ready)) return
     sending.current = true
@@ -94,7 +96,7 @@ export default function EncounterCompletion({ encounterId, patientName, encounte
     } finally { sending.current = false; setBusy(false) }
   }
   return <>
-    <Button variant='primary' onClick={launch} aria-label='Hoàn tất lượt khám' title='Hoàn tất lượt khám' disabled={busy} className='px-2! sm:px-3! xl:px-4!'><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' /><span className='hidden xl:inline'>Hoàn tất lượt khám</span></Button>
+    <Button variant='primary' onClick={launch} aria-label='Hoàn tất lượt khám' title='Hoàn tất lượt khám' disabled={busy || disabled} className='px-2! sm:px-3! xl:px-4!'><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' /><span className='hidden xl:inline'>Hoàn tất lượt khám</span></Button>
     {createPortal(<dialog ref={dialog} onCancel={(event) => { event.preventDefault(); close() }} aria-labelledby='complete-title' aria-describedby='complete-description'
       className='logout-dialog m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-clinical-border bg-white p-0 text-clinical-ink shadow-xl backdrop:bg-clinical-ink/60'>
       <header className='flex items-start justify-between gap-4 border-b border-clinical-border p-5 sm:p-6'><div className='min-w-0'><h2 id='complete-title' className='text-xl font-bold'>Hoàn tất lượt khám</h2><p id='complete-description' className='mt-2 text-sm text-clinical-muted'>Kiểm tra các điều kiện trước khi kết thúc lượt khám.</p><p className='mt-2 break-words text-xs text-clinical-muted'>{patientName} · {encounterCode}</p></div><Button autoFocus disabled={busy} onClick={close} aria-label='Đóng hộp kiểm tra hoàn tất' className='shrink-0 border-transparent px-3'><FontAwesomeIcon icon={faXmark} /></Button></header>
@@ -104,7 +106,8 @@ export default function EncounterCompletion({ encounterId, patientName, encounte
           const status = statusStyle[check.loading ? 'warning' : row.status]
           return <li key={row.name} className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 py-3'><h3 className='text-sm font-semibold'>{row.name}</h3><span className={`flex items-center gap-1.5 text-xs font-bold ${status.className}`}><FontAwesomeIcon icon={status.icon} aria-hidden='true' />{check.loading ? 'Đang kiểm tra' : status.label}</span><p className='col-span-2 text-xs leading-5 text-clinical-muted'>{check.loading ? 'Đang lấy dữ liệu từ máy chủ.' : row.detail}</p></li>
         })}</ul>
-        {encounterStatus !== 'IN_PROGRESS' && <p role='alert' className='text-sm text-clinical-warning'>Lượt khám hiện không ở trạng thái Đang khám, chưa thể gửi lệnh hoàn tất.</p>}
+        {actualStatus !== 'IN_PROGRESS' && <p role='alert' className='text-sm text-clinical-warning'>{actualStatus === 'WAITING_CLS' ? 'Lượt khám đang chờ CLS. Đóng hộp thoại và chọn Tiếp tục khám sau khi xác nhận người bệnh có mặt.' : 'Lượt khám hiện không ở trạng thái Đang khám, chưa thể gửi lệnh hoàn tất.'}</p>}
+        {!check.loading && <Button onClick={() => { setRejectionCode(''); setError(''); load() }} disabled={busy || pending}>Kiểm tra lại điều kiện</Button>}
         {check.error && <div role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{check.error}</p><Button onClick={load} disabled={busy || pending}>Kiểm tra lại</Button></div>}
         {error && <p role='alert' className='text-sm text-clinical-danger'>{error}</p>}
         {pending && !busy && <p role='status' className='text-sm text-clinical-warning'>Thử lại sẽ xác minh cùng lượt khám, không tạo lịch sử hoàn tất trùng.</p>}

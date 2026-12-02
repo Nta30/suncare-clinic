@@ -1,13 +1,13 @@
 import { getToken } from './accountApi'
 
-const moneyFields = new Set(['amount', 'totalAmount', 'unitPrice', 'allocated', 'refunded', 'outstanding', 'paymentAmount', 'receivedToday'])
+const moneyFields = new Set(['amount', 'totalAmount', 'unitPrice', 'allocated', 'refunded', 'outstanding', 'paymentAmount', 'receivedToday', 'refundedAmount', 'remainingAmount'])
 
-async function request(path, options = {}, timeout = 20000) {
+export async function cashierRequest(path, options = {}, timeout = 20000) {
   const token = getToken()
   if (!token) throw Object.assign(new Error('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'), { status: 401 })
   let response
   try {
-    response = await fetch(`/api/cashier/invoices${path}`, {
+    response = await fetch(`/api/cashier${path}`, {
       ...options,
       signal: AbortSignal.timeout(timeout),
       cache: 'no-store',
@@ -36,6 +36,8 @@ async function request(path, options = {}, timeout = 20000) {
   if (!body || typeof body !== 'object') throw new Error('Máy chủ trả về dữ liệu không hợp lệ. Hãy thử lại.')
   return body
 }
+
+const request = (path, options, timeout) => cashierRequest(`/invoices${path}`, options, timeout)
 
 export const findCashInvoice = (code) => request(`?${new URLSearchParams({ code })}`)
 export const getCashInvoice = (id) => request(`/${id}`)

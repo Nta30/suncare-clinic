@@ -27,9 +27,17 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiError> handleUploadLimit(MaxUploadSizeExceededException exception) {
+    public ResponseEntity<ApiError> handleUploadLimit(jakarta.servlet.http.HttpServletRequest request) {
+        if (request.getRequestURI().startsWith(request.getContextPath() + "/api/lab/")) {
+            return handleClinicalUploadLimit();
+        }
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
                 .body(new ApiError("UPLOAD_TOO_LARGE", "Tệp tải lên vượt giới hạn dung lượng."));
+    }
+
+    private ResponseEntity<ApiError> handleClinicalUploadLimit() {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(new ApiError("IMAGE_TOO_LARGE", "Mỗi ảnh không được vượt quá 5 MiB."));
     }
 
     @ExceptionHandler(ApiException.class)

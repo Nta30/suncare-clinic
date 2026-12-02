@@ -21,7 +21,9 @@ public class EncounterService {
 
     @Transactional
     public EncounterStartResponse start(CurrentAccountResponse account, long encounterId) {
-        if (account.staffId() == null) throw new AccessDeniedException("Tài khoản không gắn hồ sơ bác sĩ.");
+        if (account.staffId() == null || !account.roles().contains("DOCTOR")
+                || !repository.activeDoctor(account.accountId(), account.staffId()))
+            throw new AccessDeniedException("Cần tài khoản bác sĩ đang hoạt động.");
         Long appointmentId = repository.appointmentId(encounterId);
         if (appointmentId == null) throw notFound();
         // Lock Appointment before Encounter, consistently with the booking/clinical command order.
@@ -32,6 +34,10 @@ public class EncounterService {
             throw new ApiException(HttpStatus.CONFLICT, "APPOINTMENT_NOT_BOOKED", "Lịch hẹn không còn ở trạng thái đã đặt.");
         }
         if ("IN_PROGRESS".equals(status)) return repository.result(encounterId, true);
+        if ("WAITING_CLS".equals(status)) {
+            repository.resume(encounterId, account.accountId());
+            return repository.result(encounterId, false);
+        }
         if (!"PLANNED".equals(status)) {
             throw new ApiException(HttpStatus.CONFLICT, "ENCOUNTER_NOT_PLANNED", "Không thể bắt đầu lượt khám ở trạng thái hiện tại.");
         }
@@ -49,7 +55,8 @@ public class EncounterService {
     @Transactional
     public EncounterCompleteResponse complete(
             CurrentAccountResponse account, long encounterId) {
-        if (!account.roles().contains("DOCTOR") || account.staffId() == null)
+        if (!account.roles().contains("DOCTOR") || account.staffId() == null
+                || !repository.activeDoctor(account.accountId(), account.staffId()))
             throw new AccessDeniedException("Chỉ bác sĩ phụ trách được hoàn tất lượt khám.");
         Long appointmentId = repository.appointmentId(encounterId);
         if (appointmentId == null) throw notFound();
@@ -61,8 +68,8 @@ public class EncounterService {
             return repository.completionResult(encounterId, true);
         if (!"IN_PROGRESS".equals(state) || !"BOOKED".equals(appointment.status()))
             throw conflict("ENCOUNTER_NOT_IN_PROGRESS", "Chỉ hoàn tất lượt khám đang diễn ra.");
-        if (repository.hasOrders(encounterId))
-            throw conflict("ENCOUNTER_CLS_NOT_SUPPORTED", "Lượt khám có chỉ định CLS cần quy trình đánh giá kết quả trước khi hoàn tất.");
+        if (!repository.clinicalResultsReviewed(encounterId))
+            throw conflict("CLINICAL_RESULTS_NOT_REVIEWED", "Cần hoàn tất CLS và review bản kết quả phát hành hiện hành, hoặc hủy chỉ định trước khi hoàn tất khám.");
         if (!repository.hasFinalDiagnosis(encounterId))
             throw conflict("FINAL_DIAGNOSIS_REQUIRED", "Cần chẩn đoán xác định trước khi hoàn tất.");
         if (repository.hasDraftPrescription(encounterId))

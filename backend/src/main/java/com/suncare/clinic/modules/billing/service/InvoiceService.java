@@ -146,7 +146,8 @@ public class InvoiceService {
             throw invalidInvoice();
         java.math.BigDecimal total=java.math.BigDecimal.ZERO;
         for(var line:invoice.lines()) {
-            if(!"ACTIVE".equals(line.status()) || line.serviceName()==null || line.serviceName().isBlank()
+            if((!"ACTIVE".equals(line.status()) && !("CANCELLED".equals(line.status()) && "CLS".equals(line.lineType())))
+                    || line.serviceName()==null || line.serviceName().isBlank()
                     || line.unitName()==null || line.unitName().isBlank()
                     || line.quantity().compareTo(java.math.BigDecimal.ONE)!=0 || line.unitPrice().signum()<=0
                     || line.amount().compareTo(line.unitPrice())!=0) throw invalidInvoice();

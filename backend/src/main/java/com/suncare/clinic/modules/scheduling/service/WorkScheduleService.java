@@ -111,8 +111,8 @@ public class WorkScheduleService {
             if (date.isBefore(schedule.periodStart()) || date.isAfter(schedule.periodEnd())) {
                 throw bad("DATE_OUTSIDE_SCHEDULE", "Ngày phân công nằm ngoài khoảng thời gian của đợt lịch.");
             }
-            if (date.getDayOfWeek().getValue() == 7) {
-                throw bad("INVALID_WORK_DAY", "Lịch làm việc chỉ nhận từ thứ Hai đến thứ Bảy.");
+            if (!lab && date.getDayOfWeek().getValue() == 7) {
+                throw bad("INVALID_WORK_DAY", "Lịch khám chỉ nhận từ thứ Hai đến thứ Bảy; lịch LAB hỗ trợ cả Chủ nhật.");
             }
             if (!repository.hasDepartmentMembership(staff.id(), schedule.departmentId(), date)) {
                 throw bad("STAFF_OUTSIDE_DEPARTMENT", "Bác sĩ phải đang thuộc khoa vào tất cả ngày được chọn.");
@@ -263,7 +263,7 @@ public class WorkScheduleService {
         if (!(lab ? "LAB".equals(mode) : List.of("ONSITE", "ONLINE").contains(mode))
                 || assignment.workDate().isBefore(schedule.periodStart())
                 || assignment.workDate().isAfter(schedule.periodEnd())
-                || assignment.workDate().getDayOfWeek().getValue() == 7) {
+                || (!lab && assignment.workDate().getDayOfWeek().getValue() == 7)) {
             throw conflict("INVALID_ASSIGNMENT", "Có phân công không hợp lệ hoặc nằm ngoài đợt lịch.");
         }
 

@@ -5,4 +5,4 @@ public record LabOrderResponse(long id, String code, long serviceId, String serv
         String patientName, String birthDate, String sex, String doctorName, String indication,
         String orderedAt, String fullyPaidAt, String expiresAt, String startedAt,
         Long roomId, String roomName, Long acceptedBy, String staffName, String acceptedAt,
-        boolean paid) { }
+        boolean paid, boolean pending) { }
