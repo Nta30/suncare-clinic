@@ -8,4 +8,4 @@ public record PersonalProfileResponse(String accountType, String code, String fu
                                       String address, String identityNumber, String emergencyName,
                                       String emergencyPhone, String professionalLicense,
                                       String qualification, List<String> departments,
-                                      List<String> specialties, String version) { }
+                                      List<String> specialties, String version, String avatarUrl) { }

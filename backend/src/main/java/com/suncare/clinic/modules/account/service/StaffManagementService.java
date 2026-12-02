@@ -123,13 +123,13 @@ public class StaffManagementService {
         repository.audit(admin.accountId(), "STAFF_STATUS_CHANGED", accountId, "status=" + status);
     }
 
-    private void requireAdmin(CurrentAccountResponse admin) {
+    void requireAdmin(CurrentAccountResponse admin) {
         if (!admin.permissions().contains("ACCOUNT_MANAGE")) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Không có quyền quản lý tài khoản.");
         }
     }
 
-    private StaffManagementRepository.StaffAccount requireTarget(CurrentAccountResponse admin, long accountId) {
+    StaffManagementRepository.StaffAccount requireTarget(CurrentAccountResponse admin, long accountId) {
         var target = repository.lockStaff(accountId);
         if (target == null) throw new ApiException(HttpStatus.NOT_FOUND, "STAFF_NOT_FOUND", "Không tìm thấy tài khoản nhân viên.");
         if (accountId == admin.accountId() || repository.hasAdminRole(accountId)) {

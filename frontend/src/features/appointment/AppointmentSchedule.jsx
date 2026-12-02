@@ -4,6 +4,9 @@ import {
   faArrowLeft, faCalendarCheck, faChevronRight, faRotateRight,
 } from '@fortawesome/free-solid-svg-icons'
 import Button from '../../components/ui/Button'
+import OnlineAppointmentCancellation from './OnlineAppointmentCancellation'
+import OnlinePrevisit from './OnlinePrevisit'
+import OnlineVideoRoom from '../video/OnlineVideoRoom'
 import { getToken } from '../../services/accountApi'
 import {
   getDoctorAppointment, getDoctorAppointments, getPatientAppointment, getPatientAppointments,
@@ -107,7 +110,7 @@ function DetailRow({ label, children }) {
   )
 }
 
-function AppointmentDetail({ appointment, isDoctor, onBack }) {
+function AppointmentDetail({ appointment, isDoctor, onBack, onCancelled, onRefresh, onSessionExpired }) {
   const startTime = formatBusinessTime(appointment.startsAt)
   const endTime = formatBusinessTime(appointment.endsAt)
   const location = [appointment.roomCode, appointment.roomName].filter(Boolean).join(' · ')
@@ -144,9 +147,9 @@ function AppointmentDetail({ appointment, isDoctor, onBack }) {
             <DetailRow label='Địa điểm'>
               {location || 'Chưa có thông tin phòng'}{appointment.departmentName ? ` · ${appointment.departmentName}` : ''}
             </DetailRow>
-            <DetailRow label='Triệu chứng'>
+            {appointment.visitMode !== 'ONLINE' && <DetailRow label='Triệu chứng'>
               {appointment.symptoms?.trim() || 'Chưa khai báo triệu chứng'}
-            </DetailRow>
+            </DetailRow>}
             {appointment.encounterStatus && <DetailRow label='Trạng thái lượt khám'>
               {encounterStatusLabels[appointment.encounterStatus] || appointment.encounterStatus}
             </DetailRow>}
@@ -165,6 +168,18 @@ function AppointmentDetail({ appointment, isDoctor, onBack }) {
           </div>
         </div>
       </div>
+      {appointment.visitMode === 'ONLINE' && <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'>
+        <OnlinePrevisit key={`previsit-${appointment.appointmentId}`}
+        appointmentId={appointment.appointmentId} isDoctor={isDoctor}
+        canSubmit={appointment.appointmentStatus === 'BOOKED' && appointment.encounterStatus === 'PLANNED'}
+        onSessionExpired={onSessionExpired} />
+      {!isDoctor && appointment.appointmentStatus === 'BOOKED' &&
+        ['PLANNED', 'IN_PROGRESS', 'WAITING_CLS'].includes(appointment.encounterStatus) &&
+        <OnlineVideoRoom key={appointment.appointmentId} appointmentId={appointment.appointmentId} onSessionExpired={onSessionExpired} />}
+      </div>}
+      {!isDoctor && appointment.visitMode === 'ONLINE' && <OnlineAppointmentCancellation
+        key={appointment.appointmentId} appointment={appointment} formatMoney={formatVnd}
+        onCancelled={onCancelled} onRefresh={onRefresh} onSessionExpired={onSessionExpired} />}
     </section>
   )
 }
@@ -269,6 +284,12 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
     setDetailReloadKey((current) => current + 1)
   }
 
+  function applyCancellation(appointmentId, status) {
+    setAppointmentDetail((current) => current?.appointmentId === appointmentId
+      ? { ...current, appointmentStatus: status, encounterStatus: 'CANCELLED' } : current)
+    reloadAppointments()
+  }
+
   if (selectedAppointmentId != null) {
     return (
       <div className='w-full'>
@@ -288,6 +309,9 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
           appointment={appointmentDetail}
           isDoctor={isDoctor}
           onBack={closeAppointment}
+          onCancelled={applyCancellation}
+          onRefresh={reloadAppointmentDetail}
+          onSessionExpired={onSessionExpired}
         />}
       </div>
     )

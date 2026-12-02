@@ -4,6 +4,7 @@ import StaffTimetableCalendar from '../../components/scheduling/StaffTimetableCa
 import { zone, time, dateLabel, addDays, currentWeek } from '../../utils/timetable'
 import { getToken } from '../../services/accountApi'
 import { getDoctorTimetable, getDoctorShiftSlots, getDoctorSlotPatient } from '../../services/appointmentScheduleApi'
+import OnlinePrevisit from './OnlinePrevisit'
 
 
 function LoadMessage({ state, onRetry }) {
@@ -114,6 +115,10 @@ export default function DoctorTimetable({ account, onSessionExpired }) {
             ['Họ tên', patient.data.fullName], ['Mã bệnh nhân', patient.data.patientCode], ['Ngày sinh', patient.data.birthDate ? new Intl.DateTimeFormat('vi-VN', { timeZone: zone }).format(new Date(`${patient.data.birthDate}T12:00:00+07:00`)) : null],
             ['Giới tính', { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác', UNKNOWN: 'Chưa xác định' }[patient.data.sex] || patient.data.sex], ['Điện thoại', patient.data.phone],
           ].map(([label, value]) => <div key={label}><dt className='text-clinical-muted'>{label}</dt><dd className='break-words'>{value || 'Chưa cập nhật'}</dd></div>)}</dl>}
+          <div className='mt-4'>
+            <OnlinePrevisit key={selectedSlot.appointmentId} appointmentId={selectedSlot.appointmentId}
+              isDoctor onSessionExpired={onSessionExpired} />
+          </div>
         </div>}
       </>}
     </section>}

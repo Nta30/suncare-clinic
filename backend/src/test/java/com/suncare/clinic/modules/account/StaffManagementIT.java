@@ -378,6 +378,47 @@ class StaffManagementIT {
                 """, String.class, id));
     }
 
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "SUNCARE_TEST_CLOUDINARY", matches = "true")
+    void adminReplacesStaffAvatarAndRecordsAudit() throws Exception {
+        var cloud = context.getBean(com.suncare.clinic.modules.media.service.CloudinaryAvatarClient.class);
+        String auth = "Bearer " + token;
+        long id = json.readTree(mvc.perform(post("/api/admin/staff").header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content(request("[\"DOCTOR\"]")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("accountId").asLong();
+        long staffId = jdbc.queryForObject("SELECT staff_id FROM dbo.Account WHERE id=?", Long.class, id);
+        String version = java.util.Base64.getEncoder().encodeToString(jdbc.queryForObject(
+                "SELECT version FROM dbo.Staff WHERE id=?", byte[].class, staffId));
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
+        var image = new org.springframework.mock.web.MockMultipartFile("file", "fixture.png", "image/png", bytes.toByteArray());
+        var assets = new java.util.HashSet<String>();
+        String path = "/api/admin/staff/" + id + "/avatar";
+        try {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path).file(image).param("version", version))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/admin/staff/" + adminAccountId + "/avatar")
+                    .file(image).param("version", version).header("Authorization", auth))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PROTECTED_ADMIN"));
+            String current = version;
+            for (int i = 0; i < 2; i++) {
+                var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                        .file(image).param("version", current).header("Authorization", auth))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.accountId").value(id))
+                        .andExpect(jsonPath("$.avatarUrl").isNotEmpty()).andReturn().getResponse();
+                current = json.readTree(result.getContentAsString()).get("version").asText();
+                assertTrue(assets.add(jdbc.queryForObject("SELECT avatar_public_id FROM dbo.Staff WHERE id=?", String.class, staffId)));
+            }
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                    .file(image).param("version", version).header("Authorization", auth)).andExpect(status().isConflict());
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditEvent WHERE actor_id=? AND entity_id=? AND action='STAFF_AVATAR_UPDATED'",
+                    Integer.class, adminAccountId, id));
+        } finally {
+            jdbc.update("UPDATE dbo.Staff SET avatar_url=NULL,avatar_public_id=NULL WHERE id=?", staffId);
+            for (String asset : assets) cloud.destroy(asset);
+        }
+    }
+
     private String updateRequest(String version) {
         return "{\"fullName\":\"Nguyễn Văn Test\",\"sex\":\"MALE\","
                 + "\"phone\":\"0900000000\",\"professionalLicense\":\"GP-TEST\","

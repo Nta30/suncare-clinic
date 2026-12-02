@@ -1,9 +1,239 @@
 # Tiến độ triển khai Suncare Clinic
 
-Cập nhật: 2026-11-28
+Cập nhật: 2026-11-29
 
-Việc hiện tại: P25.h — cho phép LAB_STAFF xử lý nhiều chỉ định
-Trạng thái: DONE — bỏ giới hạn theo nhân viên; giữ một queue active/order, kiểm SQL Server và UI đạt.
+Việc hiện tại: P39.d — quản trị viên thay ảnh nhân viên
+Trạng thái: DONE
+
+## P39.d — quản trị viên thay ảnh nhân viên (2026-11-29)
+
+- Chạy lại trực tiếp trên Web local cổng 5173 bằng Edge cho bệnh nhân, bác sĩ và admin. Cả ba chọn, xem trước và lưu ảnh thành công qua Backend thử và Cloudinary thật. SQL Server thử và dọn fixture đạt 2/2 bài kiểm thử. Log `backend/target/p39-web-direct.log`.
+- Chốt nghiệm thu P39 và AT46. Chạy lại API thay ảnh bệnh nhân/bác sĩ và luồng quản trị viên trên Edge qua Web local, Spring MockMvc chuyển tiếp và SQL Server thử với Cloudinary thật. Luồng admin xác nhận ảnh mới hiển thị sau khi lưu và audit được ghi thêm. Dữ liệu và ảnh thử được dọn. Log `backend/target/p39-acceptance.log`, `backend/target/p39-admin-live-browser.log`. Ảnh kiểm chứng `backend/target/p39-admin-preview.png` và `backend/target/p39-admin-saved.png`.
+- `POST /api/admin/staff/{accountId}/avatar` nhận multipart `file` và `version`, yêu cầu `ACCOUNT_MANAGE`. Dùng cùng quy tắc bảo vệ tài khoản quản trị như chức năng sửa hồ sơ nhân viên. Dùng lại kiểm ảnh và Cloudinary; kiểm phiên bản, lưu ảnh và ghi audit `STAFF_AVATAR_UPDATED` cùng transaction SQL.
+- Quản lý nhân viên dùng lại phần chọn, xem trước và lưu ảnh. Sau lỗi phiên bản, quản trị viên có thể tải lại hồ sơ trong panel.
+- `-Dtest=StaffManagementIT,OnsiteAppointmentBookingIT#avatarUploadsAndReplacesThroughCloudinary` đạt 15/15 trên `SuncareClinicMigrationTest` với Cloudinary thật. Kiểm quyền, tài khoản bảo vệ, ghi audit và phiên bản cũ. Ảnh giả được dọn. Log `backend/target/p39d-backend.log`. Lint/build đạt và Edge đạt 5/5 kích thước với API giả lập. Build còn cảnh báo chunk vượt 500 kB.
+- Tiếp theo P40.a — rà quyền đính kèm ảnh kết quả CLS và điều kiện theo phiên bản kết quả.
+
+## P39.c — chọn, xem trước và lưu avatar trên Web (2026-11-29)
+
+- Bệnh nhân và nhân viên tự thay ảnh trong Hồ sơ cá nhân. Hiển thị ảnh hiện tại hoặc chữ viết tắt. Chọn và xem trước JPEG/PNG, kiểm 5 MiB và 4.096 px mỗi chiều, hủy chọn hoặc lưu. Gửi multipart `file` và `version` qua API P39.b. Giữ ảnh hiện tại và bản xem trước khi lưu lỗi. Sau 409, yêu cầu tải lại hồ sơ. Khi thành công, dùng ảnh và phiên bản mới từ API.
+- Frontend lint/build đạt. Edge với API giả lập đạt 5/5 ở 320/375/768/1280/1440 px, gồm sai loại, quá dung lượng, xem trước, lỗi Cloudinary và thử lại. Build còn cảnh báo hai chunk vượt 500 kB.
+- Edge qua Web local, API Spring MockMvc chuyển tiếp loopback, `SuncareClinicMigrationTest` và Cloudinary thật đạt 2/2 vai bệnh nhân/bác sĩ. Ảnh giả được dọn. Log `backend/target/p39c-live-backend.log` và `backend/target/p39c-live-browser.log`. Ảnh kiểm chứng `backend/target/p39c-live-preview.png` và `backend/target/p39c-live-saved.png`.
+- Tiếp theo P39.d — bổ sung quyền và thao tác admin cập nhật avatar staff.
+
+## P39.b — Backend tải và thay ảnh đại diện (2026-11-29)
+
+- `POST /api/accounts/profile/avatar` nhận multipart `file` và `version`. Dùng tài khoản đang xác thực, không nhận ID hồ sơ từ client. `GET /api/accounts/profile` trả thêm `avatarUrl`. Dùng schema Patient/Staff hiện có.
+- Kiểm nội dung JPEG/PNG, 5 MiB, tối đa 4.096 px mỗi chiều. Upload bằng HTTPS sang Cloudinary trước transaction SQL. Cập nhật bằng rowversion và chỉ dọn asset cũ sau commit khi không còn tham chiếu. Ghi log public ID cần kiểm tra khi upload hoặc lưu SQL không xác nhận được; ảnh cũ giữ nguyên khi transaction rollback.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `SUNCARE_TEST_CLOUDINARY=true` với ba biến Cloudinary local, `-Dtest=OnsiteAppointmentBookingIT#avatarUploadsAndReplacesThroughCloudinary,*Tests` đạt 14/14. Upload và thay PNG bệnh nhân/JPEG bác sĩ qua Cloudinary thật, kiểm chưa xác thực, nội dung giả PNG, quá 5 MiB, version cũ và rollback sau cập nhật. Dọn ảnh giả của bài test. Log `backend/target/p39b-backend.log`.
+- Tiếp theo P39.c — nối chọn, xem trước và lưu ảnh đại diện trong Hồ sơ cá nhân trên Web. Thao tác admin sửa avatar staff vẫn thuộc phần sau của P39.
+
+## P39.a — cấu hình và giới hạn ảnh đại diện (2026-11-29)
+
+- Đã đối chiếu D21, TX upload trong tài liệu 05, AT46 và V1. `Patient` và `Staff` đã có `avatar_url`, `avatar_public_id` và `rowversion`. Repo chưa có tích hợp Cloudinary. Đã kiểm tra sự hiện diện của biến trong tiến trình và hồ sơ Windows của chủ dự án, chưa có cấu hình Cloudinary. Không chạy upload thật ở bước này.
+- Chốt cho một ảnh đại diện mỗi yêu cầu. Chấp nhận JPEG (`.jpg`/`.jpeg`) hoặc PNG (`.png`), tối đa 5 MiB (5.242.880 byte) mỗi tệp, chiều rộng và chiều cao tối đa 4.096 px mỗi chiều. Backend kiểm định dạng từ nội dung và kiểm kích thước trước khi giải mã toàn ảnh. Web dùng cùng giới hạn để phản hồi sớm. Giới hạn này chỉ dành cho avatar P39.
+- Web gửi multipart tới Backend. Backend upload qua HTTPS bằng API Cloudinary có xác thực, dùng mã asset mới mỗi lần thay ảnh, rồi lưu `secure_url` và `public_id` sau khi kiểm quyền và phiên bản. Gọi Cloudinary ngoài transaction SQL. Khi DB lỗi, ảnh cũ vẫn được giữ và ghi nhận asset mới để dọn. Chỉ dọn ảnh cũ sau commit và khi không còn tham chiếu. Điều kiện quyền gồm bệnh nhân/nhân viên sửa ảnh bản thân và admin sửa ảnh staff theo tài liệu 05. [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference)
+- Cấu hình Backend local dự kiến dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` từ cùng product environment. Khi triển khai multipart, cho phép phần phụ của request và vẫn kiểm trần 5 MiB trên tệp ảnh. Bước này chỉ rà soát và chốt thiết kế.
+- Việc tiếp theo P39.b — triển khai Backend upload/thay avatar chủ tài khoản, kiểm quyền, định dạng/dung lượng và xung đột phiên bản. Upload thật cần đủ ba biến Cloudinary local.
+
+## P38.b — thao tác vắng mặt trên Web bác sĩ (2026-11-29)
+
+- Thêm nút ghi nhận ở chi tiết lượt online `BOOKED/PLANNED`. Web bật nút sau giờ kết thúc slot. API giữ quyền quyết định cuối cùng. Hộp thoại yêu cầu lý do tối đa 500 ký tự, giữ bản nháp khi lỗi, chặn gửi lặp trong lúc chờ và trả focus khi hủy bằng Escape. Khi thành công, chi tiết và danh sách chuyển sang Vắng mặt, phòng video của lượt đóng theo trạng thái mới.
+- Lint/build đạt, còn cảnh báo bundle 500 kB. Edge với API giả lập đạt 6/6 ở 320/375/768/1280/1440 px, gồm lỗi 409, thử lại, kết quả replay, trước giờ, trực tiếp và lượt đang khám.
+- Thử toàn luồng Edge tại cổng 5173 qua API Spring MockMvc chuyển tiếp loopback và `SuncareClinicMigrationTest` đạt 1/1. Browser gửi lý do và nhận HTTP 200. SQL xác nhận Appointment và Encounter cùng `NO_SHOW` và lưu lý do trong event. Log `backend/target/p38b-live-backend.log` và `backend/target/p38b-live-browser.log`.
+- Việc tiếp theo P39.a — rà cấu hình Cloudinary và chốt giới hạn tệp/avatar trước khi triển khai upload.
+
+## P38.a — ghi nhận vắng mặt online (2026-11-29)
+
+- Thêm `POST /api/doctor/encounters/{encounterId}/no-show` nhận `reason` bắt buộc, tối đa 500 ký tự. Chỉ bác sĩ được phân công ghi nhận khi lịch online `BOOKED`, Encounter `PLANNED` và giờ UTC của SQL Server đã qua `OnlineSlot.ends_at`.
+- Khóa Appointment → Encounter. Cùng transaction chuyển cả hai sang `NO_SHOW`, ghi lý do ở hai event và ghi audit. Gửi lại trả lý do đã ghi lần đầu và `replayed=true`. Giữ tiền đã thu và reservation, không hủy lịch hoặc tạo yêu cầu hoàn tiền. Dùng schema hiện có.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineCancellation*+startEncounterRejects*,*Tests` đạt 16/16. Kiểm trước/sau giờ slot, lý do trống/quá dài, sai vai trò/phân công, lịch trực tiếp, lượt đang khám, retry, event/audit và giữ phí/reservation. Log `backend/target/p38a-backend.log`.
+- Tiếp theo P38.b — nối thao tác ghi nhận vắng mặt online và hộp thoại nhập lý do trên Web bác sĩ.
+
+## P37.e — kiểm chứng cuộc gọi thật (2026-11-29)
+
+- Nghiệm thu AT44 đạt. Chrome bệnh nhân và Edge bác sĩ dùng Web Suncare ở cổng 5173, API thật qua Spring MockMvc chuyển tiếp trên loopback và dữ liệu giả trên `SuncareClinicMigrationTest`. Backend cấp token cho LiveKit Cloud, hai trình duyệt phát media hai chiều bằng mic/camera giả lập. Test chủ động đóng WebSocket LiveKit của Chrome để mô phỏng mất kênh tín hiệu. Web tự kết nối lại và media tiếp tục phát, không cần bấm nút kết nối lại.
+- Sửa Web lắng nghe thêm `SignalReconnecting` để ghi lịch sử khi SDK chỉ khôi phục kênh tín hiệu. Backend nhận đủ PUT/DELETE và SQL xác nhận hai dòng tham gia khác UUID có `left_at` sau khi rời phòng, Appointment vẫn `BOOKED` và Encounter vẫn `PLANNED`. Dọn fixture khỏi database thử. Log `backend/target/p37e-at44-backend.log`, `backend/target/p37e-at44-browser.log`; ảnh `p37e-at44-reconnecting.png` và `p37e-at44-recovered.png` trong `backend/target`.
+- Frontend lint/build đạt. Edge hồi quy API/SDK giả lập 6/6, kiểm hai sự kiện reconnect liên tiếp không ghi trùng. Build giữ cảnh báo hai chunk vượt 500 kB. Bước tiếp theo P38.a — ghi nhận vắng mặt online theo điều kiện nghiệp vụ.
+- Đã xác nhận đủ `LIVEKIT_URL`, `LIVEKIT_API_KEY` và `LIVEKIT_API_SECRET` trong hồ sơ người dùng Windows. Chạy kiểm tra trực tiếp bằng SDK Web đã build trên Edge và Chrome với camera/mic giả lập và phòng Cloud tạm. Cả hai trình duyệt phát được âm thanh và hình ảnh nhận từ phía kia. Edge rời phòng rồi vào lại, hai phía tiếp tục phát media. Kiểm tra này dùng token thử được ký trong tiến trình kiểm tra; chưa chạy xuyên suốt qua API Suncare hoặc tự kết nối lại sau mất mạng.
+- Kiểm trực tiếp giao diện local đang chạy ở cổng 5173. Web, API health và proxy đều HTTP 200. Chrome vai bệnh nhân và Edge vai bác sĩ phát media hai chiều qua LiveKit Cloud với mic/camera giả lập. Bệnh nhân rời và vào lại, hai phía phát media tiếp, Web gửi đúng cặp PUT/DELETE và UUID mới cho lần vào lại. API lịch, token và lịch sử được giả lập riêng trong trình duyệt thử. Ảnh `backend/target/p37e-patient-cloud.png` và `backend/target/p37e-doctor-cloud.png`. Còn thử tự nối lại sau mất mạng và xác nhận ghi SQL Server từ chính cuộc gọi qua Web.
+- Hồi quy Backend đạt 3/3 trên `SuncareClinicMigrationTest` với Flyway tắt. Log `backend/target/p37e-baseline.log`. Edge đạt 6/6 với API/SDK giả lập qua `p37d.cjs`.
+- Khi cấu hình đã được nạp vào Backend thử, dùng bệnh nhân và bác sĩ giả trên hai phiên trình duyệt riêng. Kiểm hai chiều mic/camera, tắt/bật thiết bị và mất mạng rồi tự kết nối lại. Sau đó rời phòng và vào lại thủ công. Đối chiếu mỗi lần kết nối mới thêm một dòng `VideoParticipation`, dòng cũ có `left_at`, sự kiện lặp không nhân dòng và trạng thái Appointment/Encounter giữ nguyên. Ghi lại kết quả thực tế trước khi chốt AT44.
+
+## P37.d — ghi lịch sử tham gia và kết nối lại (2026-11-29)
+
+- Web gửi `PUT /api/video/appointments/{appointmentId}/participation/{connectionId}` sau khi LiveKit SDK kết nối thành công và `DELETE` lúc mất kết nối hoặc rời phòng. Kết nối lại thành công dùng UUID mới. Web gửi tuần tự, thử lại lỗi mạng hoặc 5xx và dùng keepalive khi rời trang.
+- Backend kiểm chủ sở hữu/bác sĩ được phân công, khóa Appointment → Encounter và dùng thời gian UTC của SQL Server. V26 thêm UUID nullable với chỉ mục duy nhất theo phiên, tài khoản và kết nối. Gửi lặp không thêm dòng, sự kiện đóng đến muộn chỉ tác động dòng cùng UUID, và kết nối mới đóng dòng cũ còn mở của tài khoản trong cùng phòng. Không thay đổi trạng thái Appointment/Encounter.
+- Lịch sử phản ánh tín hiệu SDK do trình duyệt đã xác thực gửi. Nếu trình duyệt bị tắt đột ngột hoặc mất mạng đến hết số lần thử, lần rời phòng có thể chưa được ghi. Một lần tham gia mới của cùng tài khoản đóng dòng còn mở. Đây là lịch sử kết nối ứng dụng, không dùng làm xác nhận lâm sàng.
+- Flyway áp dụng V26 vào `SuncareClinicMigrationTest`. Java 21, `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineCancellation*+completionWithoutPrescription*` đạt 3/3. Kiểm UUID sai, truy cập chéo, mở lặp, đóng đến muộn, cô lập theo tài khoản, hai dòng tham gia và giữ nguyên trạng thái lượt khám. Log `backend/target/p37d-backend.log`.
+- Frontend lint/build đạt. Edge với API và SDK giả lập đạt 6/6 kịch bản, gồm chuỗi mở/đóng trong lần vào đầu, tự nối lại, vào lại thủ công và rời màn hình. Build vẫn cảnh báo hai chunk vượt 500 kB.
+- Tiếp theo P37.e — thử âm thanh/hình ảnh với hai trình duyệt và kiểm AT44 trên LiveKit Cloud bằng dữ liệu giả.
+
+## P37.c — phòng video cho bệnh nhân và bác sĩ (2026-11-29)
+
+- Bệnh nhân vào phòng từ chi tiết lịch online. Bác sĩ vào phòng từ màn hình khám online. Hai bên gọi API cấp token P37.b khi bấm vào phòng. Dùng `livekit-client@2.25.0`, tải SDK theo nhu cầu sau khi lấy được token. Mic/camera mặc định tắt. Khi chuyển mục trong lượt khám hoặc bắt đầu khám, phòng nằm ngoài khu vực biểu mẫu bị dựng lại. Khi rời màn hình, Web hủy yêu cầu token đang chạy và ngắt phòng.
+- Có trạng thái đang kết nối, chờ người cùng phòng, tự kết nối lại, ngắt và vào lại. Hiển thị lỗi cấp token, lỗi quyền thiết bị và nút bật âm thanh khi trình duyệt chặn tự phát. Các thao tác video không cập nhật trạng thái Encounter. [SDK LiveKit](https://docs.livekit.io/reference/client-sdk-js/)
+- Frontend `npm run lint` và `npm run build` đạt. Edge với API và SDK giả lập đạt 6/6 kịch bản ở 320/375/768/1280/1440px. Kiểm hai vai trò, lịch trực tiếp, lỗi 503 và thử lại, mic, lỗi camera, phát âm thanh, mất/kết nối lại, rời phòng và ngắt khi quay về danh sách. Build cảnh báo hai chunk vượt 500 kB, trong đó SDK video là chunk tải riêng. Chưa thử truyền âm thanh/hình ảnh qua LiveKit Cloud.
+- Tiếp theo P37.d — triển khai ghi lịch sử tham gia/kết nối lại và kiểm AT44 bằng cuộc gọi thật khi có project LiveKit Cloud.
+
+## P37.b — Backend cấp token LiveKit (2026-11-29)
+
+- `POST /api/video/appointments/{appointmentId}/token` trả `url`, `token`, `expiresAt` kèm `Cache-Control: no-store`. Chỉ bệnh nhân sở hữu lịch hoặc bác sĩ được phân công được cấp token. Lịch phải là online và `BOOKED`; Encounter có thể `PLANNED`, `IN_PROGRESS` hoặc `WAITING_CLS`. Cho phép vào từ `PLANNED` để hai bên kết nối trước khi bác sĩ bắt đầu lượt khám. Trạng thái lịch/lượt khám là điều kiện vào phòng trong bước này.
+- Khóa Appointment rồi Encounter để tạo một phòng khi có yêu cầu đầu tiên và dùng lại phòng khi gọi lại. Dùng `VideoSession` V10; cấp token giữ nguyên trạng thái Encounter và chưa ghi `VideoParticipation`. Lịch hoặc phòng đã đóng trả 409, sai phạm vi hoặc lịch trực tiếp trả 404.
+- Dùng Nimbus JOSE JWT có sẵn để ký HS256. Token khởi tạo có hạn 5 phút, giới hạn đúng phòng, mic và camera, không cấp quyền ghi hình hoặc gửi dữ liệu. Mã phòng ngẫu nhiên và định danh người tham gia tách theo phòng. Cấu hình Backend local bằng `LIVEKIT_URL` (wss), `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. Thiếu cấu hình trả 503 khi lịch đủ điều kiện vào phòng. [Token LiveKit](https://docs.livekit.io/frontends/reference/tokens-grants/)
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineCancellation*+completionWithoutPrescription*,*Tests` đạt 16/16. Kiểm chữ ký và quyền JWT bằng khóa test, đúng bệnh nhân/bác sĩ, truy cập chéo, lịch trực tiếp, lượt đã hoàn tất, phòng lỗi, dùng lại phòng và chưa ghi tham gia lúc cấp token. Log `backend/target/p37b-backend.log`.
+- Tiếp theo P37.c — nối phòng video trên Web cho bệnh nhân và bác sĩ, xử lý quyền thiết bị và trạng thái kết nối. Cần project LiveKit Cloud để thử cuộc gọi thật; AT44 còn kiểm chứng lịch sử kết nối lại.
+
+## P37.a — chọn LiveKit Cloud cho video Web (2026-11-28)
+
+- Chọn **LiveKit Cloud, gói Build**, cho demo Web với dữ liệu giả. SDK JavaScript hỗ trợ ghép vào giao diện khám hiện có, phát sự kiện mất/kết nối lại và dùng token giới hạn theo phòng. Gói Build có 5.000 phút-người WebRTC và 50 GB dữ liệu tải xuống mỗi tháng theo tài liệu chính thức. 5.000 phút-người tương đương tối đa khoảng 125 cuộc gọi hai người, mỗi cuộc 20 phút, nếu chưa chạm hạn mức dữ liệu. Daily có 10.000 phút-người miễn phí nhưng tính phí theo mức sử dụng vượt hạn mức. Chọn LiveKit Build vì có giới hạn cứng phù hợp môi trường demo. [Hạn mức LiveKit](https://docs.livekit.io/deploy/admin/quotas-and-limits/) · [Giá Daily](https://www.daily.co/pricing/video-sdk/)
+- Dùng `VideoSession` và `VideoParticipation` của V10. Backend kiểm tra quyền và trạng thái lượt khám online trước mỗi lần cấp token cho bệnh nhân sở hữu lịch hoặc bác sĩ được phân công. Token ngắn hạn giới hạn đúng phòng và quyền mic/camera, mã phòng và mã người tham gia là định danh ngẫu nhiên, khóa ký chỉ ở Backend. Không bật ghi hình. [Token và quyền LiveKit](https://docs.livekit.io/frontends/reference/tokens-grants/)
+- AT44 cần kiểm tra cả tự kết nối lại và vào lại sau khi rời hẳn. Một lần nối lại thành công phải mở dòng tham gia mới, sự kiện lặp không nhân dòng. SDK có sự kiện `Reconnected`; không giả định lần khôi phục kết nối sẽ luôn phát webhook `participant_joined`. Cấp token chưa được tính là đã tham gia. Trạng thái video độc lập với trạng thái Encounter. [Sự kiện SDK và webhook LiveKit](https://docs.livekit.io/intro/basics/rooms-participants-tracks/webhooks-events/)
+- Đã đối chiếu tài liệu nhà cung cấp với D20, phân quyền theo chủ sở hữu/phân công, V10 và AT44. Phạm vi quyết định cho demo, việc dùng dữ liệu bệnh nhân thật cần đánh giá riêng. Chưa tạo project Cloud, chưa chạy cuộc gọi thật hoặc AT44; bước này chỉ thay đổi tài liệu.
+- Việc tiếp theo: P37.b — triển khai Backend cấp quyền vào phòng và token LiveKit. Kiểm thử đúng bệnh nhân/bác sĩ, truy cập chéo, lịch trực tiếp, trạng thái đóng và yêu cầu lặp. Khi thử Cloud, đặt URL, API key và API secret trong môi trường Backend local.
+
+## P36.d — chỉ định CLS và hóa đơn bổ sung online (2026-11-28)
+
+- Bác sĩ được phân công có thể tạo chỉ định CLS và phát hành hóa đơn bổ sung trong lượt khám online đang xử lý. Backend kiểm tra hóa đơn giữ chỗ đã được thu đủ qua MoMo, giữ nguyên phí khám gốc và chỉ đưa dòng CLS vào hóa đơn bổ sung. Thu ngân tra được hóa đơn bổ sung qua luồng thu hiện có.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+clsInvoice*+clsCashFullPayment*+cashierWorkspaceSearches*+billingSummary*+momoMultiline*,*Tests` đạt 25/25. AT19 kiểm hai dòng CLS trên một hóa đơn mới, phí đã thu vẫn là 500.000 đồng, hóa đơn giữ chỗ bị chặn ở luồng tiền mặt. Log `backend/target/p36d-backend.log`.
+- Frontend lint/build đạt. Edge với API giả lập đạt 5/5 viewport 320/375/768/1280/1440px cho luồng trực tiếp và các thao tác online mở CLS, xem viện phí, xác nhận phát hành. Build còn cảnh báo bundle chính vượt 500 kB. Chưa chạy Web nối API thật và MoMo Sandbox đầu-cuối.
+- Việc tiếp theo: P37.a — chốt nhà cung cấp video trước khi triển khai quyền tham gia. Nghiệm thu MoMo thật cần merchant Sandbox và URL IPN HTTPS công khai.
+
+## P36.c — mở lượt khám online cho bác sĩ phụ trách (2026-11-28)
+
+- Thêm mục Khám online dành cho bác sĩ. Worklist lọc theo `visitMode=ONLINE`; request cũ mặc định ONSITE. Chi tiết lấy giờ của slot online, cho xem bảng khai và dùng lại luồng xác nhận tiếp nhận, snapshot tiền sử/dị ứng, ghi hồ sơ, chẩn đoán và hoàn tất. Backend kiểm bác sĩ được phân công.
+- Viện phí liên kết Encounter qua Appointment/BookingHold để đọc hóa đơn phí khám đã thanh toán và dùng khoản đó khi kiểm tra hoàn tất. Không tạo lại phí khám. Phát hành bổ sung và chỉ định CLS online còn ở bước sau, video thuộc P37.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+billingSummary*+completionWithoutPrescription*+invoicePrintDetail*,*Tests` đạt 18/18. Kiểm bảng khám đúng bác sĩ, chặn truy cập chéo, bắt đầu và hoàn tất sau chẩn đoán FINAL, phí 500.000 đã thu xuất hiện đúng một lần, chặn tạo hóa đơn phí khám thứ hai, hồi quy trực tiếp. Log `backend/target/p36c-backend.log`.
+- Frontend lint/build đạt. Edge với API giả lập đạt 5/5 viewport 320/375/768/1280/1440px cho lối vào trực tiếp/online, mở lượt, bảng khai, bắt đầu khám và đọc viện phí. Build còn cảnh báo bundle chính vượt nhẹ 500 kB.
+- Tiếp theo P36.d — nối chỉ định CLS online và hóa đơn bổ sung, dùng lại phí khám đã thu. Nghiệm thu MoMo thật cần merchant Sandbox và URL IPN HTTPS công khai.
+
+## P36.b — gửi và xem bảng khai trên Web (2026-11-28)
+
+- Bệnh nhân gửi bảng khai trong chi tiết lịch online từ Lịch hẹn của tôi. Form bắt buộc triệu chứng và diễn tiến, đếm ký tự theo giới hạn 500, giữ nội dung trong phiên đang nhập khi gửi lỗi. Sau khi gửi, hiển thị nội dung đã lưu cùng thời gian gửi tại Việt Nam.
+- Bác sĩ mở slot online đã có lịch trong Lịch được giao để đọc bảng khai theo Appointment ID. Có trạng thái chưa gửi và thử tải lại. Màn hình dùng API P36.a và giữ luồng lịch trực tiếp như cũ.
+- Frontend `npm run lint` và `npm run build` đạt. Edge với API giả lập đạt 5/5 viewport 320/375/768/1280/1440px, gồm lịch trực tiếp, dữ liệu trống, lỗi mạng giữ bản nhập, gửi lại, lượt khám đã bắt đầu, bác sĩ đọc và tải lại. Hồi quy P35.b đạt 5/5. Build vẫn cảnh báo bundle chính vượt nhẹ 500 kB.
+- Tiếp theo P36.c — mở luồng khám online cho bác sĩ được phân công, tái sử dụng Encounter và bảng khai. Nghiệm thu đầu-cuối MoMo thật cần merchant Sandbox và URL IPN HTTPS công khai.
+
+## P36.a — API bảng khai trước khám online (2026-11-28)
+
+- Bệnh nhân sở hữu lịch online đọc và gửi qua `GET/POST /api/patient/appointments/{appointmentId}/previsit`. Bác sĩ được phân công đọc qua `GET /api/doctor/appointments/{appointmentId}/previsit`. V25 thêm cột nullable `symptom_progression`, dùng bảng `PrevisitResponse` hiện có và giữ hợp đồng đặt lịch trực tiếp.
+- Gửi một lần khi lịch BOOKED và Encounter PLANNED chưa bắt đầu. Cùng nội dung gửi lại trả bảng khai và giờ gửi cũ; nội dung khác trả 409. Giới hạn 500 ký tự mỗi mục, bắt buộc triệu chứng và diễn tiến. Khóa Appointment → Encounter. Audit chỉ ghi metadata, không lấy nội dung khai để thay hồ sơ lâm sàng.
+- Flyway nâng từ V24 lên V25 trên `SuncareClinicMigrationTest`. Java 21, `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineCancellation*+onlineIpnAtExpired*+onlineLateIpn*,*Tests` đạt 17/17. Kiểm sai chủ/bác sĩ, dữ liệu trống/quá dài, lượt đã bắt đầu, rollback, retry và từ chối ghi đè. Log `backend/target/p36a-backend.log`.
+- Tiếp theo P36.b — nối Web bệnh nhân gửi bảng khai và bác sĩ xem trong chi tiết lịch online. Nghiệm thu đầu-cuối luồng MoMo thật vẫn cần merchant Sandbox và URL IPN HTTPS công khai.
+
+## P35.b — hủy lịch và xem hoàn tiền trên Web (2026-11-28)
+
+- Chi tiết lịch online của bệnh nhân có nút hủy, thông tin mốc 24 giờ và hộp thoại xác nhận. Dùng kết quả API để cập nhật chi tiết và danh sách. Nếu mất phản hồi, cho tải lại lịch để biết giao dịch đã được áp dụng hay chưa.
+- Thêm `GET /api/patient/appointments/{appointmentId}/cancel` để chủ sở hữu đọc lại thông tin hủy và trạng thái yêu cầu hoàn khi mở lại lịch đã hủy. Trạng thái yêu cầu hoàn lấy từ Backend. Không đổi hợp đồng API chi tiết lịch hiện có.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineCancellation*+onlineConfirmedIpn*+onlineIpnAtExpired*+onlineLateIpn*,*Tests` đạt 17/17, gồm GET sai chủ, lịch chưa hủy và đọc lại yêu cầu hoàn sau khi hủy. Log `backend/target/p35b-backend.log`.
+- Web lint và build đạt. Edge 5/5 viewport 320/375/768/1280/1440px với API giả lập. Kiểm lịch trực tiếp, dưới 24 giờ, Escape và trả focus, hủy thành công, mất phản hồi, 409 khi đã bắt đầu khám và đọc trạng thái hoàn mới sau khi mở lại. Hồi quy P34.c đạt 5/5. Build vẫn cảnh báo bundle chính vượt nhẹ 500 kB.
+- Tiếp theo P36.a — API bảng khai trước khám online cho bệnh nhân và bác sĩ được phân công. Nghiệm thu đầu-cuối với MoMo thật cần merchant Sandbox và URL IPN HTTPS công khai.
+
+## P35.a — API hủy lịch online (2026-11-28)
+
+- Thêm `POST /api/patient/appointments/{appointmentId}/cancel` cho chủ sở hữu lịch online. Khóa slot → hold → Appointment/Encounter → hóa đơn. Chỉ hủy lịch BOOKED có Encounter PLANNED chưa bắt đầu, tại hoặc trước mốc giờ hẹn trừ 24 giờ theo UTC của SQL Server.
+- Một transaction hủy lịch/lượt khám, giải phóng reservation theo hold, hủy dòng phí, ghi event/audit và tạo `RefundRequest LINE_CANCELLED` cho từng allocation nguồn. Giữ chứng từ và số tiền gốc. Gửi lại trả trạng thái đã hủy và yêu cầu hoàn hiện có. Hoàn tiền ở `REQUESTED`.
+- Java 21, `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineCancellation*+onlineConfirmedIpn*+onlineIpnAtExpired*+onlineLateIpn*,*Tests` đạt 17/17. Kiểm đúng mốc, trước 1 ms đi tới bước ghi hoàn rồi rollback do lỗi giả lập, sau 1 ms bị chặn, sai quyền/chủ sở hữu, lịch trực tiếp, lượt đã bắt đầu và retry đồng thời. Log `backend/target/p35a-backend.log`.
+- Tiếp theo P35.b — nối thao tác hủy và trạng thái hoàn tiền vào chi tiết lịch online trên Web.
+
+## P34.c — kiểm tra trạng thái giữ chỗ trên Web bệnh nhân (2026-11-28)
+
+- Thêm `GET /api/appointments/online/holds/{holdCode}` và `POST /api/appointments/online/holds/{holdCode}/momo-reconciliation`. Chỉ chủ sở hữu xem được trạng thái giữ chỗ, yêu cầu thanh toán, lịch hẹn và yêu cầu hoàn. Đối soát dùng chung truy vấn MoMo và luồng hạch toán với IPN.
+- Bệnh nhân có thể kiểm tra ngay trên lượt hiện tại hoặc tra cứu theo mã đã lưu. Web hiển thị trạng thái đã lưu trước khi gọi đối soát, giữ kết quả đó nếu cổng bị lỗi, ẩn QR khi đã có kết quả cuối và dẫn tới Lịch hẹn của tôi khi Backend trả lịch hẹn. Trạng thái chờ hoàn và đã hoàn đọc từ yêu cầu hoàn của Backend.
+- Backend Java 21 trên `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineIpnAtExpired*+onlineLateIpn*+onlineHoldRace*+momo*,*Tests` đạt 27/27, gồm sai quyền/chủ sở hữu, trước thanh toán, đối soát từ kết quả MoMo giả lập, IPN lặp và trả yêu cầu hoàn tiền đúng trạng thái. Log `backend/target/p34c-backend.log`.
+- Web lint/build đạt và Edge với API giả lập đạt 5/5 ở 320/375/768/1280/1440px. Kiểm chưa thanh toán, mã không tồn tại, lỗi MoMo, lịch đã xác nhận, hoàn tiền đã hoàn tất và đang chờ. Hồi quy P33.d đạt 5/5. Build vẫn có cảnh báo bundle chính vượt nhẹ 500 kB.
+- Tiếp theo P35.a — API hủy lịch online đúng chủ sở hữu và mốc 24 giờ. Nghiệm thu với MoMo thật còn cần merchant Sandbox và IPN HTTPS công khai.
+
+## P34.b — hạch toán tiền đến muộn (2026-11-28)
+
+- Khi IPN thành công đã xác minh thuộc hold hết hạn, Backend ghi Payment thực thu và RefundRequest `LATE_PAYMENT` toàn khoản trong cùng transaction. Hạn được kiểm dưới khóa. Hủy dòng phí với `BOOKING_EXPIRED`, giải phóng reservation theo ID hold cũ, không phân bổ tiền hoặc tạo lịch mới. Yêu cầu hoàn ở `REQUESTED`.
+- Dùng khóa và mã giao dịch từ P34.a. Sự kiện `REVIEW` thuộc hold hết hạn được xử lý lại khi nhận IPN lặp. Không có tác vụ quét chung cho các sự kiện cũ. Nếu slot đã được tái cấp, reservation của người mới được giữ nguyên.
+- Java 21, `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineIpnAtExpired*+onlineLateIpn*+onlineHoldRace*+momo*,*Tests` đạt 27/27. Kiểm rollback sau ghi yêu cầu hoàn, replay `REVIEW`, không hoàn hoặc thu trùng, giữ reservation mới và hồi quy xác nhận trong hạn. Log `backend/target/p34b-backend.log`.
+- Tiếp theo P34.c — cho bệnh nhân kiểm tra và đối soát trạng thái hold, lịch đã xác nhận và yêu cầu hoàn tiền. Nghiệm thu MoMo thật còn cần merchant Sandbox và IPN HTTPS.
+
+## P34.a — xác nhận lịch sau IPN MoMo hợp lệ trong hạn (2026-11-28)
+
+- Sau IPN thành công đã xác minh, khóa slot → hold → hóa đơn/dòng phí rồi khóa mã giao dịch. Chỉ xác nhận khi đồng hồ SQL tại bước chuyển trạng thái còn trước hạn, hold ACTIVE và reservation vẫn thuộc hold. Dùng giá đã chốt từ hold/hóa đơn.
+- Một transaction chuyển hold sang CONFIRMED, tạo Appointment BOOKED và Encounter PLANNED cùng event hệ thống, ghi Payment, phân bổ đủ phí khám và ghi audit. Callback lặp dùng khóa giao dịch và unique index V5/V9. IPN hợp lệ nhưng hold hết hạn hoặc mất điều kiện được giữ ở REVIEW; P34.b sẽ hạch toán và yêu cầu hoàn theo TX05.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineIpnAtExpired*+onlineHoldRace*+momo*+cashRejectsOnlineHoldInvoiceWithoutRecordingPayment,*Tests` đạt 27/27. Kiểm xác nhận sau đổi giá, hai IPN retry đồng thời, rollback sau phân bổ, hết hạn không tạo lịch và hồi quy MoMo/tiền mặt. Log `backend/target/p34a-backend.log`.
+- Tiếp theo P34.b — xử lý hold hết hạn, hạch toán tiền đến muộn và tạo yêu cầu hoàn mà không khôi phục lịch. Chưa nghiệm thu với merchant Sandbox và URL IPN HTTPS thật.
+
+## P33.d — luồng đặt khám online trên Web (2026-11-28)
+
+- Mở nhánh Trực tuyến trong Tìm lịch khám. Bộ lọc chuyên khoa/ngày/ca gọi API thật, hiển thị slot theo bác sĩ hoặc gộp theo giờ để tự phân. Tóm tắt dùng giờ Việt Nam và phí dự kiến; sau giữ chỗ lấy phí chốt, mã hóa đơn và hạn từ API.
+- Lưu khóa giữ chỗ theo tài khoản trong phiên trình duyệt để thử lại khi mất phản hồi và tiếp tục sau tải lại. Hạn giữ chỗ gốc điều khiển đồng hồ, QR và link MoMo. Dùng chung phần hiển thị thanh toán với thu ngân. Xác nhận lịch từ giao dịch và xử lý tiền đến muộn thuộc P34.
+- Frontend `npm run lint` và `npm run build` đạt. Edge headless trên bản build với API giả lập đạt 5/5 viewport 320/375/768/1280/1440px, gồm kết quả rỗng, tranh slot 409, tự phân, thử lại cùng khóa sau reload, mở lại MoMo sau lỗi 503 và hết hạn ẩn QR/link. Hồi quy P32.d đạt 5/5 viewport. Vite báo cảnh báo kích thước bundle chính hơi vượt 500 kB.
+- Tiếp theo P34.a — xác nhận BookingHold, Appointment và Encounter sau kết quả MoMo hợp lệ trong hạn. Nghiệm thu với MoMo thật cần merchant Sandbox và URL IPN HTTPS.
+
+## P33.c — tạo yêu cầu MoMo sau khi lưu giữ chỗ (2026-11-28)
+
+- Thêm `POST /api/appointments/online/holds/{holdCode}/momo-checkout` cho bệnh nhân sở hữu hold, gọi sau khi API giữ chỗ đã commit. Khóa slot → hold → invoice, kiểm tra reservation và dòng phí còn hiệu lực. Tạo `PaymentRequest` từ số tiền chốt và sao chép chính xác `BookingHold.expires_at`.
+- Commit yêu cầu trước khi gọi MoMo. Retry dùng cùng mã đơn và mã yêu cầu, lấy lại link/QR đã lưu nếu còn hạn. Nếu hold hết hạn trong lúc chờ cổng trả lời, API giữ bản ghi để đối soát và từ chối phát link/QR. Hạn này được thi hành cục bộ; xác nhận lịch và xử lý tiền đến muộn thuộc P34.
+- Java 21, `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineHoldRace*+onlineSlotSearch*+momo*+cashRejectsOnlineHoldInvoiceWithoutRecordingPayment,*Tests` đạt 26/26. Kiểm sai chủ/quyền, số tiền sau đổi giá, thất lạc phản hồi, hai retry đồng thời dùng một bản ghi, deadline cố định, hết hạn trước và trong lúc gọi cổng. Log `backend/target/p33c-backend.log`. MoMo dùng phản hồi giả lập.
+- Tiếp theo P33.d — nối Web tìm slot, giữ chỗ và hiển thị thông tin thanh toán theo hạn do API trả. Nghiệm thu MoMo thật cần merchant Sandbox và URL IPN HTTPS.
+
+## P33.b — giữ slot và chốt phí khám online (2026-11-28)
+
+- Thêm `POST /api/appointments/online/holds` cho PATIENT với `Idempotency-Key`. Có thể chọn slot cụ thể hoặc gửi giờ UTC để tự phân theo số lịch online chưa hủy trong ngày Việt Nam, hòa theo mã bác sĩ. Hệ thống kiểm tra lại khả dụng và giá bằng cùng truy vấn P33.a.
+- Khóa theo khóa yêu cầu, bệnh nhân, chuyên khoa/ngày rồi slot. Tạo `BookingHold` 5 phút, reservation, hóa đơn ISSUED do hệ thống phát hành, một dòng phí khám và audit trong cùng transaction. Khi tái cấp thì hết hạn hold trước, hủy dòng phí và giải phóng reservation cũ, giữ lịch sử và số tiền gốc. Retry trả lại snapshot; tối đa một hold còn hạn mỗi bệnh nhân.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineHoldRace*+onlineSlotSearch*+onlineTimetable*,OnsiteAppointmentSearchIT,*Tests` đạt 20/20. Hai phiên SQL tranh slot trả 200/409 và tạo một bộ dữ liệu; kiểm sai quyền, khóa sai/chủ khác, retry sau đổi giá, rollback sau ghi audit và tái cấp slot hết hạn bằng nhánh tự phân. Log `backend/target/p33b-backend.log`.
+- Tiếp theo P33.c — nối tạo PaymentRequest MoMo sau khi commit hold, dùng thời hạn gốc 5 phút. Giao diện đặt lịch và xác nhận Appointment/Encounter sau thanh toán vẫn đang chờ triển khai.
+
+## P33.a — tra cứu slot online (2026-11-28)
+
+- Thêm `GET /api/appointments/online/slots` cho PATIENT, lọc chuyên khoa, ngày, ca và tùy chọn bác sĩ. Trả slot 20 phút của lịch công bố, giờ UTC, bác sĩ/phòng và phí dạng chuỗi VND. Giá online phải có hiệu lực suốt slot, ưu tiên giá theo chuyên khoa rồi giá chung theo cùng thứ tự chọn giá khám trực tiếp.
+- Loại slot đã bắt đầu, đóng, đang được giữ hợp lệ hoặc đã đặt. Hold hết hạn có thể xuất hiện lại nếu slot đủ điều kiện. API tra cứu chỉ đọc; bước giữ chỗ revalidate và giải phóng reservation hết hạn dưới khóa.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineSlotSearch*+onlineTimetable*,OnsiteAppointmentSearchIT,*Tests` đạt 19/19, gồm quyền, ngày sai, lọc bác sĩ, thiếu giá online, hết hiệu lực, lịch nháp, slot đóng và hold còn/hết hạn. Sửa fixture test tra cứu trực tiếp để tự tạo ca giả khi DB thử chưa seed ca. Log `backend/target/p33a-backend.log`.
+- Tiếp theo P33.b — giữ slot và chốt phí theo TX04, kiểm tranh chấp trên SQL Server thử.
+
+## P32.d — kiểm tra trạng thái MoMo trên Web thu ngân (2026-11-28)
+
+- Thêm nút Kiểm tra trạng thái MoMo trong chi tiết hóa đơn đã phát hành, kể cả khi mở lại hóa đơn, QR đã hết hạn hoặc hóa đơn đã được thu tiền mặt. Gọi API đối soát theo ID hóa đơn, hiển thị kết quả chờ, chưa rõ, thất bại, chưa có yêu cầu và lỗi, đồng thời khóa thao tác thu tiền trong lúc đợi.
+- Khi Backend báo `SUCCEEDED`, Web xác nhận giao dịch MoMo đã ghi nhận và tải lại chi tiết cùng danh sách thu phí. Trạng thái thanh toán của hóa đơn lấy từ chi tiết mới. Có thể thử tải lại chi tiết nếu bước này gặp lỗi.
+- `npm run lint` và `npm run build` đạt. Edge headless với API giả lập đạt 5/5 viewport 320/375/768/1280/1440px, gồm đối soát không cần QR hoặc sau khi QR hết hạn, lỗi mạng, 401/403/404, yêu cầu thất bại, tải lại chi tiết sau lỗi và đối soát trên hóa đơn đã thu tiền mặt. Kiểm không tràn ngang và không có lỗi JavaScript.
+- Tiếp theo P33.a — tra cứu slot online từ lịch công bố và giá khám hiệu lực. Nghiệm thu P31–P32 với MoMo thật còn cần merchant Sandbox và IPN HTTPS công khai.
+
+## P32.c — chủ động truy vấn trạng thái MoMo (2026-11-28)
+
+- `POST /api/cashier/invoices/{invoiceId}/momo-reconciliation` chỉ cho CASHIER. Truy vấn yêu cầu MoMo gần nhất của hóa đơn, kể cả khi yêu cầu hết hạn cục bộ. Backend gọi `/v2/gateway/api/query` ngoài transaction, ký HMAC với mã truy vấn mới và đối chiếu đối tác, mã đơn, mã truy vấn, số tiền và mã giao dịch. Kết quả đã hạch toán được trả từ DB.
+- Cùng luồng ghi sự kiện/hạch toán với IPN và khóa theo mã giao dịch. Mã `0` có mã giao dịch hợp lệ mới đi vào hạch toán. Mã đang xử lý, kể cả `9000`, giữ chờ xác nhận cuối. Chỉ mã thất bại giao dịch được xác định mới chuyển yêu cầu sang `FAILED`; kết quả lỗi hoặc chưa rõ giữ yêu cầu để đối soát lại. Lệnh thất bại không hạ trạng thái `SUCCEEDED`.
+- Backend Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#momo*+cashRequiresFullPaymentAndRetryDoesNotCollectTwice,*Tests` đạt 24/24, gồm hợp đồng ký truy vấn và từ chối sai tiền, kiểm quyền, phục hồi khi thiếu IPN, trạng thái chờ/chưa rõ/thất bại, hai SPID chạy đối soát và IPN cùng giao dịch chỉ tạo một Payment. Log `backend/target/p32c-backend.log`.
+- Tiếp theo P32.d — nối thao tác kiểm tra trạng thái trên Web thu ngân và cập nhật chi tiết hóa đơn sau đối soát. Nghiệm thu MoMo thật còn cần merchant Sandbox và URL HTTPS công khai cho IPN.
+
+## P32.b — hạch toán IPN và phân bổ theo dòng (2026-11-28)
+
+- IPN hợp lệ lưu sự kiện trước, sau đó hạch toán trong transaction riêng. Dùng thứ tự khóa Appointment → Encounter → ClinicalOrder → Invoice như thu tiền mặt, cộng khóa theo mã giao dịch MoMo và unique index V9. Khi lỗi hạch toán, sự kiện giữ `RECEIVED` để xử lý lại.
+- Hóa đơn đã phát hành được phân bổ theo `line_no` trong phạm vi số dư hợp lệ. Dòng CLS đủ tiền chuyển `READY` và chốt hạn bằng logic dùng chung. Phần tiền đến thừa tạo `RefundRequest OVERPAYMENT`; giao dịch thu được lưu một lần và việc chi hoàn thuộc luồng riêng. Kết quả thất bại đến sau được ghi nhận mà không hạ trạng thái yêu cầu đã thành công; booking hold chuyển `REVIEW` để xử lý theo P34. `Payment.paid_at` dùng thời điểm UTC nhận IPN đã lưu.
+- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#momo*+cashRequiresFullPaymentAndRetryDoesNotCollectTwice+clsCashFullPaymentAllocatesBothLinesAndSetsDefaultDeadlineOnce,*Tests` đạt 20/20. Kiểm tranh chấp qua hai SPID, tiền mặt đến trước tạo đúng khoản hoàn, IPN lặp, phân bổ CLS 150.000/300.000 và rollback sau khi chuyển READY rồi gửi lại. Log `backend/target/p32b-backend.log`.
+- Tiếp theo P32.c — triển khai truy vấn trạng thái chính thức của MoMo để đối soát khi thiếu IPN hoặc kết quả chưa rõ. Nghiệm thu Sandbox còn cần merchant và HTTPS IPN.
+
+## P32.a — xác minh và lưu thông báo IPN (2026-11-28)
+
+- Thêm `POST /api/payments/momo/ipn` cho thông báo server-to-server. Kiểm chữ ký HMAC-SHA256 theo hợp đồng `captureWallet`, đối tác, mã đơn, mã yêu cầu, số tiền VND của yêu cầu và mã giao dịch dương khi MoMo báo thành công. IPN hợp lệ trả 204 sau khi ghi nhận.
+- Lưu `PaymentEvent` ở trạng thái `VALID/RECEIVED`, dùng khóa sự kiện theo yêu cầu, giao dịch và mã kết quả. Dùng khóa SQL và unique constraint V9 để chống lặp. Lưu dấu vân tay của payload đã xác minh cùng metadata xử lý, không lưu chữ ký hay nội dung IPN thô. Tách kết quả IPN khỏi xác nhận tiền.
+- Java 21 và SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#momo*+cashRequiresFullPaymentAndRetryDoesNotCollectTwice,*Tests` đạt 16/16. Ca IPN kiểm chữ ký sai, số tiền sai/lẻ, sai đối tác, mã đơn lạ, sai mã yêu cầu, thiếu mã giao dịch hợp lệ, callback lặp đồng thời và kết quả thất bại đến sau. Kiểm DB có đúng hai sự kiện hợp lệ, hóa đơn chưa ghi nhận MoMo. Log `backend/target/p32a-backend.log`.
+- Tiếp theo P32.b — áp dụng sự kiện đã xác minh vào Payment/Allocation theo TX05, chống thu trùng với tiền mặt. Chưa có merchant Sandbox và HTTPS IPN để nghiệm thu với MoMo thật.
+
+## P31.c — lưu và hiển thị QR MoMo trên Web (2026-11-28)
+
+- V24 bổ sung `PaymentRequest.qr_code_data` nullable. API thu ngân trả thêm `qrCodeData` và giữ lại dữ liệu MoMo khi mở lại cùng yêu cầu. Yêu cầu cũ có thể chỉ có link. Web mã hóa dữ liệu ngay trên trình duyệt bằng `qrcode@1.5.4`, tải thư viện khi cần, hiển thị số tiền, đồng hồ và link Sandbox. Hết hạn ẩn QR và link, báo cần đối soát.
+- Flyway trên `SuncareClinicMigrationTest` nâng từ V20 qua V21–V24. Java 21, `-Dtest=OnsiteAppointmentBookingIT#momo*+cashRequiresFullPaymentAndRetryDoesNotCollectTwice,*Tests` đạt 15/15. Kiểm QR lưu trong SQL và được trả nhất quán khi retry đồng thời qua API với gateway giả lập. Log `backend/target/p31c-backend.log`.
+- Frontend `npm run lint` và `npm run build` đạt. Edge headless trên bản build với API giả lập kiểm thành công ở 320/375/768/1280/1440px, gồm hiển thị ảnh QR, thiếu QR vẫn có link, 503 có nút thử lại, hết hạn ẩn QR/link, không tràn ngang. Chưa quét thanh toán thật.
+- Tiếp theo P32.a — xác minh IPN và đối chiếu với yêu cầu đã lưu. Nghiệm thu Sandbox cần merchant và HTTPS IPN.
+
+## P31.b — yêu cầu MoMo cho hóa đơn đã phát hành (2026-11-28)
+
+- Thêm `POST /api/cashier/invoices/{invoiceId}/momo-checkout` cho CASHIER. Số tiền lấy từ số dư các dòng hóa đơn dưới cùng thứ tự khóa với luồng tiền mặt. Dùng bảng `PaymentRequest` V9 với hạn 5 phút tính theo UTC của SQL Server.
+- Commit yêu cầu trước khi gọi MoMo, dùng lại cùng mã đơn và mã yêu cầu khi retry. Kiểm lại số dư trước khi trả link. Yêu cầu chưa xác định kết quả mà hết hạn hoặc lệch số dư cần đối soát trước khi cấp yêu cầu mới. API mới trả mã yêu cầu, số tiền, hạn và link Sandbox. Hạn cục bộ đã kiểm thử, thời điểm cổng MoMo thực tế dừng nhận thanh toán còn cần kiểm chứng.
+- Java 21 và Windows Integrated Authentication, `SuncareClinicMigrationTest` với Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#momo*+cashRequiresFullPaymentAndRetryDoesNotCollectTwice,*Tests` đạt 15/15, gồm 3 ca MoMo API/SQL với gateway giả lập, 1 ca hồi quy thu tiền mặt và 11 test mặc định. Ca MoMo kiểm quyền, hai retry đồng thời giữ một dòng yêu cầu, hết hạn 5 phút, rollback sau INSERT và tiền mặt hoàn tất trong lúc chờ link. Log `backend/target/p31b-test.log`.
+- Tiếp theo P31.c — lưu dữ liệu QR do MoMo trả về và hiển thị link/QR theo hạn trên Web. Nghiệm thu Sandbox cần merchant và HTTPS IPN. Xác nhận tiền, đối soát và xử lý tiền thừa thuộc P32.
+
+## P31.a — adapter MoMo Sandbox (2026-11-28)
+
+- Backend thêm `MomoSandboxClient` gọi `captureWallet`, ký HMAC-SHA256 và kiểm tra mã đối tác, mã yêu cầu, mã đơn, số tiền và URL trả về. Cấu hình lấy từ `SUNCARE_MOMO_PARTNER_CODE`, `SUNCARE_MOMO_ACCESS_KEY`, `SUNCARE_MOMO_SECRET_KEY`, `SUNCARE_MOMO_REDIRECT_URL` và `SUNCARE_MOMO_IPN_URL`.
+- Chủ dự án chốt QR hóa đơn thông thường có hạn 5 phút. Mốc này sẽ được áp dụng khi lưu `PaymentRequest` ở P31.b. Hiện thiếu merchant Sandbox và HTTPS công khai cho IPN.
+- Java 21, `mvn.cmd -o "-Dmaven.repo.local=$PWD/target/momo-maven-cache" test` chạy 11/11 test mặc định, gồm 3 test hợp đồng HTTP giả lập của adapter. Chưa gọi Sandbox thật, chưa kiểm SQL Server hoặc UI cho P31.
+- Tiếp theo P31.b — lưu yêu cầu với hạn 5 phút, khóa số dư hóa đơn, giữ nguyên mã yêu cầu khi retry và nối API hóa đơn. Đọc TX05 và schema V9, kiểm rollback và hai yêu cầu đồng thời trên DB thử.
 
 ## P25.h — nhiều chỉ định cùng nhân viên CLS (2026-11-28)
 
@@ -1092,15 +1322,15 @@ Chi tiết và điều kiện nghiệm thu của từng mã nằm trong `AGENTS.
 | P28 | TODO | Theo lộ trình trong AGENTS.md. |
 | P29 | TODO | Theo lộ trình trong AGENTS.md. |
 | P30 | TODO | Theo lộ trình trong AGENTS.md. |
-| P31 | TODO | Theo lộ trình trong AGENTS.md. |
-| P32 | TODO | Theo lộ trình trong AGENTS.md. |
-| P33 | TODO | Theo lộ trình trong AGENTS.md. |
-| P34 | TODO | Theo lộ trình trong AGENTS.md. |
-| P35 | TODO | Theo lộ trình trong AGENTS.md. |
-| P36 | TODO | Theo lộ trình trong AGENTS.md. |
-| P37 | TODO | Theo lộ trình trong AGENTS.md. |
-| P38 | TODO | Theo lộ trình trong AGENTS.md. |
-| P39 | TODO | Theo lộ trình trong AGENTS.md. |
+| P31 | IN_PROGRESS | P31.a–c adapter, API yêu cầu 5 phút và QR Web đã kiểm thử với gateway giả lập. Còn nghiệm thu Sandbox. |
+| P32 | IN_PROGRESS | P32.a–d xác minh IPN, hạch toán, API đối soát và thao tác trên Web đã kiểm thử. Còn nghiệm thu Sandbox. |
+| P33 | IN_PROGRESS | P33.a–d API và Web tra cứu, giữ slot, hóa đơn và checkout đã kiểm thử. Còn nghiệm thu Sandbox. |
+| P34 | IN_PROGRESS | P34.a–c xác nhận trong hạn, xử lý tiền đến muộn và đối soát API/Web đã kiểm thử. Còn nghiệm thu Sandbox. |
+| P35 | IN_PROGRESS | P35.a–b API hủy và Web đọc yêu cầu hoàn đã kiểm thử. Còn nghiệm thu đầu-cuối với Sandbox thật. |
+| P36 | IN_PROGRESS | P36.a–d đã triển khai. AT19 đạt trên SQL Server thử; Web đã thử với API giả lập. Còn nghiệm thu đầu-cuối MoMo Sandbox. |
+| P37 | DONE | AT44 đạt trên Chrome/Edge, LiveKit Cloud và SQL Server thử. Mất kênh tín hiệu tự phục hồi, lịch sử ghi đúng và Encounter giữ trạng thái. |
+| P38 | DONE cho online | P38.a–b API và Web bác sĩ đã kiểm thực tế với SQL Server thử. Chính sách trực tiếp còn mở. |
+| P39 | DONE | AT46 đạt. Đã thử Web, Backend, SQL Server thử và Cloudinary thật cho chủ hồ sơ và quản trị viên. |
 | P40 | TODO | Theo lộ trình trong AGENTS.md. |
 | P41 | IN_PROGRESS | Hoàn tất phạm vi bác sĩ đọc lịch sử COMPLETED cùng Patient qua context thuộc mình, phân trang và chi tiết chỉ đọc, không draft/tệp; API IT + browser đã kiểm. Chưa triển khai EMR bệnh nhân và toàn bộ phạm vi P41. |
 | P42 | IN_PROGRESS | P42.a xem/in nội bộ A4 đã xong; phần QR hiện hành còn phụ thuộc MoMo P31–P32. |

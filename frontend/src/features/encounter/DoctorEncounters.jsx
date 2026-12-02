@@ -6,9 +6,12 @@ import EncounterClinical from './EncounterClinical'
 import EncounterPatientHeader from './EncounterPatientHeader'
 import EncounterInvoices from './EncounterInvoices'
 import EncounterCompletion from './EncounterCompletion'
+import EncounterNoShow from './EncounterNoShow'
 import EncounterPrescriptions from '../prescription/EncounterPrescriptions'
 import EncounterClinicalOrders from '../clinical/EncounterClinicalOrders'
 import { encounterSteps } from '../clinical/clinicalOrderState'
+import OnlinePrevisit from '../appointment/OnlinePrevisit'
+import OnlineVideoRoom from '../video/OnlineVideoRoom'
 import PatientEncounterHistory from './PatientEncounterHistory'
 import { getEncounterWorklist, getEncounter, startEncounter, savePatientHistory, savePatientAllergy } from '../../services/encounterApi'
 
@@ -118,7 +121,7 @@ function HistorySection({ kind, items, editable, busy, onSave, onDirtyChange, al
   </section>
 }
 
-function EncounterPanel({ encounterId, onSessionExpired, onChanged, onGuardChange, onCompleted }) {
+function EncounterPanel({ encounterId, online, onSessionExpired, onChanged, onGuardChange, onCompleted }) {
   const [activeSection, setActiveSection] = useState('clinical')
   const [state, setState] = useState({ loading: true })
   const [reload, setReload] = useState(0)
@@ -215,18 +218,25 @@ function EncounterPanel({ encounterId, onSessionExpired, onChanged, onGuardChang
       else setActionError(error.message)
     } finally { setBusy(false) }
   }
+  function recordedNoShow(result) {
+    setState((previous) => ({ data: { ...previous.data, editable: false,
+      encounter: { ...previous.data.encounter, status: result.status, appointmentStatus: result.status } } }))
+    setMessage(result.replayed ? 'Lượt khám đã được ghi nhận vắng mặt trước đó.' : 'Đã ghi nhận bệnh nhân vắng mặt.')
+    onChanged()
+  }
   if (state.loading) return <p role='status' className='p-5'>Đang tải hồ sơ tiền sử/dị ứng...</p>
   if (state.error) return <ErrorBox message={state.error} onRetry={refresh} />
   const data = state.data
   const item = data.encounter
   const activeAllergies = data.allergies.filter((allergy) => allergy.isActive)
   const sidebar = <>
+    {online && item.appointmentId && <OnlinePrevisit appointmentId={item.appointmentId} isDoctor onSessionExpired={onSessionExpired} />}
     <details open className='encounter-fold rounded-xl border border-clinical-border bg-white'><summary className='cursor-pointer p-4 text-sm font-bold'>Tiền sử bệnh lý</summary><HistorySection key={`history-${reload}`} kind='history' items={data.histories} editable={data.editable} busy={busy} onSave={save} onDirtyChange={onDirtyChange} compact /></details>
     <details open className='encounter-fold rounded-xl border border-clinical-border bg-white'><summary className='cursor-pointer p-4 text-sm font-bold'>Tiền sử dị ứng</summary><HistorySection key={`allergy-${reload}`} kind='allergy' items={data.allergies} editable={data.editable} busy={busy} onSave={save} onDirtyChange={onDirtyChange} allergenOptions={data.allergenOptions} compact /></details>
     <details className='encounter-fold rounded-xl border border-clinical-border bg-white'><summary className='cursor-pointer p-4 text-sm font-bold'>Lịch sử khám bệnh</summary><div className='min-w-0 p-3'><PatientEncounterHistory encounterId={encounterId} active onSessionExpired={onSessionExpired} /></div></details>
     <details open={item.status === 'PLANNED'} className='encounter-fold rounded-xl border border-clinical-border bg-white'><summary className='cursor-pointer p-4 text-sm font-bold'>Bản chốt hồ sơ đầu lượt khám</summary><div className='space-y-3 border-t border-clinical-border p-4 text-sm'>
       {data.snapshot ? <><p className='text-xs text-clinical-muted'>Chốt lúc {dateTime(data.snapshot.recordedAt)} · Chỉ đọc</p><h3 className='font-semibold'>Tiền sử bệnh lý</h3><p className='whitespace-pre-wrap break-words'>{snapshotText(data.snapshot.historyText) || 'Chưa ghi nhận tại thời điểm chốt.'}</p><h3 className='font-semibold'>Tiền sử dị ứng</h3><p className='whitespace-pre-wrap break-words'>{snapshotText(data.snapshot.allergyText) || 'Chưa ghi nhận tại thời điểm chốt.'}</p></> : <p className='text-clinical-muted'>Chưa có bản chốt. Kiểm tra tiền sử và dị ứng trước khi bắt đầu khám.</p>}
-      {item.status === 'PLANNED' && data.editable && <div className='space-y-3 border-t border-clinical-border pt-3'><label className='flex min-h-11 items-start gap-2'><input type='checkbox' checked={present} onChange={(event) => setPresent(event.target.checked)} disabled={busy} className='mt-1 h-4 w-4 shrink-0 accent-suncare-700' />Tôi xác nhận người bệnh đã có mặt và đã kiểm tra tiền sử/dị ứng.</label>{hasUnsaved && <p className='text-clinical-warning'>Lưu hoặc bỏ nội dung tiền sử/dị ứng đang sửa trước khi bắt đầu khám.</p>}<Button variant='primary' disabled={!present || busy || hasUnsaved} onClick={begin}>Bắt đầu khám và chốt thông tin</Button></div>}
+      {item.status === 'PLANNED' && data.editable && <div className='space-y-3 border-t border-clinical-border pt-3'><label className='flex min-h-11 items-start gap-2'><input type='checkbox' checked={present} onChange={(event) => setPresent(event.target.checked)} disabled={busy} className='mt-1 h-4 w-4 shrink-0 accent-suncare-700' />{online ? 'Tôi xác nhận đã tiếp nhận người bệnh online và kiểm tra tiền sử/dị ứng.' : 'Tôi xác nhận người bệnh đã có mặt và đã kiểm tra tiền sử/dị ứng.'}</label>{hasUnsaved && <p className='text-clinical-warning'>Lưu hoặc bỏ nội dung tiền sử/dị ứng đang sửa trước khi bắt đầu khám.</p>}<Button variant='primary' disabled={!present || busy || hasUnsaved} onClick={begin}>Bắt đầu khám và chốt thông tin</Button></div>}
     </div></details>
   </>
   return <div className='encounter-workspace min-w-0 space-y-4'>
@@ -237,9 +247,15 @@ function EncounterPanel({ encounterId, onSessionExpired, onChanged, onGuardChang
       <div className='flex flex-wrap items-center justify-between gap-2 text-xs'><p className='text-clinical-muted'>Viện phí khám bệnh</p><button type='button' onClick={() => setActiveSection('invoices')} className='min-h-9 rounded-lg border border-clinical-border px-3 font-semibold hover:bg-suncare-50'>Xem viện phí</button></div>
       {!data.editable && <p className='text-xs text-clinical-muted'>Lượt khám chỉ đọc.</p>}
     </EncounterPatientHeader>
+    {online && item.appointmentStatus === 'BOOKED' && item.status === 'PLANNED' && data.editable &&
+      <EncounterNoShow encounterId={encounterId} endsAt={item.endsAt} disabled={busy || hasUnsaved}
+        onRecorded={recordedNoShow} onSessionExpired={onSessionExpired} />}
+    {online && item.appointmentId && item.appointmentStatus === 'BOOKED' &&
+      ['PLANNED', 'IN_PROGRESS', 'WAITING_CLS'].includes(item.status) &&
+      <OnlineVideoRoom key={item.appointmentId} appointmentId={item.appointmentId} onSessionExpired={onSessionExpired} />}
     {actionError && <ErrorBox message={actionError} />}
     {message && <p ref={messageRef} tabIndex={-1} role='status' className='rounded-lg border border-clinical-success/30 bg-white p-3 text-sm font-semibold text-clinical-success'>{message}</p>}
-    <div role='tablist' aria-label='Các mục trong lượt khám' className={`grid gap-2 ${encounterSections.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+    <div role='tablist' aria-label='Các mục trong lượt khám' className={`grid gap-2 rounded-2xl border border-clinical-border bg-clinical-canvas p-2 ${encounterSections.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
       {encounterSections.map(([code, label], index) => <button type='button' key={code} role='tab' id={`encounter-tab-${code}`} aria-controls={`encounter-panel-${code}`} aria-selected={activeSection === code} tabIndex={activeSection === code ? 0 : -1} onClick={() => setActiveSection(code)} onKeyDown={(event) => navigateSection(event, index)} className={`min-h-14 rounded-xl border px-2 py-3 text-xs font-semibold sm:text-sm ${activeSection === code ? 'border-suncare-700 bg-suncare-100 text-suncare-900' : 'border-clinical-border bg-white text-clinical-muted hover:bg-suncare-50'}`}>{label}</button>)}
     </div>
       <EncounterClinical key={`${encounterId}-${item.status}`} encounterId={encounterId} onSessionExpired={onSessionExpired} section={activeSection} locked={completionLocked} sidebar={sidebar} onGuardChange={onDirtyChange} onActivateOrders={activateOrders}
@@ -248,10 +264,10 @@ function EncounterPanel({ encounterId, onSessionExpired, onChanged, onGuardChang
           onLockChange={setCompletionLocked} onCompleted={onCompleted} onSessionExpired={onSessionExpired} /> }}
         prescriptions={<EncounterPrescriptions key={encounterId} encounterId={encounterId} active={activeSection === 'treatment'} writable={data.editable && item.status === 'IN_PROGRESS'} onSessionExpired={onSessionExpired} allergies={activeAllergies} onGuardChange={onDirtyChange} />}
         orders={<EncounterClinicalOrders key={encounterId} encounterId={encounterId} active={activeSection === 'orders'} writable={data.editable && ['IN_PROGRESS', 'WAITING_CLS'].includes(item.status)} onSessionExpired={onSessionExpired} onGuardChange={onDirtyChange} onCreated={orderCreated} onPresenceChange={orderPresence} onRemoveStep={removeOrdersStep} onOpenInvoices={() => setActiveSection('invoices')} />}
-        invoices={<EncounterInvoices encounterId={encounterId} revision={billingRevision} active={activeSection === 'invoices'} writable={data.editable && ['IN_PROGRESS', 'WAITING_CLS'].includes(item.status)} onSessionExpired={onSessionExpired} onGuardChange={onDirtyChange} />} />
+        invoices={<EncounterInvoices encounterId={encounterId} revision={billingRevision} active={activeSection === 'invoices'} online={online} writable={data.editable && ['IN_PROGRESS', 'WAITING_CLS'].includes(item.status)} onSessionExpired={onSessionExpired} onGuardChange={onDirtyChange} />} />
   </div>
 }
-export default function DoctorEncounters({ onSessionExpired }) {
+export default function DoctorEncounters({ online = false, onSessionExpired }) {
   const [filters, setFilters] = useState(() => ({ date: today(), status: 'ALL', search: '', pageSize: 10 }))
   const [query, setQuery] = useState(() => ({ date: today(), status: 'ALL', search: '', pageSize: 10, page: 1 }))
   const [state, setState] = useState({ loading: true, data: [] })
@@ -275,13 +291,13 @@ export default function DoctorEncounters({ onSessionExpired }) {
   useEffect(() => () => window.clearTimeout(searchTimer.current), [])
   useEffect(() => {
     let active = true
-    getEncounterWorklist(query).then((result) => { if (active) setState({ ...result, data: result.items }) }).catch((error) => {
+    getEncounterWorklist(online ? { ...query, visitMode: 'ONLINE' } : query).then((result) => { if (active) setState({ ...result, data: result.items }) }).catch((error) => {
       if (!active) return
       if (error.status === 401) onSessionExpired(error.message)
       else setState({ data: [], error: error.message })
     })
     return () => { active = false }
-  }, [query, reload, onSessionExpired])
+  }, [online, query, reload, onSessionExpired])
   function refresh() {
     window.clearTimeout(searchTimer.current)
     setState({ loading: true, data: [] })
@@ -314,12 +330,12 @@ export default function DoctorEncounters({ onSessionExpired }) {
   if (selected != null) {
     return <section className='w-full space-y-4 text-clinical-ink' aria-label='Chi tiết lượt khám'>
       <Button disabled={guarded} onClick={() => setSelected(null)}><FontAwesomeIcon icon={faArrowLeft} aria-hidden='true' />Quay lại danh sách lượt khám</Button>
-      <EncounterPanel key={selected} encounterId={selected} onSessionExpired={onSessionExpired} onChanged={refresh} onGuardChange={setGuarded} onCompleted={completed} />
+      <EncounterPanel key={selected} encounterId={selected} online={online} onSessionExpired={onSessionExpired} onChanged={refresh} onGuardChange={setGuarded} onCompleted={completed} />
     </section>
   }
   return <section className='w-full space-y-5 text-clinical-ink' aria-labelledby='encounter-page-title'>
     {completionToast}
-    <header><h1 id='encounter-page-title' className='flex items-center gap-2 text-2xl font-bold'><FontAwesomeIcon icon={faNotesMedical} className='text-clinical-leaf' />Danh sách lượt khám trực tiếp</h1><p className='mt-1 text-sm text-clinical-muted'>Chọn Chi tiết để xem hồ sơ và thực hiện khám.</p></header>
+    <header><h1 id='encounter-page-title' className='flex items-center gap-2 text-2xl font-bold'><FontAwesomeIcon icon={faNotesMedical} className='text-clinical-leaf' />{online ? 'Danh sách lượt khám online' : 'Danh sách lượt khám trực tiếp'}</h1><p className='mt-1 text-sm text-clinical-muted'>Chọn Chi tiết để xem hồ sơ và thực hiện khám.</p></header>
     <form onSubmit={(event) => { event.preventDefault(); applyFilters(filters) }} className='space-y-3 rounded-xl border border-clinical-border bg-white p-4' aria-label='Tìm và lọc lượt khám'>
       <div className='grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[auto_auto_minmax(15rem,1fr)_auto]'>
         <Field label='Ngày khám'><input type='date' required value={filters.date} onChange={(event) => changeFilter('date', event.target.value)} className={inputClass} /></Field>

@@ -39,6 +39,7 @@ export default function EncounterInvoices({
   encounterId,
   active,
   writable,
+  online = false,
   revision = 0,
   onSessionExpired,
   onGuardChange
@@ -235,7 +236,7 @@ export default function EncounterInvoices({
             <span className='rounded-full bg-suncare-100 px-3 py-1 text-xs font-semibold text-clinical-warning'>
               {hasExamination ? 'Đã lập hóa đơn phí khám' : 'Chưa lập hóa đơn'}
             </span>
-            {writable && !hasExamination && (
+            {writable && !online && !hasExamination && (
               <Button
                 variant='primary'
                 disabled={disabled}
@@ -250,10 +251,10 @@ export default function EncounterInvoices({
           <h3 className='border-t border-clinical-border pt-5 text-lg font-bold'>
             Danh sách hóa đơn
           </h3>
-          {!writable && (
+          {(online || !writable) && (
             <p className='text-sm text-clinical-muted'>
-              Chỉ được lập hoặc phát hành hóa đơn sau khi bắt đầu khám và trước
-              khi hoàn tất lượt khám.
+              {online ? 'Phí khám online lấy từ hóa đơn giữ chỗ. Hóa đơn bổ sung chỉ gồm dịch vụ cận lâm sàng.'
+                : 'Chỉ được lập hoặc phát hành hóa đơn sau khi bắt đầu khám và trước khi hoàn tất lượt khám.'}
             </p>
           )}
           {invoices.length === 0 && (

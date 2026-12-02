@@ -127,7 +127,7 @@ public class CashPaymentService {
         return source;
     }
 
-    private boolean payableOrders(long encounterId,java.util.List<InvoiceBalanceResponse.LineBalance> lines,
+    static boolean payableOrders(long encounterId,java.util.List<InvoiceBalanceResponse.LineBalance> lines,
             java.util.List<CashPaymentRepository.OrderLine> orders) {
         for(var line:lines) {
             if(!"CLS".equals(line.lineType()) || !"ACTIVE".equals(line.status())) continue;

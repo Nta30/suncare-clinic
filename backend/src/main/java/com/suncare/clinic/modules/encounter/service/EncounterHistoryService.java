@@ -36,8 +36,11 @@ public class EncounterHistoryService {
 
     @Transactional(readOnly = true)
     public EncounterWorklistResponse worklist(CurrentAccountResponse account, LocalDate date, String status,
-            String search, int page, int pageSize) {
+            String search, int page, int pageSize, String visitMode) {
         long staffId = doctorId(account);
+        if (!List.of("ONSITE", "ONLINE").contains(visitMode)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_VISIT_MODE", "Hình thức khám không hợp lệ.");
+        }
         if (page < 1 || !List.of(10, 20, 50).contains(pageSize)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PAGINATION", "Trang phải từ 1 và số dòng mỗi trang là 10, 20 hoặc 50.");
         }
@@ -51,7 +54,7 @@ public class EncounterHistoryService {
         text = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'D');
         List<String> tokens = text.isBlank() ? List.of() : Arrays.asList(text.split("\\s+"));
-        return histories.worklist(staffId, date, status, tokens, page, pageSize);
+        return histories.worklist(staffId, date, status, visitMode, tokens, page, pageSize);
     }
 
     @Transactional(readOnly = true)
@@ -120,7 +123,7 @@ public class EncounterHistoryService {
         Long appointmentId = encounters.appointmentId(encounterId);
         if (appointmentId == null) throw notFound();
         var appointment = encounters.lockAppointment(appointmentId, doctorId);
-        if (appointment == null || !"ONSITE".equals(appointment.visitMode())) throw notFound();
+        if (appointment == null) throw notFound();
         String state = encounters.lockStatus(encounterId);
         if (!editable(state, appointment.status())) {
             throw new ApiException(HttpStatus.CONFLICT, "ENCOUNTER_READ_ONLY", "Lượt khám không còn cho phép cập nhật tiền sử/dị ứng.");

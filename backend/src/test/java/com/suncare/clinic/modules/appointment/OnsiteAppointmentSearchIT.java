@@ -83,11 +83,12 @@ class OnsiteAppointmentSearchIT {
                 """, Long.class, prefix + "SPEC");
         jdbc.update("INSERT INTO dbo.DepartmentSpecialty (department_id, specialty_id) VALUES (?, ?)", departmentId, specialtyId);
 
-        Integer existingShiftId = jdbc.queryForObject("""
+        Integer existingShiftId = jdbc.query("""
                 SELECT TOP 1 id FROM dbo.ShiftDefinition WHERE code = 'MORNING' AND is_active = 1 ORDER BY id
-                """, Integer.class);
+                """, (rs, row) -> rs.getInt(1)).stream().findFirst().orElse(null);
         if (existingShiftId == null) {
-            Integer anyMorningId = jdbc.queryForObject("SELECT TOP 1 id FROM dbo.ShiftDefinition WHERE code = 'MORNING'", Integer.class);
+            Integer anyMorningId = jdbc.query("SELECT TOP 1 id FROM dbo.ShiftDefinition WHERE code = 'MORNING'",
+                    (rs, row) -> rs.getInt(1)).stream().findFirst().orElse(null);
             if (anyMorningId != null) throw new IllegalStateException("P15 test needs an active MORNING shift.");
             shiftId = jdbc.queryForObject("""
                     INSERT INTO dbo.ShiftDefinition (code, name, local_start, local_end, is_active)

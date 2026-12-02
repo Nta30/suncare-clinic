@@ -2,14 +2,14 @@ import { getToken } from './accountApi'
 
 const moneyFields = new Set(['amount', 'totalAmount', 'unitPrice', 'allocated', 'refunded', 'outstanding', 'paymentAmount', 'receivedToday'])
 
-async function request(path, options = {}) {
+async function request(path, options = {}, timeout = 20000) {
   const token = getToken()
   if (!token) throw Object.assign(new Error('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'), { status: 401 })
   let response
   try {
     response = await fetch(`/api/cashier/invoices${path}`, {
       ...options,
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(timeout),
       cache: 'no-store',
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...options.headers },
     })
@@ -41,6 +41,11 @@ export const findCashInvoice = (code) => request(`?${new URLSearchParams({ code 
 export const getCashInvoice = (id) => request(`/${id}`)
 export const getCashierWorkspace = (filters) => request(`/search?${new URLSearchParams(filters)}`)
 export const getCashInvoiceDetail = (id) => request(`/${id}/detail`)
+export const openMomoCheckout = (id) => request(`/${id}/momo-checkout`, { method: 'POST' }, 45000)
+export const reconcileMomoCheckout = (id, demoKey) => request(`/${id}/momo-reconciliation`, {
+  method: 'POST',
+  ...(demoKey && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: demoKey }) }),
+}, 45000)
 export const collectCashPayment = (id, amount, key) => request(`/${id}/cash-payments`, {
   method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
   body: JSON.stringify({ amount }),

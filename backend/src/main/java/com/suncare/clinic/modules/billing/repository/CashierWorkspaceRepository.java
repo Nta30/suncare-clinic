@@ -30,7 +30,7 @@ public class CashierWorkspaceRepository {
                     WHERE pa.invoice_line_id=l.id) r
                 WHERE l.invoice_id=i.id AND l.status='ACTIVE'
             ) b
-            WHERE i.status='ISSUED' AND i.hold_id IS NULL AND ap.visit_mode='ONSITE'
+            WHERE i.status='ISSUED' AND i.hold_id IS NULL
             """;
 
     public CashierWorkspaceResponse search(String term, String status, int page, int pageSize) {
@@ -74,12 +74,12 @@ public class CashierWorkspaceRepository {
                 SELECT COALESCE((SELECT SUM(pay.amount) FROM dbo.Payment pay
                     JOIN dbo.Invoice i ON i.id=pay.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id
                     JOIN dbo.Appointment a ON a.id=e.appointment_id
-                    WHERE pay.status='CONFIRMED' AND pay.method='CASH' AND a.visit_mode='ONSITE'
+                    WHERE pay.status='CONFIRMED' AND pay.method='CASH'
                         AND pay.paid_at>=? AND pay.paid_at<?),0)
                 - COALESCE((SELECT SUM(f.amount) FROM dbo.Refund f JOIN dbo.RefundRequest rr ON rr.id=f.request_id
                     JOIN dbo.Payment pay ON pay.id=rr.payment_id JOIN dbo.Invoice i ON i.id=pay.invoice_id
                     JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id
-                    WHERE pay.method='CASH' AND a.visit_mode='ONSITE' AND f.refunded_at>=? AND f.refunded_at<?),0)
+                    WHERE pay.method='CASH' AND f.refunded_at>=? AND f.refunded_at<?),0)
                 """, BigDecimal.class, start, end, start, end);
         return new CashierWorkspaceResponse.Statistics(counts[0], counts[1], received.toBigIntegerExact().toString(), today.toString());
     }

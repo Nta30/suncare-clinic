@@ -47,9 +47,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"suncare.billing.facility-name=P20 Test Clinic", "suncare.billing.facility-address=P20 fictional address"})
+@SpringBootTest(properties = {"suncare.billing.facility-name=P20 Test Clinic", "suncare.billing.facility-address=P20 fictional address",
+        "suncare.momo.partner-code=test-partner", "suncare.momo.access-key=test-access",
+        "suncare.momo.secret-key=test-secret", "suncare.momo.redirect-url=https://web.example.test/return",
+        "suncare.momo.ipn-url=https://api.example.test/ipn",
+        "suncare.video.livekit.url=wss://video.example.test",
+        "suncare.video.livekit.api-key=demo-api-key",
+        "suncare.video.livekit.api-secret=fixture-only-video-secret-at-least-32-bytes"})
 @ActiveProfiles("migrationtest")
 class OnsiteAppointmentBookingIT {
     private static final String PASSWORD = "p16-test-password-123";
@@ -66,6 +73,12 @@ class OnsiteAppointmentBookingIT {
     @MockitoSpyBean private com.suncare.clinic.modules.encounter.repository.EncounterClinicalRepository clinicalRepository;
     @MockitoSpyBean private com.suncare.clinic.modules.billing.repository.InvoiceRepository invoiceRepository;
     @MockitoSpyBean private com.suncare.clinic.modules.billing.repository.CashPaymentRepository cashPaymentRepository;
+    @MockitoSpyBean private com.suncare.clinic.modules.billing.service.MomoSandboxClient momoSandbox;
+    @MockitoSpyBean private com.suncare.clinic.modules.billing.repository.MomoPaymentRequestRepository momoRequests;
+    @MockitoSpyBean private com.suncare.clinic.modules.billing.repository.MomoSettlementRepository momoSettlement;
+    @MockitoSpyBean private com.suncare.clinic.modules.appointment.repository.OnlineBookingHoldRepository onlineHolds;
+    @MockitoSpyBean private com.suncare.clinic.modules.appointment.repository.OnlineAppointmentCancellationRepository onlineCancellations;
+    @MockitoSpyBean private com.suncare.clinic.modules.appointment.repository.OnlinePrevisitRepository previsit;
     @MockitoSpyBean private com.suncare.clinic.modules.encounter.repository.SymptomRepository symptomRepository;
     @MockitoSpyBean private com.suncare.clinic.modules.prescription.repository.PrescriptionRepository prescriptionRepository;
     @MockitoSpyBean private com.suncare.clinic.modules.clinical.repository.ClinicalOrderRepository orderRepository;
@@ -95,6 +108,75 @@ class OnsiteAppointmentBookingIT {
     private String patientTwoToken;
     private String doctorToken;
     private String doctorTwoToken;
+
+    @MockitoSpyBean
+    private com.suncare.clinic.modules.account.repository.PersonalProfileRepository avatarProfiles;
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "SUNCARE_TEST_CLOUDINARY", matches = "true")
+    void avatarUploadsAndReplacesThroughCloudinary() throws Exception {
+        var cloud = context.getBean(com.suncare.clinic.modules.media.service.CloudinaryAvatarClient.class);
+        var fixture = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var output = new java.io.ByteArrayOutputStream();
+        var junk = new org.springframework.mock.web.MockMultipartFile("file", "fake.png", "image/png", new byte[]{1,2,3});
+        var oversized = new org.springframework.mock.web.MockMultipartFile("file", "big.png", "image/png", new byte[5 * 1024 * 1024 + 1]);
+        String path = "/api/accounts/profile/avatar";
+        var assets = new java.util.HashSet<String>();
+        try {
+            for (boolean patient : new boolean[]{true,false}) {
+                output.reset();
+                String format = patient ? "png" : "jpeg";
+                assertTrue(javax.imageio.ImageIO.write(fixture, format, output));
+                var image = new org.springframework.mock.web.MockMultipartFile("file", "fixture." + format, "image/" + format, output.toByteArray());
+                String auth = "Bearer " + (patient ? patientOneToken : doctorToken);
+                String table = patient ? "Patient" : "Staff";
+                long profileId = patient ? patientOneId : doctorOneId;
+                String version = json.readTree(mvc.perform(get("/api/accounts/profile").header("Authorization", auth))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("version").asText();
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path).file(image).param("version", version))
+                        .andExpect(status().isUnauthorized());
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path).file(junk).param("version", version)
+                        .header("Authorization", auth)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_AVATAR"));
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path).file(oversized).param("version", version)
+                        .header("Authorization", auth)).andExpect(status().isPayloadTooLarge());
+                String currentVersion = version;
+                for (int index = 0; index < 2; index++) {
+                    var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path).file(image)
+                            .param("version", currentVersion).header("Authorization", auth)).andExpect(status().isOk())
+                            .andExpect(jsonPath("$.avatarUrl").isNotEmpty()).andReturn().getResponse().getContentAsString();
+                    String id = jdbc.queryForObject("SELECT avatar_public_id FROM dbo." + table + " WHERE id=?", String.class, profileId);
+                    assertTrue(id.startsWith("suncare-avatar-"));
+                    assertTrue(assets.add(id));
+                    var body = json.readTree(result);
+                    assertFalse(currentVersion.equals(body.get("version").asText()));
+                    currentVersion = body.get("version").asText();
+                }
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path).file(image)
+                        .param("version", version).header("Authorization", auth)).andExpect(status().isConflict());
+                mvc.perform(get("/api/accounts/profile").header("Authorization", auth)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.version").value(currentVersion));
+                if (patient) {
+                    String savedId = jdbc.queryForObject("SELECT avatar_public_id FROM dbo.Patient WHERE id=?", String.class, profileId);
+                    org.mockito.Mockito.doAnswer(call -> {
+                        var asset = call.getArgument(3, com.suncare.clinic.modules.media.service.CloudinaryAvatarClient.Asset.class);
+                        assets.add(asset.publicId());
+                        call.callRealMethod();
+                        throw new IllegalStateException("Fixture failure after avatar update");
+                    }).when(avatarProfiles).replaceAvatar(anyLong(), org.mockito.ArgumentMatchers.anyString(),
+                            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                    var failingRequest = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                            .file(image).param("version", currentVersion).header("Authorization", auth);
+                    assertThrows(jakarta.servlet.ServletException.class, () -> mvc.perform(failingRequest));
+                    reset(avatarProfiles);
+                    assertEquals(savedId, jdbc.queryForObject("SELECT avatar_public_id FROM dbo.Patient WHERE id=?", String.class, profileId));
+                }
+            }
+        } finally {
+            jdbc.update("UPDATE dbo.Patient SET avatar_url=NULL,avatar_public_id=NULL WHERE id=?", patientOneId);
+            jdbc.update("UPDATE dbo.Staff SET avatar_url=NULL,avatar_public_id=NULL WHERE id=?", doctorOneId);
+            for (String id : assets) cloud.destroy(id);
+        }
+    }
 
     @BeforeEach
     void setUp() throws Exception {
@@ -218,10 +300,14 @@ class OnsiteAppointmentBookingIT {
 
         jdbc.update("DELETE FROM dbo.AuditEvent WHERE entity_type='Payment' AND entity_id IN (SELECT p.id FROM dbo.Payment p JOIN dbo.Invoice i ON i.id=p.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?))", patientOneId, patientTwoId);
         jdbc.update("DELETE FROM dbo.PaymentAllocation WHERE payment_id IN (SELECT p.id FROM dbo.Payment p JOIN dbo.Invoice i ON i.id=p.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?))", patientOneId, patientTwoId);
+        jdbc.update("DELETE ae FROM dbo.AuditEvent ae JOIN dbo.RefundRequest rr ON rr.id=ae.entity_id JOIN dbo.Payment p ON p.id=rr.payment_id JOIN dbo.Invoice i ON i.id=p.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE ae.entity_type='RefundRequest' AND a.patient_id IN (?,?)", patientOneId, patientTwoId);
+        jdbc.update("DELETE rr FROM dbo.RefundRequest rr JOIN dbo.Payment p ON p.id=rr.payment_id JOIN dbo.Invoice i ON i.id=p.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?)", patientOneId, patientTwoId);
         jdbc.update("DELETE p FROM dbo.Payment p JOIN dbo.Invoice i ON i.id=p.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?)", patientOneId, patientTwoId);
         jdbc.update("DELETE FROM dbo.CommandReceipt WHERE command_type IN ('ONSITE_EXAM_INVOICE_CREATE','ONSITE_EXAM_INVOICE_ISSUE') AND account_id IN (?,?)", accountIdForStaff(doctorOneId), accountIdForStaff(doctorTwoId));
         jdbc.update("DELETE FROM dbo.AuditEvent WHERE entity_type='Invoice' AND actor_id IN (?,?)", accountIdForStaff(doctorOneId), accountIdForStaff(doctorTwoId));
         jdbc.update("DELETE FROM dbo.InvoiceLine WHERE invoice_id IN (SELECT id FROM dbo.Invoice WHERE encounter_id IN (SELECT e.id FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?)))", patientOneId,patientTwoId);
+        jdbc.update("DELETE pe FROM dbo.PaymentEvent pe JOIN dbo.PaymentRequest r ON r.id=pe.payment_request_id JOIN dbo.Invoice i ON i.id=r.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?)", patientOneId, patientTwoId);
+        jdbc.update("DELETE r FROM dbo.PaymentRequest r JOIN dbo.Invoice i ON i.id=r.invoice_id JOIN dbo.Encounter e ON e.id=i.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?)", patientOneId, patientTwoId);
         jdbc.update("DELETE FROM dbo.Invoice WHERE encounter_id IN (SELECT e.id FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.patient_id IN (?,?))", patientOneId,patientTwoId);
 
         jdbc.update("DELETE FROM dbo.CommandReceipt WHERE command_type IN ('ENCOUNTER_VITAL_SIGN','ENCOUNTER_DIAGNOSIS_CREATE') AND account_id IN (?, ?)", accountIdForStaff(doctorOneId), accountIdForStaff(doctorTwoId));
@@ -746,6 +832,348 @@ class OnsiteAppointmentBookingIT {
     }
 
     @Test
+    void momoReconciliationPreservesPendingAndSettlesWithoutIpn() throws Exception {
+        long invoiceId = cashInvoice(true);
+        String order = momoOrder(invoiceId);
+        String token = cashierToken();
+        String path = "/api/cashier/invoices/" + invoiceId + "/momo-reconciliation";
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).header("Authorization", "Bearer " + patientOneToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/cashier/invoices/0/momo-reconciliation").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+        var pending = new com.suncare.clinic.modules.billing.service.MomoSandboxClient.QueryResult(7002, null);
+        var unknown = new com.suncare.clinic.modules.billing.service.MomoSandboxClient.QueryResult(99, null);
+        var success = new com.suncare.clinic.modules.billing.service.MomoSandboxClient.QueryResult(0, "9821");
+        org.mockito.Mockito.doAnswer(call -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            return pending;
+        }).doReturn(unknown).doReturn(success).when(momoSandbox).query(order, BigDecimal.valueOf(500_000));
+        for (String statusValue : java.util.List.of("PENDING", "UNKNOWN")) {
+            mvc.perform(post(path).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value(statusValue));
+            assertEquals(0, allocatedTotal(invoiceId));
+        }
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post(path).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"));
+        }
+        org.mockito.Mockito.verify(momoSandbox, org.mockito.Mockito.times(3)).query(order, BigDecimal.valueOf(500_000));
+        assertEquals(500_000, allocatedTotal(invoiceId));
+    }
+
+    @Test
+    void momoReconciliationAndIpnShareTransactionDeduplication() throws Exception {
+        long id = cashInvoice(true);
+        String order = momoOrder(id);
+        String token = cashierToken();
+        String ipn = signedMomoIpn("test-partner", order, order, 500_000, 0, 9822);
+        org.mockito.Mockito.doReturn(new com.suncare.clinic.modules.billing.service.MomoSandboxClient.QueryResult(0, "9822"))
+                .when(momoSandbox).query(order, BigDecimal.valueOf(500_000));
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        var sessions = java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+        org.mockito.Mockito.doAnswer(call -> {
+            sessions.add(jdbc.queryForObject("SELECT @@SPID", Integer.class));
+            barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return call.callRealMethod();
+        }).when(cashPaymentRepository).lockSource(org.mockito.ArgumentMatchers.any());
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var query = executor.submit(() -> mvc.perform(post("/api/cashier/invoices/" + id + "/momo-reconciliation")
+                    .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("SUCCEEDED")));
+            var callback = executor.submit(() -> postMomoIpn(ipn));
+            query.get();
+            assertEquals(204, callback.get().getResponse().getStatus());
+        }
+        assertEquals(2, sessions.size());
+        assertEquals(500_000, allocatedTotal(id));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, id));
+        assertEquals(0, overpaymentTotal(id));
+    }
+
+    @Test
+    void momoReconciliationReleasesOnlyDefinitivelyFailedRequest() throws Exception {
+        long id = cashInvoice(true);
+        String order = momoOrder(id);
+        String token = cashierToken();
+        org.mockito.Mockito.doReturn(new com.suncare.clinic.modules.billing.service.MomoSandboxClient.QueryResult(1005, null))
+                .when(momoSandbox).query(order, BigDecimal.valueOf(500_000));
+        mvc.perform(post("/api/cashier/invoices/" + id + "/momo-reconciliation").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("FAILED"));
+        assertEquals("FAILED", jdbc.queryForObject("SELECT status FROM dbo.PaymentRequest WHERE invoice_id=?", String.class, id));
+        assertEquals(0, allocatedTotal(id));
+    }
+
+    @Test
+    void momoIpnVerifiesAndSettlesInvoiceExactlyOnce() throws Exception {
+        long invoiceId = cashInvoice(true);
+        String order = momoOrder(invoiceId);
+        String path = "/api/payments/momo/ipn";
+        String valid = signedMomoIpn("test-partner", order, order, 500_000, 0, 9812);
+        var invalidEvents = java.util.List.of(
+                valid.replace("\"amount\":500000", "\"amount\":500001"),
+                valid.replace("\"amount\":500000", "\"amount\":500000.5"),
+                signedMomoIpn("wrong-partner", order, order, 500_000, 0, 9812),
+                signedMomoIpn("test-partner", order, "wrong-key", 500_000, 0, 9812),
+                signedMomoIpn("test-partner", "unknown-order", order, 500_000, 0, 9812),
+                signedMomoIpn("test-partner", order, order, 500_001, 0, 9812),
+                signedMomoIpn("test-partner", order, order, 500_000, 0, 0));
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        for (String invalid : invalidEvents) {
+            mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.PaymentEvent pe JOIN dbo.PaymentRequest r ON r.id=pe.payment_request_id
+                WHERE r.invoice_id=?
+                """, Integer.class, invoiceId));
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            java.util.concurrent.Callable<Void> callback = () -> {
+                start.await();
+                mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(valid))
+                        .andExpect(status().isNoContent());
+                return null;
+            };
+            var first = executor.submit(callback);
+            var second = executor.submit(callback);
+            start.countDown();
+            first.get();
+            second.get();
+        }
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+                .content(signedMomoIpn("test-partner", order, order, 500_000, 1006, 0)))
+                .andExpect(status().isNoContent());
+        assertEquals(java.util.List.of("0", "1006"), jdbc.queryForList("""
+                SELECT pe.result_code FROM dbo.PaymentEvent pe JOIN dbo.PaymentRequest r ON r.id=pe.payment_request_id
+                WHERE r.invoice_id=? AND pe.verification_status='VALID' AND pe.processing_status='APPLIED'
+                    AND pe.redacted_payload IS NULL ORDER BY pe.id
+                """, String.class, invoiceId));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=? AND method='MOMO' AND provider_transaction_ref='9812'", Integer.class, invoiceId));
+        assertEquals(500_000, allocatedTotal(invoiceId));
+        assertEquals("SUCCEEDED", jdbc.queryForObject(
+                "SELECT status FROM dbo.PaymentRequest WHERE invoice_id=?", String.class, invoiceId));
+    }
+
+    @Test
+    void momoAndCashRaceAllocatesInvoiceOnce() throws Exception {
+        long id = cashInvoice(true);
+        String order = momoOrder(id);
+        String token = cashierToken();
+        String ipn = signedMomoIpn("test-partner", order, order, 500_000, 0, 9813);
+        var sessions = java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+        var beforeLock = new java.util.concurrent.CyclicBarrier(2);
+        org.mockito.Mockito.doAnswer(call -> {
+            sessions.add(jdbc.queryForObject("SELECT @@SPID", Integer.class));
+            beforeLock.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return call.callRealMethod();
+        }).when(cashPaymentRepository).lockSource(org.mockito.ArgumentMatchers.any());
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var cash = executor.submit(() -> {
+                start.await();
+                return mvc.perform(cashRequest(id, token, prefix + "momo-race", "{\"amount\":500000}"))
+                        .andReturn().getResponse().getStatus();
+            });
+            var momo = executor.submit(() -> {
+                start.await();
+                return postMomoIpn(ipn).getResponse().getStatus();
+            });
+            start.countDown();
+            assertEquals(204, momo.get());
+            int cashStatus = cash.get();
+            assertTrue(cashStatus == 200 || cashStatus == 409);
+            assertEquals(cashStatus == 200 ? 500_000 : 0, overpaymentTotal(id));
+        }
+        assertEquals(2, sessions.size());
+        assertEquals(500_000, allocatedTotal(id));
+    }
+
+    @Test
+    void momoAfterCashCreatesOneRefundRequestWithoutDuplicateAllocation() throws Exception {
+        long id = cashInvoice(true);
+        String order = momoOrder(id);
+        mvc.perform(cashRequest(id, cashierToken(), prefix + "cash-first", "{\"amount\":500000}"))
+                .andExpect(status().isOk());
+        String ipn = signedMomoIpn("test-partner", order, order, 500_000, 0, 9814);
+        assertEquals(204, postMomoIpn(ipn).getResponse().getStatus());
+        assertEquals(204, postMomoIpn(ipn).getResponse().getStatus());
+        assertEquals(500_000, allocatedTotal(id));
+        assertEquals(500_000, overpaymentTotal(id));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, id));
+    }
+
+    private String momoOrder(long invoiceId) {
+        return momoOrder(invoiceId, 500_000);
+    }
+
+    private String momoOrder(long invoiceId, long amount) {
+        String order = "SC-" + UUID.randomUUID();
+        jdbc.update("""
+                INSERT dbo.PaymentRequest(invoice_id,provider,merchant_request_key,provider_order_ref,amount,status,expires_at)
+                VALUES (?,'MOMO',?,?,?,'CREATED',DATEADD(minute,5,SYSUTCDATETIME()))
+                """, invoiceId, order, order, amount);
+        return order;
+    }
+
+    @Test
+    void momoMultilineSettlementRollsBackAndRetriesFromSavedEvent() throws Exception {
+        long id = clsCashInvoice();
+        String order = momoOrder(id, 450_000);
+        String ipn = signedMomoIpn("test-partner", order, order, 450_000, 0, 9815);
+        org.mockito.Mockito.doAnswer(call -> {
+            call.callRealMethod();
+            throw new IllegalStateException("Fixture failure after READY");
+        }).when(cashPaymentRepository).ready(anyLong(), anyLong(), org.mockito.ArgumentMatchers.anyInt());
+        assertThrows(jakarta.servlet.ServletException.class, () -> postMomoIpn(ipn));
+        assertEquals(0, allocatedTotal(id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, id));
+        assertEquals("RECEIVED", jdbc.queryForObject("""
+                SELECT e.processing_status FROM dbo.PaymentEvent e JOIN dbo.PaymentRequest r
+                    ON r.id=e.payment_request_id WHERE r.invoice_id=?
+                """, String.class, id));
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.ClinicalOrder o JOIN dbo.InvoiceLine l ON l.order_id=o.id
+                WHERE l.invoice_id=? AND o.status='READY'
+                """, Integer.class, id));
+
+        reset(cashPaymentRepository);
+        assertEquals(204, postMomoIpn(ipn).getResponse().getStatus());
+        assertEquals(java.util.List.of(150_000, 300_000), jdbc.queryForList("""
+                SELECT a.amount FROM dbo.PaymentAllocation a JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id
+                WHERE l.invoice_id=? ORDER BY l.line_no
+                """, Integer.class, id));
+        assertEquals(2, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.ClinicalOrder o JOIN dbo.InvoiceLine l ON l.order_id=o.id
+                WHERE l.invoice_id=? AND o.status='READY' AND o.validity_days>0
+                    AND o.expires_at=DATEADD(day,o.validity_days,o.fully_paid_at)
+                """, Integer.class, id));
+        assertEquals(0, overpaymentTotal(id));
+    }
+
+    private MvcResult postMomoIpn(String body) throws Exception {
+        return mvc.perform(post("/api/payments/momo/ipn").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andReturn();
+    }
+
+    private int allocatedTotal(long invoiceId) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(pa.amount),0) FROM dbo.PaymentAllocation pa
+                JOIN dbo.Payment p ON p.id=pa.payment_id WHERE p.invoice_id=?
+                """, Integer.class, invoiceId);
+    }
+
+    private int overpaymentTotal(long invoiceId) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(rr.amount),0) FROM dbo.RefundRequest rr JOIN dbo.Payment p ON p.id=rr.payment_id
+                WHERE p.invoice_id=? AND rr.reason='OVERPAYMENT' AND rr.status='REQUESTED'
+                """, Integer.class, invoiceId);
+    }
+
+    private String signedMomoIpn(String partner, String order, String request, long amount, int result, long transId)
+            throws Exception {
+        String orderInfo = "Thanh toan hoa don Suncare Clinic";
+        String canonical = ("accessKey=test-access&amount=%d&extraData=&message=Fixture&orderId=%s&orderInfo=%s"
+                + "&orderType=momo_wallet&partnerCode=%s&payType=qr&requestId=%s&responseTime=1795850000000"
+                + "&resultCode=%d&transId=%d").formatted(amount, order, orderInfo, partner, request, result, transId);
+        var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        var utf8 = java.nio.charset.StandardCharsets.UTF_8;
+        mac.init(new javax.crypto.spec.SecretKeySpec("test-secret".getBytes(utf8), "HmacSHA256"));
+        String signature = java.util.HexFormat.of().formatHex(mac.doFinal(canonical.getBytes(utf8)));
+        return """
+                {"partnerCode":"%s","orderId":"%s","requestId":"%s","amount":%d,"orderInfo":"%s",
+                 "orderType":"momo_wallet","transId":%d,"resultCode":%d,"message":"Fixture","payType":"qr",
+                 "responseTime":1795850000000,"extraData":"","signature":"%s","partnerUserId":"ignored"}
+                """.formatted(partner, order, request, amount, orderInfo, transId, result, signature);
+    }
+
+    @Test
+    void momoCheckoutRetriesConcurrentRequestsAndUsesDatabaseBalance() throws Exception {
+        long id = cashInvoice(true);
+        String token = cashierToken();
+        String path = "/api/cashier/invoices/" + id + "/momo-checkout";
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).header("Authorization", "Bearer " + patientOneToken))
+                .andExpect(status().isForbidden());
+
+        String payUrl = "https://test-payment.momo.vn/v2/gateway/pay";
+        org.mockito.Mockito.doThrow(new com.suncare.clinic.common.exception.ApiException(
+                org.springframework.http.HttpStatus.BAD_GATEWAY, "MOMO_CHECKOUT_UNAVAILABLE", "Fixture timeout"))
+                .doAnswer(call -> {
+                    assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager
+                            .isActualTransactionActive());
+                    assertEquals(call.getArgument(0, String.class), call.getArgument(1, String.class));
+                    return new com.suncare.clinic.modules.billing.service.MomoSandboxClient.Checkout(payUrl, "provider-qr-data");
+                }).when(momoSandbox).createCheckout(anyString(), anyString(), org.mockito.ArgumentMatchers.eq(500_000L));
+
+        mvc.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isBadGateway());
+        String key = jdbc.queryForObject("SELECT merchant_request_key FROM dbo.PaymentRequest WHERE invoice_id=? AND status='CREATED'", String.class, id);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            java.util.concurrent.Callable<Void> retry = () -> {
+                start.await();
+                mvc.perform(post(path).header("Authorization", "Bearer " + token))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.requestKey").value(key))
+                        .andExpect(jsonPath("$.amount").value(500000)).andExpect(jsonPath("$.payUrl").value(payUrl))
+                        .andExpect(jsonPath("$.qrCodeData").value("provider-qr-data"));
+                return null;
+            };
+            var first = executor.submit(retry);
+            var second = executor.submit(retry);
+            start.countDown();
+            first.get();
+            second.get();
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.PaymentRequest WHERE invoice_id=? AND status='PENDING' AND expires_at=DATEADD(minute,5,created_at)", Integer.class, id));
+        assertEquals("provider-qr-data", jdbc.queryForObject(
+                "SELECT qr_code_data FROM dbo.PaymentRequest WHERE invoice_id=?", String.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, id));
+        jdbc.update("UPDATE dbo.PaymentRequest SET created_at=DATEADD(minute,-6,SYSUTCDATETIME()), expires_at=DATEADD(minute,-1,SYSUTCDATETIME()) WHERE invoice_id=?", id);
+        mvc.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MOMO_RECONCILIATION_REQUIRED"));
+    }
+
+    @Test
+    void momoCheckoutRollsBackIfPreparingRequestFailsAfterInsert() throws Exception {
+        long id = cashInvoice(true);
+        String token = cashierToken();
+        org.mockito.Mockito.doAnswer(call -> {
+            call.callRealMethod();
+            throw new com.suncare.clinic.common.exception.ApiException(
+                    org.springframework.http.HttpStatus.CONFLICT, "TEST_ROLLBACK", "Fixture rollback");
+        }).when(momoRequests).insert(id, 500_000);
+        mvc.perform(post("/api/cashier/invoices/" + id + "/momo-checkout")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TEST_ROLLBACK"));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dbo.PaymentRequest WHERE invoice_id=?", Integer.class, id));
+        org.mockito.Mockito.verify(momoSandbox, org.mockito.Mockito.never())
+                .createCheckout(anyString(), anyString(), anyLong());
+    }
+
+    @Test
+    void momoCheckoutWithholdsLinkWhenCashSettlesDuringGatewayCall() throws Exception {
+        long id = cashInvoice(true);
+        String token = cashierToken();
+        String path = "/api/cashier/invoices/" + id + "/momo-checkout";
+        org.mockito.Mockito.doAnswer(call -> {
+            mvc.perform(cashRequest(id, token, prefix + "cash-during-momo", "{\"amount\":500000}"))
+                    .andExpect(status().isOk());
+            return new com.suncare.clinic.modules.billing.service.MomoSandboxClient.Checkout(
+                    "https://test-payment.momo.vn/v2/gateway/pay", null);
+        }).when(momoSandbox).createCheckout(anyString(), anyString(), org.mockito.ArgumentMatchers.eq(500_000L));
+        mvc.perform(post(path).header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVOICE_NO_BALANCE"));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dbo.PaymentRequest WHERE invoice_id=? AND status='CREATED' AND checkout_reference IS NULL",
+                Integer.class, id));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=? AND method='CASH'",
+                Integer.class, id));
+    }
+
+    @Test
     void cashLookupByExactCodeAndMoneyStringPreservesContract() throws Exception {
         long id = cashInvoice(true);
         String token = cashierToken();
@@ -1243,6 +1671,7 @@ class OnsiteAppointmentBookingIT {
     @Test
     void completionWithoutPrescriptionIsAtomicAndRetryDoesNotDuplicateEvents() throws Exception {
         long encounterId = completionReady();
+        assertVideoUnavailable(encounterId, 404);
         var first = json.readTree(mvc.perform(completeRequest(encounterId)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED")).andExpect(jsonPath("$.replayed").value(false))
                 .andReturn().getResponse().getContentAsString());
@@ -2278,6 +2707,10 @@ class OnsiteAppointmentBookingIT {
         mvc.perform(startRequest(encounterId)).andExpect(status().isUnauthorized());
         mvc.perform(startRequest(encounterId).header("Authorization", "Bearer " + patientOneToken)).andExpect(status().isForbidden());
         mvc.perform(startRequest(encounterId).header("Authorization", "Bearer " + doctorTwoToken)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/doctor/encounters/" + encounterId + "/no-show")
+                .header("Authorization", "Bearer " + doctorToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Onsite fixture\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NO_SHOW_ONLINE_ONLY"));
         jdbc.update("UPDATE dbo.Encounter SET status = 'CANCELLED' WHERE id = ?", encounterId);
         mvc.perform(startRequest(encounterId).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isConflict());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.EncounterHistorySnapshot WHERE encounter_id = ?", Integer.class, encounterId));
@@ -2743,6 +3176,805 @@ class OnsiteAppointmentBookingIT {
         jdbc.update("UPDATE dbo.WorkSchedule SET status = 'DRAFT', published_at = NULL, published_by = NULL WHERE department_id = ?", departmentId);
         mvc.perform(get(url).header("Authorization", "Bearer " + doctorToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void onlineConfirmedIpnBooksOnceAndRollsBackOnFailure() throws Exception {
+        verifyOnlineConfirmation(false, false);
+    }
+
+    @Test
+    void onlineCancellationRejectsOnsiteAppointment() throws Exception {
+        long invoiceId = cashInvoice(true);
+        long appointmentId = jdbc.queryForObject("""
+                SELECT e.appointment_id FROM dbo.Invoice i JOIN dbo.Encounter e ON e.id=i.encounter_id WHERE i.id=?
+                """, Long.class, invoiceId);
+        mvc.perform(post("/api/patient/appointments/" + appointmentId + "/cancel")
+                        .header("Authorization", "Bearer " + patientOneToken))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ONSITE_CANCELLATION_NOT_ALLOWED"));
+        assertEquals("BOOKED", jdbc.queryForObject("SELECT status FROM dbo.Appointment WHERE id=?", String.class, appointmentId));
+    }
+
+    @Test
+    void onlineIpnAtExpiredHoldDoesNotBook() throws Exception {
+        verifyOnlineConfirmation(true, false);
+    }
+
+    @Test
+    void onlineLateIpnKeepsReassignedSlotAndRetriesReview() throws Exception {
+        verifyOnlineConfirmation(true, true);
+    }
+
+    private void verifyOnlineConfirmation(boolean expired, boolean reassigned) throws Exception {
+        jdbc.update("UPDATE dbo.WorkAssignment SET mode='ONLINE',capacity=NULL WHERE id=?", assignmentOneId);
+        jdbc.update("UPDATE dbo.Room SET room_type='ONLINE' WHERE id=(SELECT room_id FROM dbo.WorkAssignment WHERE id=?)",
+                assignmentOneId);
+        jdbc.update("UPDATE dbo.ServicePrice SET visit_mode='ONLINE' WHERE doctor_id=? AND service_id=?", doctorOneId, serviceId);
+        long slotId = jdbc.queryForObject("""
+                INSERT dbo.OnlineSlot(assignment_id,starts_at,ends_at,is_open)
+                OUTPUT INSERTED.id SELECT id,starts_at,DATEADD(minute,20,starts_at),1 FROM dbo.WorkAssignment WHERE id=?
+                """, Long.class, assignmentOneId);
+        try {
+            String body = """
+                    {"specialtyId":%d,"date":"%s","shiftId":%d,"slotId":%d}
+                    """.formatted(specialtyId, workDate, shiftId, slotId);
+            assertEquals(200, postOnlineHold(patientOneToken, prefix + "confirmation", body).getResponse().getStatus());
+            long holdId = jdbc.queryForObject("SELECT id FROM dbo.BookingHold WHERE slot_id=?", Long.class, slotId);
+            long invoiceId = jdbc.queryForObject("SELECT id FROM dbo.Invoice WHERE hold_id=?", Long.class, holdId);
+            String holdCode = jdbc.queryForObject("SELECT code FROM dbo.BookingHold WHERE id=?", String.class, holdId);
+            String statusPath = "/api/appointments/online/holds/" + holdCode;
+            String owner = "Bearer " + patientOneToken;
+            mvc.perform(get(statusPath)).andExpect(status().isUnauthorized());
+            mvc.perform(get(statusPath).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isForbidden());
+            mvc.perform(get(statusPath).header("Authorization", "Bearer " + patientTwoToken)).andExpect(status().isNotFound());
+            mvc.perform(post(statusPath + "/momo-reconciliation").header("Authorization", "Bearer " + patientTwoToken))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get(statusPath).header("Authorization", owner)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.holdStatus").value("ACTIVE"))
+                    .andExpect(jsonPath("$.paymentStatus").value("NOT_STARTED"));
+            String order = momoOrder(invoiceId);
+            long ref = reassigned ? 9843 : expired ? 9842 : 9841;
+            String ipn = signedMomoIpn("test-partner", order, order, 500_000, 0, ref);
+            if (expired) {
+                jdbc.update("""
+                        UPDATE dbo.BookingHold SET created_at=DATEADD(minute,-5,SYSUTCDATETIME()),
+                          expires_at=SYSUTCDATETIME() WHERE id=?
+                        """, holdId);
+                if (reassigned) {
+                    assertEquals(200, postOnlineHold(patientTwoToken, prefix + "reassigned", body).getResponse().getStatus());
+                }
+                org.mockito.Mockito.doAnswer(call -> {
+                    call.callRealMethod();
+                    throw new IllegalStateException("Fixture failure after late-payment refund request");
+                }).when(momoSettlement).requestLatePaymentRefund(anyLong(), org.mockito.ArgumentMatchers.any());
+                assertThrows(jakarta.servlet.ServletException.class, () -> postMomoIpn(ipn));
+                assertEquals("RECEIVED", onlineEventStatus(invoiceId));
+                assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, invoiceId));
+                assertEquals(reassigned ? "EXPIRED" : "ACTIVE",
+                        jdbc.queryForObject("SELECT status FROM dbo.BookingHold WHERE id=?", String.class, holdId));
+                reset(momoSettlement);
+                if (reassigned) {
+                    jdbc.update("""
+                            UPDATE e SET processing_status='REVIEW' FROM dbo.PaymentEvent e
+                            JOIN dbo.PaymentRequest r ON r.id=e.payment_request_id WHERE r.invoice_id=?
+                            """, invoiceId);
+                }
+                assertEquals(204, postMomoIpn(ipn).getResponse().getStatus());
+                assertEquals(204, postMomoIpn(ipn).getResponse().getStatus());
+                assertEquals("APPLIED", onlineEventStatus(invoiceId));
+                assertEquals(0, allocatedTotal(invoiceId));
+                assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Appointment WHERE hold_id=?", Integer.class, holdId));
+                assertEquals(1, jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM dbo.Payment p JOIN dbo.RefundRequest r ON r.payment_id=p.id
+                        WHERE p.invoice_id=? AND p.amount=500000 AND r.amount=p.amount AND r.reason='LATE_PAYMENT'
+                          AND r.status='REQUESTED' AND r.allocation_id IS NULL
+                        """, Integer.class, invoiceId));
+                assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, invoiceId));
+                assertEquals(1, jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM dbo.BookingHold h JOIN dbo.Invoice i ON i.hold_id=h.id
+                        JOIN dbo.InvoiceLine l ON l.invoice_id=i.id
+                        WHERE h.id=? AND h.status='EXPIRED' AND l.status='CANCELLED' AND l.cancel_reason='BOOKING_EXPIRED'
+                        """, Integer.class, holdId));
+                assertEquals(reassigned ? 1 : 0, jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM dbo.SlotReservation sr JOIN dbo.BookingHold h ON h.id=sr.hold_id
+                        WHERE sr.slot_id=? AND h.patient_id=? AND h.status='ACTIVE'
+                        """, Integer.class, slotId, patientTwoId));
+                assertEquals(reassigned ? 1 : 0, jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM dbo.SlotReservation WHERE slot_id=?", Integer.class, slotId));
+                mvc.perform(post(statusPath + "/momo-reconciliation").header("Authorization", owner))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.holdStatus").value("EXPIRED"))
+                        .andExpect(jsonPath("$.paymentStatus").value("SUCCEEDED"))
+                        .andExpect(jsonPath("$.appointment").doesNotExist())
+                        .andExpect(jsonPath("$.refunds.length()").value(1))
+                        .andExpect(jsonPath("$.refunds[0].amount").value("500000"))
+                        .andExpect(jsonPath("$.refunds[0].status").value("REQUESTED"));
+                return;
+            }
+
+            jdbc.update("UPDATE dbo.ServicePrice SET amount=700000 WHERE doctor_id=? AND service_id=?", doctorOneId, serviceId);
+            org.mockito.Mockito.doAnswer(call -> {
+                call.callRealMethod();
+                throw new IllegalStateException("Fixture failure after allocation");
+            }).when(cashPaymentRepository).allocate(anyLong(), anyLong(), org.mockito.ArgumentMatchers.any());
+            assertThrows(jakarta.servlet.ServletException.class, () -> postMomoIpn(ipn));
+            assertEquals("RECEIVED", onlineEventStatus(invoiceId));
+            assertEquals("ACTIVE", jdbc.queryForObject("SELECT status FROM dbo.BookingHold WHERE id=?", String.class, holdId));
+            assertEquals(0, allocatedTotal(invoiceId));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, invoiceId));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Appointment WHERE hold_id=?", Integer.class, holdId));
+            reset(cashPaymentRepository);
+
+            org.mockito.Mockito.doReturn(new com.suncare.clinic.modules.billing.service.MomoSandboxClient.QueryResult(0, Long.toString(ref)))
+                    .when(momoSandbox).query(order, BigDecimal.valueOf(500_000));
+            mvc.perform(post(statusPath + "/momo-reconciliation").header("Authorization", owner))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.holdStatus").value("CONFIRMED"))
+                    .andExpect(jsonPath("$.paymentStatus").value("SUCCEEDED"))
+                    .andExpect(jsonPath("$.appointment.status").value("BOOKED"))
+                    .andExpect(jsonPath("$.appointment.code").isNotEmpty())
+                    .andExpect(jsonPath("$.refunds.length()").value(0));
+            try (var executor = Executors.newFixedThreadPool(2)) {
+                var start = new CountDownLatch(1);
+                java.util.concurrent.Callable<Integer> retry = () -> {
+                    start.await();
+                    return postMomoIpn(ipn).getResponse().getStatus();
+                };
+                var first = executor.submit(retry);
+                var second = executor.submit(retry);
+                start.countDown();
+                assertEquals(204, first.get());
+                assertEquals(204, second.get());
+            }
+            assertEquals("APPLIED", onlineEventStatus(invoiceId));
+            assertEquals(500_000, allocatedTotal(invoiceId));
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM dbo.BookingHold h JOIN dbo.Appointment ap ON ap.hold_id=h.id
+                    JOIN dbo.Encounter e ON e.appointment_id=ap.id
+                    JOIN dbo.AppointmentEvent ae ON ae.appointment_id=ap.id
+                    JOIN dbo.EncounterEvent ee ON ee.encounter_id=e.id
+                    JOIN dbo.SlotReservation sr ON sr.hold_id=h.id
+                    WHERE h.id=? AND h.status='CONFIRMED' AND h.confirmed_at<h.expires_at
+                        AND ap.status='BOOKED' AND ap.examination_amount=500000 AND ap.visit_mode='ONLINE'
+                        AND ap.price_id=h.price_id AND ap.patient_id=h.patient_id AND sr.slot_id=ap.online_slot_id
+                        AND e.status='PLANNED' AND ae.event_type='BOOKED' AND ee.to_status='PLANNED'
+                        AND ae.actor_id IS NULL AND ee.actor_id IS NULL
+                    """, Integer.class, holdId));
+            assertOnlinePrevisit(holdId);
+            var clinicalTransaction = new org.springframework.transaction.support.TransactionTemplate(
+                    new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource()));
+            clinicalTransaction.executeWithoutResult(tx -> {
+                try {
+                    assertOnlineClinicalEncounter(holdId, invoiceId);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                } finally {
+                    tx.setRollbackOnly();
+                }
+            });
+            clinicalTransaction.executeWithoutResult(tx -> {
+                try {
+                    assertOnlineSupplementalInvoice(holdId, invoiceId);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                } finally {
+                    tx.setRollbackOnly();
+                }
+            });
+            clinicalTransaction.executeWithoutResult(tx -> {
+                try {
+                    assertOnlineNoShow(holdId, invoiceId);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                } finally {
+                    tx.setRollbackOnly();
+                }
+            });
+            assertOnlineCancellation(holdId, invoiceId);
+        } finally {
+            cleanOnlineConfirmationFixture(slotId);
+        }
+    }
+
+    private void assertOnlineNoShow(long holdId, long invoiceId) throws Exception {
+        long appointment = jdbc.queryForObject("SELECT id FROM dbo.Appointment WHERE hold_id=?", Long.class, holdId);
+        long encounter = jdbc.queryForObject("SELECT id FROM dbo.Encounter WHERE appointment_id=?", Long.class, appointment);
+        long slot = jdbc.queryForObject("SELECT online_slot_id FROM dbo.Appointment WHERE id=?", Long.class, appointment);
+        var request = post("/api/doctor/encounters/" + encounter + "/no-show").contentType(MediaType.APPLICATION_JSON);
+        String body = "{\"reason\":\"Patient absent after slot end\"}";
+        mvc.perform(request.content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(request.header("Authorization", "Bearer " + patientOneToken)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/doctor/encounters/" + encounter + "/no-show").header("Authorization", "Bearer " + doctorTwoToken)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNotFound());
+        var doctor = post("/api/doctor/encounters/" + encounter + "/no-show").header("Authorization", "Bearer " + doctorToken)
+                .contentType(MediaType.APPLICATION_JSON);
+        mvc.perform(doctor.content("{\"reason\":\"   \"}")).andExpect(status().isBadRequest());
+        mvc.perform(doctor.content("{\"reason\":\"" + "x".repeat(501) + "\"}")).andExpect(status().isBadRequest());
+        mvc.perform(doctor.content(body)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NO_SHOW_TOO_EARLY"));
+        jdbc.update("""
+                DECLARE @ended datetime2(3)=DATEADD(second,-1,SYSUTCDATETIME());
+                UPDATE dbo.OnlineSlot SET starts_at=DATEADD(minute,-20,@ended),ends_at=@ended WHERE id=?
+                """, slot);
+        jdbc.update("UPDATE dbo.Encounter SET status='IN_PROGRESS',started_at=SYSUTCDATETIME() WHERE id=?", encounter);
+        mvc.perform(doctor.content(body)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NO_SHOW_NOT_ELIGIBLE"));
+        jdbc.update("UPDATE dbo.Encounter SET status='PLANNED',started_at=NULL WHERE id=?", encounter);
+        mvc.perform(doctor.content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NO_SHOW"))
+                .andExpect(jsonPath("$.replayed").value(false));
+        mvc.perform(doctor.content("{\"reason\":\"Different retry reason\"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.replayed").value(true)).andExpect(jsonPath("$.reason").value("Patient absent after slot end"));
+        assertEquals("NO_SHOW", jdbc.queryForObject("SELECT status FROM dbo.Appointment WHERE id=?", String.class, appointment));
+        assertEquals("NO_SHOW", jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?", String.class, encounter));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AppointmentEvent WHERE appointment_id=? AND event_type='NO_SHOW'", Integer.class, appointment));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.EncounterEvent WHERE encounter_id=? AND to_status='NO_SHOW'", Integer.class, encounter));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditEvent WHERE entity_type='Encounter' AND entity_id=? AND action='ENCOUNTER_NO_SHOW'", Integer.class, encounter));
+        assertEquals(500_000, allocatedTotal(invoiceId));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.SlotReservation WHERE hold_id=? AND slot_id=?
+                """, Integer.class, holdId, slot));
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.RefundRequest r JOIN dbo.Payment p ON p.id=r.payment_id WHERE p.invoice_id=?
+                """, Integer.class, invoiceId));
+    }
+
+    private void assertOnlineClinicalEncounter(long holdId, long invoiceId) throws Exception {
+        long encounterId = jdbc.queryForObject("""
+                SELECT e.id FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.hold_id=?
+                """, Long.class, holdId);
+        String root = "/api/doctor/encounters";
+        String item = root + "/" + encounterId;
+        String doctor = "Bearer " + doctorToken;
+        String other = "Bearer " + doctorTwoToken;
+        assertVideoRoom(holdId, encounterId);
+        mvc.perform(get(root + "?date=" + workDate).header("Authorization", doctor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get(root + "?date=" + workDate + "&visitMode=ONLINE").header("Authorization", doctor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].encounterId").value(encounterId))
+                .andExpect(jsonPath("$.items[0].appointmentId").isNumber());
+        mvc.perform(get(root + "?date=" + workDate + "&visitMode=ONLINE").header("Authorization", other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get(item).header("Authorization", other)).andExpect(status().isNotFound());
+        mvc.perform(get(item + "/clinical").header("Authorization", other)).andExpect(status().isNotFound());
+        mvc.perform(post(item + "/start").header("Authorization", other)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"presenceConfirmed\":true}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(item + "/billing-summary").header("Authorization", doctor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.unbilledAmount").value("0"))
+                .andExpect(jsonPath("$.receivedAmount").value("500000"))
+                .andExpect(jsonPath("$.invoices.length()").value(1))
+                .andExpect(jsonPath("$.invoices[0].invoice.id").value(invoiceId))
+                .andExpect(jsonPath("$.invoices[0].paymentStatus").value("PAID"));
+        mvc.perform(get(item + "/invoices/" + invoiceId + "/print-detail").header("Authorization", doctor))
+                .andExpect(status().isOk());
+        mvc.perform(startRequest(encounterId).header("Authorization", doctor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+        mvc.perform(get(item + "/clinical").header("Authorization", doctor)).andExpect(status().isOk());
+        mvc.perform(post(item + "/invoices").header("Authorization", doctor)
+                        .header("Idempotency-Key", prefix + "online-duplicate"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ONSITE_INVOICE_ONLY"));
+        completionDiagnosis(encounterId);
+        mvc.perform(completeRequest(encounterId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        assertVideoUnavailable(encounterId, 409);
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Invoice WHERE encounter_id=?", Integer.class, encounterId));
+    }
+
+    private void assertVideoUnavailable(long encounterId, int expectedStatus) throws Exception {
+        long appointmentId = jdbc.queryForObject("SELECT appointment_id FROM dbo.Encounter WHERE id=?", Long.class, encounterId);
+        mvc.perform(post("/api/video/appointments/" + appointmentId + "/token").header("Authorization", "Bearer " + doctorToken))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    private void assertVideoRoom(long holdId, long encounterId) throws Exception {
+        long appointmentId = jdbc.queryForObject("SELECT id FROM dbo.Appointment WHERE hold_id=?", Long.class, holdId);
+        String path = "/api/video/appointments/" + appointmentId + "/token";
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+        for (String token : java.util.List.of(patientTwoToken, doctorTwoToken)) {
+            mvc.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isNotFound());
+        }
+        mvc.perform(post(path).header("Authorization", "Bearer " + cashierToken())).andExpect(status().isNotFound());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.VideoSession WHERE encounter_id=?", Integer.class, encounterId));
+
+        var patient = videoToken(path, patientOneToken);
+        var doctor = videoToken(path, doctorToken);
+        var retry = videoToken(path, patientOneToken);
+        var patientGrant = patient.getJSONObjectClaim("video");
+        assertEquals(patientGrant.get("room"), doctor.getJSONObjectClaim("video").get("room"));
+        assertEquals(patient.getSubject(), retry.getSubject());
+        assertFalse(patient.getSubject().equals(doctor.getSubject()));
+        assertEquals(true, patientGrant.get("roomJoin"));
+        assertEquals(false, patientGrant.get("roomRecord"));
+        assertEquals(false, patientGrant.get("canPublishData"));
+        assertEquals(java.util.List.of("camera", "microphone"), patientGrant.get("canPublishSources"));
+        assertEquals(300_000, patient.getExpirationTime().getTime() - patient.getNotBeforeTime().getTime());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.VideoSession WHERE encounter_id=?", Integer.class, encounterId));
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.VideoParticipation p JOIN dbo.VideoSession s ON s.id=p.session_id WHERE s.encounter_id=?
+                """, Integer.class, encounterId));
+        assertVideoParticipation(appointmentId, encounterId);
+        jdbc.update("UPDATE dbo.VideoSession SET status='FAILED' WHERE encounter_id=?", encounterId);
+        mvc.perform(post(path).header("Authorization", "Bearer " + patientOneToken))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VIDEO_ROOM_UNAVAILABLE"));
+    }
+
+    private void assertVideoParticipation(long appointmentId, long encounterId) throws Exception {
+        String root = "/api/video/appointments/" + appointmentId + "/participation/";
+        String first = root + java.util.UUID.randomUUID();
+        String second = root + java.util.UUID.randomUUID();
+        String owner = "Bearer " + patientOneToken;
+        mvc.perform(put(root + "invalid").header("Authorization", owner)).andExpect(status().isBadRequest());
+        mvc.perform(put(first).header("Authorization", "Bearer " + patientTwoToken)).andExpect(status().isNotFound());
+        mvc.perform(put(first).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(put(first).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(delete(first).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(put(second).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(put(first).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(delete(first).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(delete(second).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isNoContent());
+        long session = jdbc.queryForObject("SELECT id FROM dbo.VideoSession WHERE encounter_id=?", Long.class, encounterId);
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.VideoParticipation WHERE session_id=?", Integer.class, session));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.VideoParticipation WHERE session_id=? AND left_at IS NULL", Integer.class, session));
+        assertEquals("PLANNED", jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?", String.class, encounterId));
+        assertEquals("BOOKED", jdbc.queryForObject("SELECT status FROM dbo.Appointment WHERE id=?", String.class, appointmentId));
+        mvc.perform(delete(second).header("Authorization", owner)).andExpect(status().isNoContent());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.VideoParticipation WHERE session_id=? AND left_at IS NULL", Integer.class, session));
+    }
+
+    private com.nimbusds.jwt.JWTClaimsSet videoToken(String path, String accessToken) throws Exception {
+        var response = mvc.perform(post(path).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.url").value("wss://video.example.test"))
+                .andReturn().getResponse().getContentAsString();
+        var jwt = com.nimbusds.jwt.SignedJWT.parse(json.readTree(response).get("token").asText());
+        assertTrue(jwt.verify(new com.nimbusds.jose.crypto.MACVerifier("fixture-only-video-secret-at-least-32-bytes")));
+        return jwt.getJWTClaimsSet();
+    }
+
+    private void assertOnlineSupplementalInvoice(long holdId, long holdInvoiceId) throws Exception {
+        long encounter = jdbc.queryForObject("""
+                SELECT e.id FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.hold_id=?
+                """, Long.class, holdId);
+        String doctor = "Bearer " + doctorToken;
+        mvc.perform(startRequest(encounter).header("Authorization", doctor)).andExpect(status().isOk());
+        long service = clinicalOrderService();
+        long invoice = clsDraft(encounter, service, "online-cls1").get("invoiceId").asLong();
+        assertTrue(holdInvoiceId != invoice);
+        jdbc.update("UPDATE dbo.ServicePrice SET amount=300000 WHERE service_id=?", service);
+        assertEquals(invoice, clsDraft(encounter, service, "online-cls2").get("invoiceId").asLong());
+        mvc.perform(clsIssue(encounter, invoice, invoiceRepository.detail(encounter, invoice, false).version(),
+                prefix + "online-cls-issue")).andExpect(status().isOk());
+        assertEquals(2, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.InvoiceLine WHERE invoice_id=? AND line_type='CLS'
+                """, Integer.class, invoice));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.InvoiceLine WHERE invoice_id=?", Integer.class, invoice));
+
+        String cashier = "Bearer " + cashierToken();
+        String detail = "/api/cashier/invoices/";
+        mvc.perform(get(detail + invoice + "/detail").header("Authorization", cashier))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.canCollect").value(true));
+        mvc.perform(get(detail + holdInvoiceId + "/detail").header("Authorization", cashier))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ONLINE_HOLD_CASH_NOT_ALLOWED"));
+        String patientCode = jdbc.queryForObject("SELECT code FROM dbo.Patient WHERE id=?", String.class, patientOneId);
+        mvc.perform(get(detail + "search").param("search", patientCode).header("Authorization", cashier))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(invoice));
+        mvc.perform(get("/api/doctor/encounters/" + encounter + "/billing-summary").header("Authorization", doctor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.invoices.length()").value(2))
+                .andExpect(jsonPath("$.receivedAmount").value("500000"));
+    }
+
+    private void assertOnlinePrevisit(long holdId) throws Exception {
+        long appointmentId = jdbc.queryForObject("SELECT id FROM dbo.Appointment WHERE hold_id=?", Long.class, holdId);
+        String patientPath = "/api/patient/appointments/" + appointmentId + "/previsit";
+        String doctorPath = "/api/doctor/appointments/" + appointmentId + "/previsit";
+        String owner = "Bearer " + patientOneToken;
+        String body = """
+                {"symptoms":"Đau họng","symptomProgression":"Tăng từ hôm qua","currentMedications":"  ","otherNotes":"Dị ứng giả lập"}
+                """;
+        var submit = post(patientPath).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON);
+        mvc.perform(get(patientPath)).andExpect(status().isUnauthorized());
+        mvc.perform(get(patientPath).header("Authorization", owner))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PREVISIT_NOT_FOUND"));
+        mvc.perform(get(patientPath).header("Authorization", "Bearer " + patientTwoToken)).andExpect(status().isNotFound());
+        mvc.perform(get(doctorPath).header("Authorization", "Bearer " + doctorTwoToken)).andExpect(status().isNotFound());
+        mvc.perform(post(patientPath).header("Authorization", "Bearer " + doctorToken)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(post(patientPath).header("Authorization", "Bearer " + patientTwoToken)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNotFound());
+        mvc.perform(submit.content(body.replace("Đau họng", "x".repeat(501)))).andExpect(status().isBadRequest());
+        mvc.perform(submit.content(body.replace("Tăng từ hôm qua", "  "))).andExpect(status().isBadRequest());
+        jdbc.update("UPDATE dbo.Encounter SET status='IN_PROGRESS',started_at=SYSUTCDATETIME() WHERE appointment_id=?", appointmentId);
+        mvc.perform(submit.content(body)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PREVISIT_SUBMISSION_CLOSED"));
+        jdbc.update("UPDATE dbo.Encounter SET status='PLANNED',started_at=NULL WHERE appointment_id=?", appointmentId);
+
+        org.mockito.Mockito.doAnswer(call -> {
+            call.callRealMethod();
+            throw new IllegalStateException("Fixture failure after declaration audit");
+        }).when(previsit).insert(anyLong(), anyLong(), org.mockito.ArgumentMatchers.any());
+        assertThrows(jakarta.servlet.ServletException.class, () -> mvc.perform(submit.content(body)));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.PrevisitResponse WHERE appointment_id=?", Integer.class, appointmentId));
+        reset(previsit);
+
+        String saved = mvc.perform(submit.content(body)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.symptoms").value("Đau họng"))
+                .andExpect(jsonPath("$.symptomProgression").value("Tăng từ hôm qua"))
+                .andExpect(jsonPath("$.currentMedications").doesNotExist())
+                .andExpect(jsonPath("$.submittedAt").isNotEmpty()).andReturn().getResponse().getContentAsString();
+        assertEquals(json.readTree(saved), json.readTree(mvc.perform(submit.content(body)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()));
+        mvc.perform(submit.content(body.replace("Đau họng", "Nội dung khác")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PREVISIT_ALREADY_SUBMITTED"));
+        mvc.perform(get(doctorPath).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.otherNotes").value("Dị ứng giả lập"));
+        mvc.perform(get(patientPath).header("Authorization", owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.symptoms").value("Đau họng"));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.AuditEvent a JOIN dbo.PrevisitResponse p ON p.id=a.entity_id
+                WHERE p.appointment_id=? AND a.entity_type='PrevisitResponse'
+                    AND a.action='ONLINE_PREVISIT_SUBMITTED' AND a.redacted_change IS NULL
+                """, Integer.class, appointmentId));
+    }
+
+    private void assertOnlineCancellation(long holdId, long invoiceId) throws Exception {
+        long appointmentId = jdbc.queryForObject("SELECT id FROM dbo.Appointment WHERE hold_id=?", Long.class, holdId);
+        long encounterId = jdbc.queryForObject("SELECT id FROM dbo.Encounter WHERE appointment_id=?", Long.class, appointmentId);
+        var startsAt = jdbc.queryForObject("""
+                SELECT s.starts_at FROM dbo.Appointment a JOIN dbo.OnlineSlot s ON s.id=a.online_slot_id WHERE a.id=?
+                """, (rs, row) -> rs.getObject(1, LocalDateTime.class), appointmentId);
+        LocalDateTime cutoff = startsAt.minusHours(24);
+        String path = "/api/patient/appointments/" + appointmentId + "/cancel";
+        String owner = "Bearer " + patientOneToken;
+        mvc.perform(get(path).header("Authorization", owner)).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isForbidden());
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isForbidden());
+        mvc.perform(post(path).header("Authorization", "Bearer " + patientTwoToken)).andExpect(status().isNotFound());
+        org.mockito.Mockito.doReturn(cutoff.plusNanos(1_000_000)).when(onlineCancellations).now();
+        mvc.perform(post(path).header("Authorization", owner)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ONLINE_CANCELLATION_DEADLINE"));
+        jdbc.update("UPDATE dbo.Encounter SET status='IN_PROGRESS',started_at=SYSUTCDATETIME() WHERE id=?", encounterId);
+        mvc.perform(post(path).header("Authorization", owner)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APPOINTMENT_NOT_CANCELLABLE"));
+        jdbc.update("UPDATE dbo.Encounter SET status='PLANNED',started_at=NULL WHERE id=?", encounterId);
+
+        org.mockito.Mockito.doReturn(cutoff.minusNanos(1_000_000)).when(onlineCancellations).now();
+        org.mockito.Mockito.doAnswer(call -> {
+            call.callRealMethod();
+            throw new IllegalStateException("Fixture failure after refund request");
+        }).when(onlineCancellations).requestRefunds(anyLong(), anyLong(), org.mockito.ArgumentMatchers.any());
+        assertThrows(jakarta.servlet.ServletException.class, () -> mvc.perform(post(path).header("Authorization", owner)));
+        assertEquals("BOOKED", jdbc.queryForObject("SELECT status FROM dbo.Appointment WHERE id=?", String.class, appointmentId));
+        assertEquals("PLANNED", jdbc.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?", String.class, encounterId));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.SlotReservation WHERE hold_id=?", Integer.class, holdId));
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.RefundRequest r JOIN dbo.Payment p ON p.id=r.payment_id WHERE p.invoice_id=?
+                """, Integer.class, invoiceId));
+
+        reset(onlineCancellations);
+        org.mockito.Mockito.doReturn(cutoff).when(onlineCancellations).now();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            java.util.concurrent.Callable<tools.jackson.databind.JsonNode> cancel = () -> {
+                start.await();
+                return json.readTree(mvc.perform(post(path).header("Authorization", owner))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"))
+                        .andExpect(jsonPath("$.refunds.length()").value(1))
+                        .andExpect(jsonPath("$.refunds[0].amount").value("500000"))
+                        .andExpect(jsonPath("$.refunds[0].status").value("REQUESTED"))
+                        .andReturn().getResponse().getContentAsString());
+            };
+            var first = executor.submit(cancel);
+            var second = executor.submit(cancel);
+            start.countDown();
+            assertEquals(first.get(), second.get());
+        }
+        assertEquals(cutoff, jdbc.queryForObject("SELECT cancelled_at FROM dbo.Appointment WHERE id=?",
+                (rs, row) -> rs.getObject(1, LocalDateTime.class), appointmentId));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.SlotReservation WHERE hold_id=?", Integer.class, holdId));
+        mvc.perform(get(path).header("Authorization", "Bearer " + patientTwoToken)).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.refunds.length()").value(1))
+                .andExpect(jsonPath("$.refunds[0].status").value("REQUESTED"));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.Payment p JOIN dbo.PaymentAllocation pa ON pa.payment_id=p.id
+                JOIN dbo.InvoiceLine l ON l.id=pa.invoice_line_id JOIN dbo.RefundRequest r ON r.allocation_id=pa.id
+                WHERE p.invoice_id=? AND p.status='CONFIRMED' AND p.amount=500000 AND pa.amount=500000
+                    AND l.cancel_reason='APPOINTMENT_CANCELLED' AND l.amount=500000 AND r.reason='LINE_CANCELLED'
+                """, Integer.class, invoiceId));
+    }
+
+    private String onlineEventStatus(long invoiceId) {
+        return jdbc.queryForObject("""
+                SELECT e.processing_status FROM dbo.PaymentEvent e
+                JOIN dbo.PaymentRequest r ON r.id=e.payment_request_id
+                WHERE r.invoice_id=? AND e.provider_event_key LIKE 'MOMO:IPN:%'
+                """, String.class, invoiceId);
+    }
+
+    private void cleanOnlineConfirmationFixture(long slotId) {
+        jdbc.update("""
+                DELETE ae FROM dbo.AuditEvent ae JOIN dbo.PrevisitResponse pr ON pr.id=ae.entity_id
+                JOIN dbo.Appointment ap ON ap.id=pr.appointment_id
+                WHERE ae.entity_type='PrevisitResponse' AND ap.online_slot_id=?
+                """, slotId);
+        jdbc.update("DELETE pr FROM dbo.PrevisitResponse pr JOIN dbo.Appointment ap ON ap.id=pr.appointment_id WHERE ap.online_slot_id=?", slotId);
+        jdbc.update("DELETE ae FROM dbo.AuditEvent ae JOIN dbo.Appointment a ON a.id=ae.entity_id WHERE ae.entity_type='Appointment' AND a.online_slot_id=?", slotId);
+        jdbc.update("DELETE ee FROM dbo.EncounterEvent ee JOIN dbo.Encounter e ON e.id=ee.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.online_slot_id=?", slotId);
+        jdbc.update("DELETE e FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE a.online_slot_id=?", slotId);
+        jdbc.update("DELETE ae FROM dbo.AppointmentEvent ae JOIN dbo.Appointment a ON a.id=ae.appointment_id WHERE a.online_slot_id=?", slotId);
+        jdbc.update("DELETE FROM dbo.Appointment WHERE online_slot_id=?", slotId);
+        var ids = jdbc.queryForList("SELECT i.id FROM dbo.Invoice i JOIN dbo.BookingHold h ON h.id=i.hold_id WHERE h.slot_id=?", Long.class, slotId);
+        for (long invoiceId : ids) {
+            jdbc.update("DELETE a FROM dbo.AuditEvent a JOIN dbo.Payment p ON p.id=a.entity_id WHERE a.entity_type='Payment' AND p.invoice_id=?", invoiceId);
+            jdbc.update("DELETE a FROM dbo.AuditEvent a JOIN dbo.RefundRequest r ON r.id=a.entity_id JOIN dbo.Payment p ON p.id=r.payment_id WHERE a.entity_type='RefundRequest' AND p.invoice_id=?", invoiceId);
+            jdbc.update("DELETE r FROM dbo.RefundRequest r JOIN dbo.Payment p ON p.id=r.payment_id WHERE p.invoice_id=?", invoiceId);
+            jdbc.update("DELETE a FROM dbo.PaymentAllocation a JOIN dbo.Payment p ON p.id=a.payment_id WHERE p.invoice_id=?", invoiceId);
+            jdbc.update("DELETE FROM dbo.Payment WHERE invoice_id=?", invoiceId);
+            jdbc.update("DELETE e FROM dbo.PaymentEvent e JOIN dbo.PaymentRequest r ON r.id=e.payment_request_id WHERE r.invoice_id=?", invoiceId);
+            jdbc.update("DELETE FROM dbo.PaymentRequest WHERE invoice_id=?", invoiceId);
+            jdbc.update("DELETE FROM dbo.InvoiceLine WHERE invoice_id=?", invoiceId);
+            jdbc.update("DELETE FROM dbo.Invoice WHERE id=?", invoiceId);
+        }
+        jdbc.update("DELETE a FROM dbo.AuditEvent a JOIN dbo.BookingHold h ON h.id=a.entity_id WHERE a.entity_type='BookingHold' AND h.slot_id=?", slotId);
+        jdbc.update("DELETE FROM dbo.SlotReservation WHERE slot_id=?", slotId);
+        jdbc.update("DELETE FROM dbo.BookingHold WHERE slot_id=?", slotId);
+        jdbc.update("DELETE FROM dbo.OnlineSlot WHERE id=?", slotId);
+    }
+
+    @Test
+    void onlineHoldRaceReplaysAndReclaimsExpiredSlotAtomically() throws Exception {
+        jdbc.update("UPDATE dbo.WorkAssignment SET mode='ONLINE',capacity=NULL WHERE id=?", assignmentOneId);
+        jdbc.update("UPDATE dbo.Room SET room_type='ONLINE' WHERE id=(SELECT room_id FROM dbo.WorkAssignment WHERE id=?)", assignmentOneId);
+        jdbc.update("UPDATE dbo.ServicePrice SET visit_mode='ONLINE' WHERE doctor_id=? AND service_id=?", doctorOneId, serviceId);
+        long slotId = jdbc.queryForObject("""
+                INSERT dbo.OnlineSlot(assignment_id,starts_at,ends_at,is_open)
+                OUTPUT INSERTED.id SELECT id,starts_at,DATEADD(minute,20,starts_at),1 FROM dbo.WorkAssignment WHERE id=?
+                """, Long.class, assignmentOneId);
+        try {
+            String body = """
+                    {"specialtyId":%d,"date":"%s","shiftId":%d,"slotId":%d}
+                    """.formatted(specialtyId, workDate, shiftId, slotId);
+            mvc.perform(post("/api/appointments/online/holds").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isUnauthorized());
+            assertEquals(403, postOnlineHold(doctorToken, prefix + "wrong", body).getResponse().getStatus());
+            assertEquals(400, postOnlineHold(patientOneToken, "bad key", body).getResponse().getStatus());
+
+            var sessions = java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+            var barrier = new java.util.concurrent.CyclicBarrier(2);
+            org.mockito.Mockito.doAnswer(call -> {
+                assertTrue(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+                if (call.getArgument(0, String.class).startsWith("scope:")) {
+                    sessions.add(jdbc.queryForObject("SELECT @@SPID", Integer.class));
+                    barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                }
+                return call.callRealMethod();
+            }).when(onlineHolds).lock(anyString());
+
+            MvcResult first;
+            MvcResult second;
+            try (var executor = Executors.newFixedThreadPool(2)) {
+                var one = executor.submit(() -> postOnlineHold(patientOneToken, prefix + "one", body));
+                var two = executor.submit(() -> postOnlineHold(patientTwoToken, prefix + "two", body));
+                first = one.get();
+                second = two.get();
+            }
+            assertEquals(2, sessions.size(), first.getResponse().getContentAsString()
+                    + " / " + second.getResponse().getContentAsString());
+            boolean firstWon = first.getResponse().getStatus() == 200;
+            MvcResult winner = firstWon ? first : second;
+            MvcResult loser = firstWon ? second : first;
+            assertEquals(200, winner.getResponse().getStatus());
+            assertEquals(409, loser.getResponse().getStatus());
+            assertEquals("ONLINE_SLOT_UNAVAILABLE", json.readTree(loser.getResponse().getContentAsString()).get("code").asString());
+            String token = firstWon ? patientOneToken : patientTwoToken;
+            String otherToken = firstWon ? patientTwoToken : patientOneToken;
+            String key = prefix + (firstWon ? "one" : "two");
+            var saved = json.readTree(winner.getResponse().getContentAsString());
+            assertEquals("500000", saved.get("amount").asString());
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM dbo.BookingHold h JOIN dbo.SlotReservation r ON r.hold_id=h.id
+                    JOIN dbo.Invoice i ON i.hold_id=h.id JOIN dbo.InvoiceLine l ON l.invoice_id=i.id
+                    WHERE h.slot_id=? AND h.expires_at=DATEADD(minute,5,h.created_at)
+                        AND i.status='ISSUED' AND i.total_amount=500000 AND l.amount=500000
+                    """, Integer.class, slotId));
+            reset(onlineHolds);
+            jdbc.update("UPDATE dbo.ServicePrice SET amount=550000 WHERE doctor_id=? AND service_id=?", doctorOneId, serviceId);
+            assertEquals(saved, json.readTree(postOnlineHold(token, key, body).getResponse().getContentAsString()));
+            assertEquals(409, postOnlineHold(otherToken, key, body).getResponse().getStatus());
+            assertEquals("ONLINE_HOLD_ACTIVE", json.readTree(postOnlineHold(token, prefix + "new", body)
+                    .getResponse().getContentAsString()).get("code").asString());
+            assertOnlineHoldCheckout(slotId, saved, token, otherToken);
+            jdbc.update("""
+                    UPDATE dbo.BookingHold SET created_at=DATEADD(minute,-6,SYSUTCDATETIME()),
+                        expires_at=DATEADD(minute,-1,SYSUTCDATETIME()) WHERE slot_id=?
+                    """, slotId);
+            mvc.perform(post("/api/appointments/online/holds/" + saved.get("code").asString() + "/momo-checkout")
+                    .header("Authorization", "Bearer " + token)).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("ONLINE_HOLD_UNAVAILABLE"));
+            org.mockito.Mockito.doAnswer(call -> {
+                call.callRealMethod();
+                throw new IllegalStateException("Fixture rollback after creating hold invoice");
+            }).when(onlineHolds).audit(anyLong(), anyLong());
+            assertThrows(jakarta.servlet.ServletException.class, () -> postOnlineHold(otherToken, prefix + "reuse", body));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.BookingHold WHERE slot_id=?", Integer.class, slotId));
+            assertEquals("ACTIVE", jdbc.queryForObject("SELECT status FROM dbo.BookingHold WHERE slot_id=?", String.class, slotId));
+            reset(onlineHolds);
+            String start = jdbc.queryForObject("SELECT starts_at FROM dbo.OnlineSlot WHERE id=?",
+                    (rs, row) -> rs.getObject(1, LocalDateTime.class).toInstant(java.time.ZoneOffset.UTC).toString(), slotId);
+            String auto = body.replace("\"slotId\":" + slotId, "\"startsAt\":\"" + start + "\"");
+            var reused = postOnlineHold(otherToken, prefix + "reuse", auto);
+            assertEquals(200, reused.getResponse().getStatus());
+            var newHold = json.readTree(reused.getResponse().getContentAsString());
+            assertEquals("550000", newHold.get("amount").asString());
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM dbo.BookingHold h JOIN dbo.Invoice i ON i.hold_id=h.id
+                    JOIN dbo.InvoiceLine l ON l.invoice_id=i.id
+                    WHERE h.slot_id=? AND h.status='EXPIRED' AND l.status='CANCELLED' AND l.cancel_reason='BOOKING_EXPIRED'
+                    """, Integer.class, slotId));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Appointment WHERE online_slot_id=?", Integer.class, slotId));
+            assertOnlineCheckoutWithholdsLateLink(newHold.get("code").asString(), otherToken);
+        } finally {
+            jdbc.update("DELETE FROM dbo.AuditEvent WHERE entity_type='BookingHold' AND entity_id IN (SELECT id FROM dbo.BookingHold WHERE slot_id=?)", slotId);
+            jdbc.update("""
+                    DELETE r FROM dbo.PaymentRequest r JOIN dbo.Invoice i ON i.id=r.invoice_id
+                    JOIN dbo.BookingHold h ON h.id=i.hold_id WHERE h.slot_id=?
+                    """, slotId);
+            jdbc.update("DELETE FROM dbo.InvoiceLine WHERE invoice_id IN (SELECT i.id FROM dbo.Invoice i JOIN dbo.BookingHold h ON h.id=i.hold_id WHERE h.slot_id=?)", slotId);
+            jdbc.update("DELETE FROM dbo.Invoice WHERE hold_id IN (SELECT id FROM dbo.BookingHold WHERE slot_id=?)", slotId);
+            jdbc.update("DELETE FROM dbo.SlotReservation WHERE slot_id=?", slotId);
+            jdbc.update("DELETE FROM dbo.BookingHold WHERE slot_id=?", slotId);
+            jdbc.update("DELETE FROM dbo.OnlineSlot WHERE id=?", slotId);
+        }
+    }
+
+    private void assertOnlineCheckoutWithholdsLateLink(String holdCode, String token) throws Exception {
+        org.mockito.Mockito.doAnswer(call -> {
+            jdbc.update("""
+                    UPDATE dbo.BookingHold SET created_at=DATEADD(minute,-6,SYSUTCDATETIME()),
+                        expires_at=DATEADD(minute,-1,SYSUTCDATETIME()) WHERE code=?
+                    """, holdCode);
+            return new com.suncare.clinic.modules.billing.service.MomoSandboxClient.Checkout(
+                    "https://test-payment.momo.vn/pay", "late-test-qr");
+        }).when(momoSandbox).createCheckout(anyString(), anyString(), org.mockito.ArgumentMatchers.eq(550_000L));
+        mvc.perform(post("/api/appointments/online/holds/" + holdCode + "/momo-checkout")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ONLINE_HOLD_UNAVAILABLE"));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.PaymentRequest r JOIN dbo.Invoice i ON i.id=r.invoice_id
+                JOIN dbo.BookingHold h ON h.id=i.hold_id
+                WHERE h.code=? AND r.status='CREATED' AND r.checkout_reference IS NULL AND r.qr_code_data IS NULL
+                """, Integer.class, holdCode));
+    }
+
+    private void assertOnlineHoldCheckout(long slotId, tools.jackson.databind.JsonNode hold, String token, String otherToken)
+            throws Exception {
+        String path = "/api/appointments/online/holds/" + hold.get("code").asString() + "/momo-checkout";
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isForbidden());
+        mvc.perform(post(path).header("Authorization", "Bearer " + otherToken)).andExpect(status().isNotFound());
+
+        var providerCalls = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        org.mockito.Mockito.doAnswer(call -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            providerCalls.add(call.getArgument(1, String.class));
+            assertEquals(call.getArgument(0, String.class), call.getArgument(1, String.class));
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM dbo.PaymentRequest r JOIN dbo.Invoice i ON i.id=r.invoice_id
+                    JOIN dbo.BookingHold h ON h.id=i.hold_id
+                    WHERE h.slot_id=? AND r.expires_at=h.expires_at AND r.created_at>=h.created_at
+                      AND r.amount=h.quoted_amount AND r.merchant_request_key=?
+                    """, Integer.class, slotId, call.getArgument(1, String.class)));
+            if (providerCalls.size() == 1) {
+                throw new com.suncare.clinic.common.exception.ApiException(
+                        org.springframework.http.HttpStatus.BAD_GATEWAY, "MOMO_CHECKOUT_UNAVAILABLE", "Fixture timeout");
+            }
+            barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return new com.suncare.clinic.modules.billing.service.MomoSandboxClient.Checkout(
+                    "https://test-payment.momo.vn/pay", "hold-test-qr");
+        }).when(momoSandbox).createCheckout(anyString(), anyString(), org.mockito.ArgumentMatchers.eq(500_000L));
+        var checkout = post(path).header("Authorization", "Bearer " + token);
+        mvc.perform(checkout).andExpect(status().isBadGateway());
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<tools.jackson.databind.JsonNode> retry = () -> json.readTree(
+                    mvc.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                            .andReturn().getResponse().getContentAsString());
+            var first = executor.submit(retry);
+            var second = executor.submit(retry);
+            var result = first.get();
+            assertEquals(result, second.get());
+            assertEquals(hold.get("expiresAt"), result.get("expiresAt"));
+            assertEquals("hold-test-qr", result.get("qrCodeData").asString());
+        }
+        assertEquals(3, providerCalls.size());
+        assertEquals(1, providerCalls.stream().distinct().count());
+        mvc.perform(post(path).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        assertEquals(3, providerCalls.size());
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.PaymentRequest r JOIN dbo.Invoice i ON i.id=r.invoice_id
+                JOIN dbo.BookingHold h ON h.id=i.hold_id
+                WHERE h.slot_id=? AND r.status='PENDING' AND r.expires_at=h.expires_at
+                """, Integer.class, slotId));
+    }
+
+    private MvcResult postOnlineHold(String token, String key, String body) throws Exception {
+        return mvc.perform(post("/api/appointments/online/holds").header("Authorization", "Bearer " + token)
+                .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+    }
+
+    @Test
+    void onlineSlotSearchReturnsOnlyBookablePricedSlots() throws Exception {
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource()));
+        transaction.executeWithoutResult(tx -> {
+            try {
+                assertOnlineSlotSearch();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            } finally {
+                tx.setRollbackOnly();
+            }
+        });
+    }
+
+    private void assertOnlineSlotSearch() throws Exception {
+        String path = "/api/appointments/online/slots?specialtyId=" + specialtyId
+                + "&date=" + workDate + "&shiftId=" + shiftId;
+        String bearer = "Bearer " + patientOneToken;
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "Bearer " + doctorToken)).andExpect(status().isForbidden());
+        mvc.perform(get(path + "&doctorId=0").header("Authorization", bearer)).andExpect(status().isBadRequest());
+        mvc.perform(get(path.replace(workDate.toString(), "2000-01-01")).header("Authorization", bearer))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_WORK_DATE"));
+        mvc.perform(get(path).header("Authorization", bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+        jdbc.update("UPDATE dbo.WorkAssignment SET mode='ONLINE',capacity=NULL WHERE id IN (?,?)",
+                assignmentOneId, assignmentTwoId);
+        jdbc.update("UPDATE dbo.Room SET room_type='ONLINE' WHERE id IN (SELECT room_id FROM dbo.WorkAssignment WHERE id IN (?,?))",
+                assignmentOneId, assignmentTwoId);
+        long priceId = jdbc.queryForObject(
+                "SELECT id FROM dbo.ServicePrice WHERE service_id=? AND doctor_id=?", Long.class, serviceId, doctorOneId);
+        jdbc.update("UPDATE dbo.ServicePrice SET visit_mode='ONLINE' WHERE id=?", priceId);
+        long slotId = jdbc.queryForObject("""
+                INSERT dbo.OnlineSlot(assignment_id,starts_at,ends_at,is_open)
+                OUTPUT INSERTED.id SELECT id,starts_at,DATEADD(minute,20,starts_at),1
+                FROM dbo.WorkAssignment WHERE id=?
+                """, Long.class, assignmentOneId);
+        jdbc.update("""
+                INSERT dbo.OnlineSlot(assignment_id,starts_at,ends_at,is_open)
+                SELECT id,starts_at,DATEADD(minute,20,starts_at),1 FROM dbo.WorkAssignment WHERE id=?
+                """, assignmentTwoId);
+        jdbc.update("""
+                INSERT dbo.OnlineSlot(assignment_id,starts_at,ends_at,is_open)
+                SELECT assignment_id,ends_at,DATEADD(minute,20,ends_at),0 FROM dbo.OnlineSlot WHERE id=?
+                """, slotId);
+
+        mvc.perform(get(path).header("Authorization", bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].slotId").value(slotId))
+                .andExpect(jsonPath("$[0].doctorId").value(doctorOneId)).andExpect(jsonPath("$[0].amount").value("500000"))
+                .andExpect(jsonPath("$[0].patientId").doesNotExist());
+        mvc.perform(get(path + "&doctorId=" + doctorTwoId).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        jdbc.update("UPDATE dbo.ServicePrice SET valid_to=(SELECT starts_at FROM dbo.OnlineSlot WHERE id=?) WHERE id=?",
+                slotId, priceId);
+        mvc.perform(get(path).header("Authorization", bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        jdbc.update("UPDATE dbo.ServicePrice SET valid_to=NULL WHERE id=?", priceId);
+        long holdId = jdbc.queryForObject("""
+                INSERT dbo.BookingHold(code,patient_id,slot_id,price_id,quoted_amount,status,expires_at,idempotency_key)
+                OUTPUT INSERTED.id VALUES (?,?,?,?,500000,'ACTIVE',DATEADD(minute,5,SYSUTCDATETIME()),?)
+                """, Long.class, prefix + "SEARCH", patientTwoId, slotId, priceId, prefix + "search");
+        jdbc.update("INSERT dbo.SlotReservation(slot_id,hold_id) VALUES (?,?)", slotId, holdId);
+        mvc.perform(get(path).header("Authorization", bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        jdbc.update("""
+                UPDATE dbo.BookingHold SET created_at=DATEADD(minute,-6,SYSUTCDATETIME()),
+                    expires_at=DATEADD(minute,-1,SYSUTCDATETIME()) WHERE id=?
+                """, holdId);
+        mvc.perform(get(path).header("Authorization", bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.SlotReservation WHERE hold_id=?", Integer.class, holdId));
+        jdbc.update("""
+                UPDATE dbo.WorkSchedule SET status='DRAFT',published_at=NULL,published_by=NULL
+                WHERE id=(SELECT schedule_id FROM dbo.WorkAssignment WHERE id=?)
+                """, assignmentOneId);
+        mvc.perform(get(path).header("Authorization", bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

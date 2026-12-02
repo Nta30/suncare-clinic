@@ -31,16 +31,20 @@ public class PersonalProfileService {
                 (request.identityNumber() != null || request.emergencyName() != null || request.emergencyPhone() != null)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PROFILE_FIELDS", "Thông tin bệnh nhân không áp dụng cho nhân viên.");
         }
-        byte[] version;
-        try {
-            version = Base64.getDecoder().decode(request.version());
-            if (version.length != 8) throw new IllegalArgumentException();
-        } catch (IllegalArgumentException error) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_VERSION", "Phiên bản hồ sơ không hợp lệ.");
-        }
+        byte[] version = decodeVersion(request.version());
         if (repository.update(account.accountId(), account.accountType(), request, version) != 1) {
             throw new ApiException(HttpStatus.CONFLICT, "PROFILE_CHANGED", "Hồ sơ đã thay đổi. Hãy tải lại trước khi lưu.");
         }
         return get(account);
+    }
+
+    static byte[] decodeVersion(String encoded) {
+        try {
+            byte[] version = Base64.getDecoder().decode(encoded);
+            if (version.length != 8) throw new IllegalArgumentException();
+            return version;
+        } catch (IllegalArgumentException error) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_VERSION", "Phiên bản hồ sơ không hợp lệ.");
+        }
     }
 }

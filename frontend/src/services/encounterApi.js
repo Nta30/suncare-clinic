@@ -64,6 +64,10 @@ export function completeEncounter(id) {
   return request(`/${id}/complete`, 'POST', { completionConfirmed: true })
 }
 
+export function markEncounterNoShow(id, reason) {
+  return request(`/${id}/no-show`, 'POST', { reason }, undefined, AbortSignal.timeout(20000))
+}
+
 export function savePatientHistory(encounterId, itemId, data) {
   return request(`/${encounterId}/histories${itemId == null ? '' : `/${itemId}`}`, itemId == null ? 'POST' : 'PUT', data)
 }

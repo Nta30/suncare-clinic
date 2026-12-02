@@ -84,10 +84,11 @@ public class ClinicalOrderService {
             if (result==null) throw notFound();
             return result;
         }
-        // Online billing depends on the hold/payment flow implemented in P33–P36.
-        if (!"ONSITE".equals(appointment.visitMode())) throw conflict("ONSITE_ORDER_ONLY","Chỉ định online chưa được mở ở bước này.");
         if (!"BOOKED".equals(appointment.status()) || !List.of("IN_PROGRESS","WAITING_CLS").contains(state))
             throw conflict("ENCOUNTER_NOT_IN_PROGRESS","Chỉ lập chỉ định sau khi bắt đầu khám và trước khi hoàn tất.");
+        boolean online = "ONLINE".equals(appointment.visitMode());
+        if (online && !invoices.hasPaidHoldExamination(encounterId))
+            throw conflict("ONLINE_EXAMINATION_NOT_PAID", "Cần xác minh phí khám online trước khi lập chỉ định.");
         var service=catalog.lockService(request.serviceId());
         if (service==null || !service.isActive() || !"CLS".equals(service.serviceType()))
             throw conflict("CLINICAL_SERVICE_UNAVAILABLE","Dịch vụ CLS không tồn tại hoặc đã ngừng hoạt động.");
@@ -108,7 +109,7 @@ public class ClinicalOrderService {
             if (facilityName.isBlank() || facilityName.length()>200 || facilityAddress.isBlank() || facilityAddress.length()>500)
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"BILLING_FACILITY_NOT_CONFIGURED","Chưa cấu hình tên và địa chỉ cơ sở để lập hóa đơn.");
             var source=invoices.source(encounterId);
-            boolean examination=invoices.hasExamination(encounterId);
+            boolean examination=online || invoices.hasExamination(encounterId);
             var draftSource=new InvoiceRepository.Source(source.patientId(),source.priceId(),source.serviceId(),
                     examination ? BigDecimal.ZERO : source.amount(),source.patientName(),source.patientAddress(),source.serviceName(),source.serviceType());
             invoiceId=invoices.insertDraft(encounterId,account.accountId(),draftSource,facilityName,facilityAddress);

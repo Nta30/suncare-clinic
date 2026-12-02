@@ -8,6 +8,7 @@ import {
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
+import ProfileAvatar from './ProfileAvatar'
 import {
   createStaff,
   getToken,
@@ -16,6 +17,7 @@ import {
   revokeStaffRole,
   setStaffStatus,
   updateStaff,
+  updateStaffAvatar,
 } from '../../services/accountApi'
 
 const ROLE_OPTIONS = [
@@ -566,7 +568,7 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => void load()} disabled={loading}>
+          <Button onClick={() => void load()} disabled={loading || saving}>
             <Icon name="refresh" size={17} /> Tải lại
           </Button>
           <Button variant="primary" onClick={openCreate}>
@@ -855,7 +857,7 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
                     {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{actionError}</p>}
                     {detailMessage && <p role="status" className="rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success">{detailMessage}</p>}
                     <div className="flex items-center gap-4 rounded-2xl border border-clinical-border bg-white p-4">
-                      <Avatar person={selectedStaff} large />
+                      {isProtected(selectedStaff) && <Avatar person={selectedStaff} large />}
                       <div className="min-w-0 flex-1">
                         <h3 className="break-words text-lg font-extrabold">{nameOf(selectedStaff)}</h3>
                         <p className="mt-1 break-all text-xs text-clinical-muted">{selectedStaff.staffCode || 'Chưa có mã nhân viên'}</p>
@@ -863,11 +865,23 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
                       </div>
                     </div>
 
+                    {!isProtected(selectedStaff) && !editing && (
+                      <ProfileAvatar key={`${selectedStaff.accountId}:${selectedStaff.version}`}
+                        profile={selectedStaff} disabled={busy || loading} saving={saving}
+                        onSaving={setSaving} onSessionExpired={onSessionExpired}
+                        onReload={load}
+                        upload={(token, file, version) => updateStaffAvatar(token, selectedStaff.accountId, file, version)}
+                        onSaved={(updated) => {
+                          setStaff((current) => current.map((person) => person.accountId === updated.accountId ? updated : person))
+                          setDetailMessage('Đã lưu ảnh đại diện nhân viên.')
+                        }} />
+                    )}
+
                     <div className="rounded-2xl border border-clinical-border bg-white p-5">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <h3 className="font-extrabold">Thông tin nhân viên</h3>
                         {!editing && !isProtected(selectedStaff) && (
-                          <Button onClick={() => startEdit(selectedStaff)}>Chỉnh sửa</Button>
+                          <Button disabled={saving} onClick={() => startEdit(selectedStaff)}>Chỉnh sửa</Button>
                         )}
                       </div>
                       {editing ? (

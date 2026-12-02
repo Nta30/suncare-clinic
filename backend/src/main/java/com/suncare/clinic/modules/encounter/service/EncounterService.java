@@ -4,6 +4,7 @@ import com.suncare.clinic.common.exception.ApiException;
 import com.suncare.clinic.modules.account.dto.CurrentAccountResponse;
 import com.suncare.clinic.modules.encounter.dto.EncounterStartResponse;
 import com.suncare.clinic.modules.encounter.dto.EncounterCompleteResponse;
+import com.suncare.clinic.modules.encounter.dto.EncounterNoShowResponse;
 import com.suncare.clinic.modules.encounter.repository.EncounterRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -27,9 +28,6 @@ public class EncounterService {
         var appointment = repository.lockAppointment(appointmentId, account.staffId());
         if (appointment == null) throw notFound();
         String status = repository.lockStatus(encounterId);
-        if (!"ONSITE".equals(appointment.visitMode())) {
-            throw new ApiException(HttpStatus.CONFLICT, "ENCOUNTER_MODE_NOT_SUPPORTED", "Bước này chỉ hỗ trợ khám trực tiếp.");
-        }
         if (!"BOOKED".equals(appointment.status())) {
             throw new ApiException(HttpStatus.CONFLICT, "APPOINTMENT_NOT_BOOKED", "Lịch hẹn không còn ở trạng thái đã đặt.");
         }
@@ -59,8 +57,6 @@ public class EncounterService {
         var appointment = repository.lockAppointment(appointmentId, account.staffId());
         if (appointment == null) throw notFound();
         String state = repository.lockStatus(encounterId);
-        if (!"ONSITE".equals(appointment.visitMode()))
-            throw conflict("ENCOUNTER_MODE_NOT_SUPPORTED", "Bước này chỉ hỗ trợ khám trực tiếp.");
         if ("COMPLETED".equals(state) && "COMPLETED".equals(appointment.status()))
             return repository.completionResult(encounterId, true);
         if (!"IN_PROGRESS".equals(state) || !"BOOKED".equals(appointment.status()))
@@ -76,6 +72,28 @@ public class EncounterService {
         repository.complete(encounterId, appointmentId, account.accountId());
         repository.auditCompletion(encounterId, account.accountId());
         return repository.completionResult(encounterId, false);
+    }
+
+    @Transactional
+    public EncounterNoShowResponse noShow(CurrentAccountResponse account, long encounterId, String reason) {
+        if (!account.roles().contains("DOCTOR") || account.staffId() == null)
+            throw new AccessDeniedException("Chỉ bác sĩ phụ trách được ghi nhận vắng mặt.");
+        Long appointmentId = repository.appointmentId(encounterId);
+        if (appointmentId == null) throw notFound();
+        var appointment = repository.lockAppointment(appointmentId, account.staffId());
+        if (appointment == null) throw notFound();
+        if (!"ONLINE".equals(appointment.visitMode()))
+            throw conflict("NO_SHOW_ONLINE_ONLY", "Chức năng ghi nhận vắng mặt chỉ áp dụng cho lịch online.");
+        String state = repository.lockStatus(encounterId);
+        if ("NO_SHOW".equals(state) && "NO_SHOW".equals(appointment.status())) {
+            return new EncounterNoShowResponse(encounterId, state, repository.noShowReason(appointmentId), true);
+        }
+        if (!"BOOKED".equals(appointment.status()) || !"PLANNED".equals(state))
+            throw conflict("NO_SHOW_NOT_ELIGIBLE", "Chỉ ghi nhận vắng mặt khi lịch đã đặt và lượt khám chưa bắt đầu.");
+        if (!repository.onlineSlotEnded(appointmentId))
+            throw conflict("NO_SHOW_TOO_EARLY", "Chỉ ghi nhận vắng mặt sau khi khung giờ khám kết thúc.");
+        repository.markNoShow(encounterId, appointmentId, account.accountId(), reason);
+        return new EncounterNoShowResponse(encounterId, "NO_SHOW", reason, false);
     }
 
     private ApiException conflict(String code, String message) {

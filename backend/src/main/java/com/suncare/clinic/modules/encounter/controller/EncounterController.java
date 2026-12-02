@@ -5,6 +5,8 @@ import com.suncare.clinic.modules.encounter.dto.EncounterStartResponse;
 import com.suncare.clinic.modules.encounter.dto.EncounterCompleteRequest;
 import com.suncare.clinic.modules.encounter.dto.EncounterCompleteResponse;
 import com.suncare.clinic.modules.encounter.dto.EncounterStartRequest;
+import com.suncare.clinic.modules.encounter.dto.EncounterNoShowRequest;
+import com.suncare.clinic.modules.encounter.dto.EncounterNoShowResponse;
 import jakarta.validation.Valid;
 import com.suncare.clinic.modules.encounter.service.EncounterService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -50,14 +52,21 @@ public class EncounterController {
         return service.complete(account, encounterId);
     }
 
+    @PostMapping("/{encounterId}/no-show")
+    public EncounterNoShowResponse noShow(@AuthenticationPrincipal CurrentAccountResponse account,
+            @PathVariable long encounterId, @Valid @RequestBody EncounterNoShowRequest request) {
+        return service.noShow(account, encounterId, request.reason().strip());
+    }
+
     @GetMapping
     public EncounterWorklistResponse worklist(@AuthenticationPrincipal CurrentAccountResponse account,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(defaultValue = "ALL") String status,
             @RequestParam(defaultValue = "") String search,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int pageSize) {
-        return historyService.worklist(account, date, status, search, page, pageSize);
+            @RequestParam(defaultValue = "10") int pageSize,
+            @RequestParam(defaultValue = "ONSITE") String visitMode) {
+        return historyService.worklist(account, date, status, search, page, pageSize, visitMode);
     }
 
     @GetMapping("/{encounterId}")

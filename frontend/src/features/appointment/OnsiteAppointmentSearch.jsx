@@ -42,7 +42,7 @@ function hasSearchCriteria(filters) {
   return Boolean(filters.specialtyId || filters.dateFrom || filters.dateTo || filters.shiftId || filters.doctorName.trim())
 }
 
-export default function OnsiteAppointmentSearch({ onSessionExpired }) {
+export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline }) {
   const [visitMode, setVisitMode] = useState('')
   const [options, setOptions] = useState(null)
   const [optionsState, setOptionsState] = useState('loading')
@@ -297,9 +297,8 @@ export default function OnsiteAppointmentSearch({ onSessionExpired }) {
                   <Button variant={visitMode === 'ONSITE' ? 'primary' : 'outline'} aria-pressed={visitMode === 'ONSITE'} className='w-full px-2' onClick={() => setVisitMode('ONSITE')}>
                     Trực tiếp
                   </Button>
-                  <Button disabled aria-describedby='online-mode-status' className='w-full px-2'>Trực tuyến</Button>
+                  <Button variant='outline' className='w-full px-2' onClick={onOpenOnline}>Trực tuyến</Button>
                 </div>
-                <p id='online-mode-status' className='mt-2 text-xs leading-5 text-clinical-muted'>Trực tuyến chưa khả dụng.</p>
               </div>
 
               {visitMode === 'ONSITE' && optionsState === 'ready' && !optionsEmpty && <div className='space-y-4 border-t border-clinical-border pt-4'>

@@ -1,10 +1,14 @@
-async function requestAppointments(path, token) {
+async function requestAppointments(path, token, method = 'GET', payload) {
   let response
   try {
     response = await fetch(path, {
+      method,
+      signal: AbortSignal.timeout(20000),
+      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
       headers: {
         Accept: 'application/json',
         Authorization: `Bearer ${token}`,
+        ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       cache: 'no-store',
     })
@@ -18,6 +22,8 @@ async function requestAppointments(path, token) {
       ? 'Không kết nối được backend. Hãy kiểm tra Spring Boot đang chạy rồi thử lại.'
       : body?.message || `Không tải được lịch hẹn (HTTP ${response.status}).`)
     error.status = response.status
+    error.code = body?.code
+    error.fieldErrors = body?.fieldErrors
     throw error
   }
   if (body == null || typeof body !== 'object') throw new Error('Máy chủ trả về dữ liệu lịch khám không hợp lệ.')
@@ -41,6 +47,22 @@ export function getDoctorAppointments(token) {
 
 export function getPatientAppointment(token, appointmentId) {
   return requestAppointments(`/api/patient/appointments/${appointmentId}`, token)
+}
+
+export function cancelOnlineAppointment(token, appointmentId) {
+  return requestAppointments(`/api/patient/appointments/${appointmentId}/cancel`, token, 'POST')
+}
+
+export function getOnlineCancellation(token, appointmentId) {
+  return requestAppointments(`/api/patient/appointments/${appointmentId}/cancel`, token)
+}
+
+export function getOnlinePrevisit(token, appointmentId, isDoctor = false) {
+  return requestAppointments(`/api/${isDoctor ? 'doctor' : 'patient'}/appointments/${appointmentId}/previsit`, token)
+}
+
+export function submitOnlinePrevisit(token, appointmentId, declaration) {
+  return requestAppointments(`/api/patient/appointments/${appointmentId}/previsit`, token, 'POST', declaration)
 }
 
 export function getDoctorAppointment(token, appointmentId) {

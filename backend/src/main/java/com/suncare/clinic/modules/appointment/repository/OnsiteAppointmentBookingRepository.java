@@ -129,14 +129,14 @@ public class OnsiteAppointmentBookingRepository {
                 candidate.specialtyId(), candidate.assignmentId(), candidate.priceId(), candidate.amount());
     }
 
-    public void insertAppointmentEvent(long appointmentId, long actorId) {
+    public void insertAppointmentEvent(long appointmentId, Long actorId) {
         jdbc.update("""
                 INSERT INTO dbo.AppointmentEvent (appointment_id, event_type, actor_id, occurred_at)
                 VALUES (?, 'BOOKED', ?, SYSUTCDATETIME())
                 """, appointmentId, actorId);
     }
 
-    public long insertEncounter(String code, long appointmentId, long actorId) {
+    public long insertEncounter(String code, long appointmentId, Long actorId) {
         long encounterId = jdbc.queryForObject("""
                 INSERT INTO dbo.Encounter (code, appointment_id, status)
                 OUTPUT INSERTED.id VALUES (?, ?, 'PLANNED')

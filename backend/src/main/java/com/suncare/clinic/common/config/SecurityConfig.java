@@ -30,12 +30,15 @@ public class SecurityConfig {
                 }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/accounts/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/payments/momo/ipn").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/cashier/invoices", "/api/cashier/invoices/*", "/api/cashier/invoices/*/detail").hasRole("CASHIER")
-                        .requestMatchers(HttpMethod.POST, "/api/cashier/invoices/*/cash-payments").hasRole("CASHIER")
+                        .requestMatchers(HttpMethod.POST, "/api/cashier/invoices/*/cash-payments",
+                                "/api/cashier/invoices/*/momo-checkout",
+                                "/api/cashier/invoices/*/momo-reconciliation").hasRole("CASHIER")
                         .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
                         .requestMatchers("/api/lab/**").hasRole("LAB_STAFF")
-                        .requestMatchers("/api/accounts/profile").authenticated()
+                        .requestMatchers("/api/accounts/profile", "/api/accounts/profile/avatar").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/staff").hasAuthority("ACCOUNT_MANAGE")
                         .requestMatchers("/api/admin/staff/**").hasAuthority("ACCOUNT_MANAGE")
                         .requestMatchers(HttpMethod.GET, "/api/admin/staff").hasAuthority("ACCOUNT_MANAGE")
@@ -50,9 +53,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/admin/allergens/*").hasAuthority("CATALOG_MANAGE")
                         .requestMatchers("/api/admin/scheduling", "/api/admin/scheduling/**").hasAuthority("CATALOG_MANAGE")
                         .requestMatchers("/api/appointments/onsite/**").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.GET, "/api/appointments/online/slots").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.GET, "/api/appointments/online/holds/*").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.POST, "/api/appointments/online/holds",
+                                "/api/appointments/online/holds/*/momo-checkout",
+                                "/api/appointments/online/holds/*/momo-reconciliation").hasRole("PATIENT")
                         .requestMatchers(HttpMethod.GET, "/api/patient/appointments", "/api/patient/appointments/**").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.POST, "/api/patient/appointments/*/cancel",
+                                "/api/patient/appointments/*/previsit").hasRole("PATIENT")
                         .requestMatchers(HttpMethod.GET, "/api/doctor/appointments", "/api/doctor/appointments/**").hasRole("DOCTOR")
-                        .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/start", "/api/doctor/encounters/*/complete").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/start", "/api/doctor/encounters/*/complete",
+                                "/api/doctor/encounters/*/no-show").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/doctor/encounters", "/api/doctor/encounters/*").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/histories", "/api/doctor/encounters/*/allergies").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.PUT, "/api/doctor/encounters/*/histories/*", "/api/doctor/encounters/*/allergies/*").hasRole("DOCTOR")
@@ -70,6 +81,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/head/schedules", "/api/head/schedules/**").hasAuthority("SCHEDULE_PUBLISH_DEPARTMENT")
                         .requestMatchers(HttpMethod.GET, "/api/doctor/encounters/*/invoices", "/api/doctor/encounters/*/invoices/*/print-detail", "/api/doctor/encounters/*/billing-summary").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.POST, "/api/doctor/encounters/*/invoices", "/api/doctor/encounters/*/invoices/*/issue").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.POST, "/api/video/appointments/*/token").hasAnyRole("PATIENT", "DOCTOR")
+                        .requestMatchers(HttpMethod.PUT, "/api/video/appointments/*/participation/*").hasAnyRole("PATIENT", "DOCTOR")
+                        .requestMatchers(HttpMethod.DELETE, "/api/video/appointments/*/participation/*").hasAnyRole("PATIENT", "DOCTOR")
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

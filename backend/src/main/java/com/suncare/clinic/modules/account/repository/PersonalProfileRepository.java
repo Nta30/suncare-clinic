@@ -2,6 +2,7 @@ package com.suncare.clinic.modules.account.repository;
 
 import com.suncare.clinic.modules.account.dto.PersonalProfileRequest;
 import com.suncare.clinic.modules.account.dto.PersonalProfileResponse;
+import com.suncare.clinic.modules.media.service.CloudinaryAvatarClient.Asset;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -45,7 +46,7 @@ public class PersonalProfileRepository {
                 """;
         List<PersonalProfileResponse> rows = jdbc.query("""
                 SELECT p.code, p.full_name, p.birth_date, p.sex, p.phone, p.email, p.address,
-                       %s, p.version
+                       %s, p.version, p.avatar_url
                 FROM dbo.[Account] a JOIN %s p ON p.id = %s
                 WHERE a.id = ? AND a.account_type = ? AND a.status = 'ACTIVE'
                 """.formatted(extras, table, relation), (rs, row) ->
@@ -55,7 +56,8 @@ public class PersonalProfileRepository {
                         rs.getString("identity_number"), rs.getString("emergency_name"),
                         rs.getString("emergency_phone"), rs.getString("professional_license"),
                         rs.getString("qualification"), names(rs.getString("department_names")),
-                        names(rs.getString("specialty_names")), Base64.getEncoder().encodeToString(rs.getBytes("version"))),
+                        names(rs.getString("specialty_names")), Base64.getEncoder().encodeToString(rs.getBytes("version")),
+                        rs.getString("avatar_url")),
                 accountId, accountType);
         return rows.isEmpty() ? null : rows.getFirst();
     }
@@ -64,6 +66,34 @@ public class PersonalProfileRepository {
         if (value == null || value.isBlank()) return List.of();
         return Arrays.stream(value.split("\\|")).map(String::trim).filter(name -> !name.isEmpty()).toList();
     }
+
+    public AvatarUpdate replaceAvatar(long accountId, String accountType, byte[] version, Asset asset) {
+        return replaceAvatar(accountId, accountType, version, asset, true);
+    }
+
+    public AvatarUpdate replaceAvatar(long accountId, String accountType, byte[] version, Asset asset, boolean activeOnly) {
+        boolean patient = "PATIENT".equals(accountType);
+        String table = patient ? "dbo.Patient" : "dbo.Staff";
+        String relation = patient ? "a.patient_id" : "a.staff_id";
+        return jdbc.query("""
+                UPDATE p SET avatar_url=?, avatar_public_id=?, updated_at=SYSUTCDATETIME()
+                OUTPUT deleted.avatar_public_id
+                FROM %s p JOIN dbo.[Account] a ON p.id=%s
+                WHERE a.id=? AND a.account_type=? AND p.version=? %s
+                """.formatted(table, relation, activeOnly ? "AND a.status='ACTIVE'" : ""), (rs, n) -> new AvatarUpdate(rs.getString(1)),
+                asset.url(), asset.publicId(), accountId, accountType, version).stream().findFirst().orElse(null);
+    }
+
+    public boolean avatarReferenced(String id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.Patient WHERE avatar_public_id=?)
+                    OR EXISTS (SELECT 1 FROM dbo.Staff WHERE avatar_public_id=?)
+                    OR EXISTS (SELECT 1 FROM dbo.FileObject WHERE cloudinary_public_id=?)
+                    THEN 1 ELSE 0 END
+                """, Boolean.class, id, id, id));
+    }
+
+    public record AvatarUpdate(String previousId) {}
 
     public int update(long accountId, String accountType, PersonalProfileRequest request, byte[] version) {
         boolean patient = "PATIENT".equals(accountType);

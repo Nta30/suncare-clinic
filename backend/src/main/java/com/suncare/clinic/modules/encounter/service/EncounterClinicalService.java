@@ -152,7 +152,7 @@ public class EncounterClinicalService {
         Long appointmentId = encounters.appointmentId(encounterId);
         if (account.staffId() == null || appointmentId == null) throw notFound();
         var appointment = encounters.lockAppointment(appointmentId, account.staffId());
-        if (appointment == null || !"ONSITE".equals(appointment.visitMode())) throw notFound();
+        if (appointment == null) throw notFound();
         String state = encounters.lockStatus(encounterId);
         return "BOOKED".equals(appointment.status()) ? state : "READ_ONLY";
     }

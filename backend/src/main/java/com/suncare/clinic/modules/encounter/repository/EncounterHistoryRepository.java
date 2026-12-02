@@ -19,20 +19,21 @@ import java.util.ArrayList;
 @Repository
 public class EncounterHistoryRepository {
     private static final String WORK_COLUMNS = """
-            SELECT e.id, e.code, e.status, a.code AS appointment_code, a.status AS appointment_status,
+            SELECT e.id, e.code, e.status, a.id AS appointment_id, a.code AS appointment_code, a.status AS appointment_status,
                    p.code AS patient_code, p.full_name AS patient_name,
-                   CONVERT(varchar(23), wa.starts_at, 126) + 'Z' AS starts_at,
-                   CONVERT(varchar(23), wa.ends_at, 126) + 'Z' AS ends_at,
+                   CONVERT(varchar(23), COALESCE(slot.starts_at,wa.starts_at), 126) + 'Z' AS starts_at,
+                   CONVERT(varchar(23), COALESCE(slot.ends_at,wa.ends_at), 126) + 'Z' AS ends_at,
                    r.name AS room_name, sp.name AS specialty_name
             """;
     private static final String WORK_FROM = """
             FROM dbo.Encounter e
             JOIN dbo.Appointment a ON a.id = e.appointment_id
             JOIN dbo.Patient p ON p.id = a.patient_id
-            JOIN dbo.WorkAssignment wa ON wa.id = a.onsite_assignment_id
+            LEFT JOIN dbo.OnlineSlot slot ON slot.id = a.online_slot_id
+            JOIN dbo.WorkAssignment wa ON wa.id = COALESCE(a.onsite_assignment_id,slot.assignment_id)
             JOIN dbo.Room r ON r.id = wa.room_id
             JOIN dbo.Specialty sp ON sp.id = a.specialty_id
-            WHERE a.doctor_id = ? AND a.visit_mode = 'ONSITE'
+            WHERE a.doctor_id = ?
             """;
     private static final String WORK_ITEMS = WORK_COLUMNS + WORK_FROM;
     private final JdbcTemplate jdbc;
@@ -41,10 +42,10 @@ public class EncounterHistoryRepository {
         this.jdbc = jdbc;
     }
 
-    public EncounterWorklistResponse worklist(long doctorId, LocalDate date, String status,
+    public EncounterWorklistResponse worklist(long doctorId, LocalDate date, String status, String visitMode,
             List<String> tokens, int page, int pageSize) {
-        StringBuilder where = new StringBuilder(" AND wa.work_date = ?");
-        List<Object> args = new ArrayList<>(List.of(doctorId, date));
+        StringBuilder where = new StringBuilder(" AND wa.work_date = ? AND a.visit_mode = ?");
+        List<Object> args = new ArrayList<>(List.of(doctorId, date, visitMode));
         if (!"ALL".equals(status)) {
             where.append(" AND e.status = ?");
             args.add(status);
@@ -70,7 +71,7 @@ public class EncounterHistoryRepository {
         int current = Math.min(page, Math.max(1, pages));
         args.add((long) (current - 1) * pageSize);
         args.add(pageSize);
-        List<EncounterWorkItemResponse> items = jdbc.query(query + " ORDER BY wa.starts_at, a.booked_at, e.id OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+        List<EncounterWorkItemResponse> items = jdbc.query(query + " ORDER BY COALESCE(slot.starts_at,wa.starts_at), a.booked_at, e.id OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
                 (rs, n) -> workItem(rs), args.toArray());
         return new EncounterWorklistResponse(items, count, current, pageSize, pages);
     }
@@ -155,6 +156,6 @@ public class EncounterHistoryRepository {
         return new EncounterWorkItemResponse(rs.getLong("id"), rs.getString("code"), rs.getString("status"),
                 rs.getString("appointment_code"), rs.getString("appointment_status"), rs.getString("patient_code"),
                 rs.getString("patient_name"), rs.getString("starts_at"), rs.getString("ends_at"),
-                rs.getString("room_name"), rs.getString("specialty_name"));
+                rs.getString("room_name"), rs.getString("specialty_name"), rs.getLong("appointment_id"));
     }
 }

@@ -19,7 +19,7 @@ async function request(path, options = {}) {
       ...options,
       headers: {
         Accept: 'application/json',
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
       cache: 'no-store',
@@ -32,9 +32,9 @@ async function request(path, options = {}) {
 
   const body = await response.json().catch(() => null)
   if (!response.ok) {
-    const message = response.status === 502 || response.status === 503
+    const message = body?.message || (response.status === 502 || response.status === 503
       ? 'Không kết nối được backend. Hãy kiểm tra Spring Boot đang chạy trên cổng 8080 rồi thử lại.'
-      : body?.message || `Yêu cầu thất bại (HTTP ${response.status}).`
+      : `Yêu cầu thất bại (HTTP ${response.status}).`)
     const error = new Error(message)
     error.status = response.status
     error.fieldErrors = body?.fieldErrors || {}
@@ -66,6 +66,21 @@ export function getPersonalProfile(token) {
 
 export function updatePersonalProfile(token, data) {
   return request('/api/accounts/profile', { method: 'PUT', token, body: JSON.stringify(data) })
+}
+
+function uploadAvatar(path, token, file, version) {
+  const body = new FormData()
+  body.append('file', file)
+  body.append('version', version)
+  return request(path, { method: 'POST', token, body, signal: AbortSignal.timeout(45000) })
+}
+
+export function updateProfileAvatar(token, file, version) {
+  return uploadAvatar('/api/accounts/profile/avatar', token, file, version)
+}
+
+export function updateStaffAvatar(token, accountId, file, version) {
+  return uploadAvatar(`/api/admin/staff/${encodeURIComponent(accountId)}/avatar`, token, file, version)
 }
 
 export function listStaff(token) {

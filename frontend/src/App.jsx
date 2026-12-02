@@ -10,10 +10,12 @@ import ClinicalServiceManagement from './features/clinical/ClinicalServiceManage
 import SchedulingCatalogManagement from './features/scheduling/SchedulingCatalogManagement'
 import clinicReception from './assets/clinic-reception-illustration.jpg'
 import { clearToken, getCurrentAccount, getToken, login, logout, registerPatient, saveToken } from './services/accountApi'
+import { readOnlineBooking } from './features/appointment/onlineBookingSession'
 
 const DepartmentScheduleManagement = lazy(() => import('./features/scheduling/DepartmentScheduleManagement'))
 const StaffAssignments = lazy(() => import('./features/organization/StaffAssignments'))
 const OnsiteAppointmentSearch = lazy(() => import('./features/appointment/OnsiteAppointmentSearch'))
+const OnlineAppointmentBooking = lazy(() => import('./features/appointment/OnlineAppointmentBooking'))
 const AppointmentSchedule = lazy(() => import('./features/appointment/AppointmentSchedule'))
 const LabTimetable = lazy(() => import('./features/clinical/LabTimetable'))
 const DoctorTimetable = lazy(() => import('./features/appointment/DoctorTimetable'))
@@ -35,6 +37,12 @@ const plannedLinks = [
   { title: 'Thu phí', icon: faMoneyBill, roles: ['CASHIER'], mode: 'cashier-payments', description: 'Tra cứu hóa đơn và xác nhận thanh toán tiền mặt' },
   { title: 'Quản trị', icon: faGear, roles: ['SYSTEM_ADMIN'] },
 ]
+
+function signedInMode(account) {
+  if (account.roles.includes('PATIENT') && readOnlineBooking(account.accountId)) return 'online-booking'
+  if (account.roles.includes('LAB_STAFF')) return 'lab-workspace'
+  return 'home'
+}
 
 function App() {
   const [mode, setMode] = useState('home')
@@ -58,7 +66,11 @@ function App() {
     if (!token) return
     let active = true
     getCurrentAccount(token).then((current) => {
-      if (active) { setAccount(current); setAuthState('signedIn'); if (current.roles.includes('LAB_STAFF')) setMode('lab-workspace') }
+      if (active) {
+        setAccount(current)
+        setAuthState('signedIn')
+        setMode(signedInMode(current))
+      }
     }).catch((error) => {
       if (!active) return
       if (error.status === 401) {
@@ -79,7 +91,7 @@ function App() {
     setAuthClosing(true)
     await new Promise((resolve) => window.setTimeout(resolve, 180))
     setAccount(current)
-    if (current.roles.includes('LAB_STAFF')) setMode('lab-workspace')
+    setMode(signedInMode(current))
     setAuthState('signedIn')
     setAuthError('')
     setAuthClosing(false)
@@ -193,6 +205,8 @@ function App() {
                 <button onClick={() => setMode(account.roles.includes('LAB_STAFF') ? 'lab-timetable' : 'doctor-appointments')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Lịch được giao</button>}
               {account?.roles.includes('DOCTOR') &&
                 <button onClick={() => setMode('doctor-encounters')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Khám trực tiếp</button>}
+              {account?.roles.includes('DOCTOR') &&
+                <button onClick={() => setMode('doctor-online-encounters')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Khám online</button>}
               {account?.roles.includes('LAB_STAFF') &&
                 <button onClick={() => setMode('lab-workspace')} className='rounded-lg px-3 py-2 hover:bg-suncare-100'>Cận lâm sàng</button>}
               {account?.roles.includes('CASHIER') &&
@@ -206,7 +220,7 @@ function App() {
         </div>
       </header>
 
-      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['patient-appointments', 'doctor-appointments', 'doctor-encounters', 'allergens', 'drugs', 'cashier-payments', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'w-full flex-1 px-3 py-5 sm:px-5 lg:px-8' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
+      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['patient-appointments', 'doctor-appointments', 'doctor-encounters', 'doctor-online-encounters', 'online-booking', 'allergens', 'drugs', 'cashier-payments', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'w-full flex-1 px-3 py-5 sm:px-5 lg:px-8' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
         {authState === 'signedIn' && mode === 'drugs' && account?.permissions.includes('CATALOG_MANAGE') &&
           <Suspense fallback={<p role='status'>Đang tải danh mục thuốc...</p>}>
             <DrugManagement key={account.accountId} onSessionExpired={handleSessionExpired} />
@@ -308,7 +322,13 @@ function App() {
           </Suspense>}
         {authState === 'signedIn' && mode === 'onsite-search' && account?.roles.includes('PATIENT') &&
           <Suspense fallback={<p role='status' className='rounded-xl border border-clinical-border bg-white p-6'>Đang tải tìm lịch...</p>}>
-            <OnsiteAppointmentSearch onSessionExpired={handleSessionExpired} />
+            <OnsiteAppointmentSearch onSessionExpired={handleSessionExpired} onOpenOnline={() => setMode('online-booking')} />
+          </Suspense>}
+        {authState === 'signedIn' && mode === 'online-booking' && account?.roles.includes('PATIENT') &&
+          <Suspense fallback={<p role='status'>Đang tải lịch khám online…</p>}>
+            <OnlineAppointmentBooking key={account.accountId} accountId={account.accountId}
+              onBack={() => setMode('onsite-search')} onAppointments={() => setMode('patient-appointments')}
+              onSessionExpired={handleSessionExpired} />
           </Suspense>}
         {authState === 'signedIn' && mode === 'patient-appointments' && account?.roles.includes('PATIENT') &&
           <Suspense fallback={<p role='status' className='rounded-xl border border-clinical-border bg-white p-6'>Đang tải lịch hẹn...</p>}>
@@ -318,9 +338,10 @@ function App() {
           <Suspense fallback={<p role='status' className='rounded-xl border border-clinical-border bg-white p-6'>Đang tải lịch được giao...</p>}>
             <DoctorTimetable key={account.accountId} account={account} onSessionExpired={handleSessionExpired} />
           </Suspense>}
-        {authState === 'signedIn' && mode === 'doctor-encounters' && account?.roles.includes('DOCTOR') &&
+        {authState === 'signedIn' && ['doctor-encounters', 'doctor-online-encounters'].includes(mode) && account?.roles.includes('DOCTOR') &&
           <Suspense fallback={<p role='status' className='p-6'>Đang tải màn khám...</p>}>
-            <DoctorEncounters key={account.accountId} onSessionExpired={handleSessionExpired} />
+            <DoctorEncounters key={`${account.accountId}-${mode}`} online={mode === 'doctor-online-encounters'}
+              onSessionExpired={handleSessionExpired} />
           </Suspense>}
         {authState === 'signedIn' && mode === 'lab-timetable' && account?.roles.includes('LAB_STAFF') &&
           <Suspense fallback={<p role='status'>Đang tải lịch được giao...</p>}>

@@ -112,8 +112,11 @@ public class EncounterRepository {
     }
 
     public boolean billingSettled(long encounterId) {
-        var invoices = jdbc.query("SELECT id,status FROM dbo.Invoice WITH (UPDLOCK,HOLDLOCK) WHERE encounter_id=? ORDER BY id",
-                (rs, n) -> new Invoice(rs.getLong("id"), rs.getString("status")), encounterId);
+        var invoices = jdbc.query("""
+                SELECT i.id,i.status FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id
+                JOIN dbo.Invoice i WITH (UPDLOCK,HOLDLOCK) ON i.encounter_id=e.id OR i.hold_id=a.hold_id
+                WHERE e.id=? ORDER BY i.id
+                """, (rs, n) -> new Invoice(rs.getLong("id"), rs.getString("status")), encounterId);
         boolean examination = false;
         for (var invoice : invoices) {
             if ("VOID".equals(invoice.status())) continue;
@@ -162,6 +165,35 @@ public class EncounterRepository {
                 SELECT status,CONVERT(varchar(23),completed_at,126)+'Z' AS completed_at FROM dbo.Encounter WHERE id=?
                 """, (rs, n) -> new EncounterCompleteResponse(
                 encounterId, rs.getString("status"), rs.getString("completed_at"), replayed), encounterId);
+    }
+
+    public boolean onlineSlotEnded(long appointmentId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT CASE WHEN s.ends_at<SYSUTCDATETIME() THEN 1 ELSE 0 END
+                FROM dbo.Appointment a JOIN dbo.OnlineSlot s ON s.id=a.online_slot_id WHERE a.id=?
+                """, Boolean.class, appointmentId));
+    }
+
+    public String noShowReason(long appointmentId) {
+        return jdbc.queryForObject("""
+                SELECT TOP (1) reason FROM dbo.AppointmentEvent
+                WHERE appointment_id=? AND event_type='NO_SHOW' ORDER BY id DESC
+                """, String.class, appointmentId);
+    }
+
+    public void markNoShow(long encounterId, long appointmentId, long actorId, String reason) {
+        jdbc.update("""
+                DECLARE @now datetime2(3)=SYSUTCDATETIME();
+                UPDATE dbo.Encounter SET status='NO_SHOW',updated_at=@now WHERE id=?;
+                UPDATE dbo.Appointment SET status='NO_SHOW',updated_at=@now WHERE id=?;
+                INSERT dbo.EncounterEvent(encounter_id,from_status,to_status,actor_id,reason,occurred_at)
+                VALUES (?,'PLANNED','NO_SHOW',?,?,@now);
+                INSERT dbo.AppointmentEvent(appointment_id,event_type,actor_id,reason,occurred_at)
+                VALUES (?,'NO_SHOW',?,?,@now);
+                INSERT dbo.AuditEvent(actor_id,actor_type,action,entity_type,entity_id,occurred_at,correlation_id)
+                VALUES (?,'USER','ENCOUNTER_NO_SHOW','Encounter',?,@now,?);
+                """, encounterId, appointmentId, encounterId, actorId, reason, appointmentId, actorId, reason,
+                actorId, encounterId, UUID.randomUUID().toString());
     }
 
     private record Invoice(long id, String status) {}

@@ -77,7 +77,7 @@ public class StaffManagementRepository {
                               WHERE sd.staff_id = s.id AND sd.valid_from <= SYSUTCDATETIME()
                                 AND (sd.valid_to IS NULL OR sd.valid_to > SYSUTCDATETIME())
                           )) AS specialty_names,
-                       s.version, r.code AS role_code
+                       s.version, s.avatar_url, r.code AS role_code
                 FROM dbo.[Account] a JOIN dbo.Staff s ON s.id = a.staff_id
                 LEFT JOIN dbo.AccountRole ar ON ar.account_id = a.id
                 LEFT JOIN dbo.[Role] r ON r.id = ar.role_id AND r.account_type = 'STAFF'
@@ -94,7 +94,7 @@ public class StaffManagementRepository {
                                     rs.getString("phone"), rs.getString("email"), rs.getString("address"),
                                     rs.getString("professional_license"), rs.getString("qualification"),
                                     names(rs.getString("department_names")), names(rs.getString("specialty_names")),
-                                    Base64.getEncoder().encodeToString(rs.getBytes("version")));
+                                    Base64.getEncoder().encodeToString(rs.getBytes("version")), rs.getString("avatar_url"));
                             rows.put(id, row);
                         }
                         String role = rs.getString("role_code");
@@ -103,7 +103,7 @@ public class StaffManagementRepository {
                     return rows.values().stream().map(row -> new StaffSummaryResponse(row.id, row.staffId, row.code,
                             row.name, row.login, row.status, List.copyOf(row.roles), row.birthDate,
                             row.sex, row.phone, row.email, row.address, row.professionalLicense,
-                            row.qualification, row.departments, row.specialties, row.version)).toList();
+                            row.qualification, row.departments, row.specialties, row.version, row.avatarUrl)).toList();
                 });
     }
 
@@ -207,12 +207,13 @@ public class StaffManagementRepository {
         final List<String> departments;
         final List<String> specialties;
         final String version;
+        final String avatarUrl;
         final List<String> roles = new ArrayList<>();
 
         StaffRow(long id, long staffId, String code, String name, String login, String status,
                  java.time.LocalDate birthDate, String sex, String phone, String email,
                  String address, String professionalLicense, String qualification,
-                 List<String> departments, List<String> specialties, String version) {
+                 List<String> departments, List<String> specialties, String version, String avatarUrl) {
             this.id = id;
             this.staffId = staffId;
             this.code = code;
@@ -229,6 +230,7 @@ public class StaffManagementRepository {
             this.departments = departments;
             this.specialties = specialties;
             this.version = version;
+            this.avatarUrl = avatarUrl;
         }
     }
 
