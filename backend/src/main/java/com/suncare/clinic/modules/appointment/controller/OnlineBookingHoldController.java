@@ -42,6 +42,14 @@ public class OnlineBookingHoldController {
         return checkout.create(account, holdCode);
     }
 
+    @PostMapping("/api/appointments/online/demo-scan")
+    public java.util.Map<String, Boolean> demoScan(@RequestBody DemoScan request) {
+        checkout.confirmDemo(request.key() == null ? "" : request.key());
+        return java.util.Map.of("confirmed", true);
+    }
+
+    public record DemoScan(String key) {}
+
     @GetMapping("/api/appointments/online/holds/{holdCode}")
     public OnlineBookingStatusResponse status(@AuthenticationPrincipal CurrentAccountResponse account, @PathVariable String holdCode) {
         return status.status(account, holdCode);

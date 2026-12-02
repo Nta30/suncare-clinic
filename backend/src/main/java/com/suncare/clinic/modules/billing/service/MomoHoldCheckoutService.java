@@ -18,13 +18,18 @@ public class MomoHoldCheckoutService {
     private final OnlineBookingHoldRepository holds;
     private final MomoPaymentRequestRepository requests;
     private final MomoSandboxClient momo;
+    private final MomoVerifiedEventService events;
+    private final MomoDemoMode demoMode;
 
     public MomoHoldCheckoutService(TransactionTemplate transaction, OnlineBookingHoldRepository holds,
-            MomoPaymentRequestRepository requests, MomoSandboxClient momo) {
+            MomoPaymentRequestRepository requests, MomoSandboxClient momo, MomoVerifiedEventService events,
+            MomoDemoMode demoMode) {
         this.transaction = transaction;
         this.holds = holds;
         this.requests = requests;
         this.momo = momo;
+        this.events = events;
+        this.demoMode = demoMode;
     }
 
     public CheckoutResponse create(CurrentAccountResponse account, String holdCode) {
@@ -36,7 +41,11 @@ public class MomoHoldCheckoutService {
             throw new ApiException(HttpStatus.NOT_FOUND, "ONLINE_HOLD_NOT_FOUND", "Không tìm thấy lượt giữ chỗ.");
         }
 
-        Request request = transaction.execute(status -> prepare(hold));
+        boolean demo = demoMode.available();
+        Request request = transaction.execute(status -> prepare(hold, demo));
+        if (demo) {
+            return response(request);
+        }
         if (request.payUrl() != null) {
             return response(request);
         }
@@ -57,11 +66,29 @@ public class MomoHoldCheckoutService {
         return response(saved);
     }
 
-    private Request prepare(HoldSource hold) {
+    public void confirmDemo(String key) {
+        if (!demoMode.available() || !key.matches("DEMO-[0-9a-f-]{36}")) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "DEMO_CHECKOUT_NOT_FOUND", "Không tìm thấy mã thanh toán thử.");
+        }
+        transaction.executeWithoutResult(status -> {
+            var target = requests.demoTarget(key);
+            if (target == null) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "DEMO_CHECKOUT_NOT_FOUND", "Không tìm thấy mã thanh toán thử.");
+            }
+            holds.lockSlot(target.hold().slotId());
+            target = requests.demoTarget(key);
+            if ("SUCCEEDED".equals(target.status())) return;
+            lockActiveHold(target.hold());
+            events.process("DEMO", target.requestId(), key, "0", key.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            if (!"SUCCEEDED".equals(requests.status(target.requestId()))) throw unavailable();
+        });
+    }
+
+    private Request prepare(HoldSource hold, boolean demo) {
         HoldInvoice invoice = lockActiveHold(hold);
         Request previous = requests.unresolved(invoice.id());
         if (previous != null) {
-            if (previous.expired()) {
+            if (previous.expired() || previous.key().startsWith("DEMO-") != demo) {
                 throw unavailable();
             }
             return previous;
@@ -70,9 +97,11 @@ public class MomoHoldCheckoutService {
             throw new ApiException(HttpStatus.CONFLICT, "MOMO_RECONCILIATION_REQUIRED",
                     "Yêu cầu MoMo trước đó cần được đối soát.");
         }
-        momo.requireConfiguration();
-        momo.validateAmount(invoice.amount());
-        Request created = requests.insertForHold(invoice);
+        if (!demo) {
+            momo.requireConfiguration();
+            momo.validateAmount(invoice.amount());
+        }
+        Request created = demo ? requests.insertForHold(invoice, "DEMO-") : requests.insertForHold(invoice);
         if (created == null || created.expired()) {
             throw unavailable();
         }

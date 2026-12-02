@@ -1,5 +1,6 @@
 package com.suncare.clinic.modules.billing.service;
 
+import com.suncare.clinic.common.exception.ApiException;
 import com.suncare.clinic.modules.appointment.repository.OnlineBookingConfirmationRepository;
 import com.suncare.clinic.modules.billing.repository.CashPaymentRepository;
 import com.suncare.clinic.modules.billing.repository.InvoiceRepository;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -70,6 +72,10 @@ public class MomoSettlementService {
         Long lineId = online.lockPayableLine(event.invoiceId(), holdId, event.amount());
         if (alreadyRecorded(event)) return;
         if (!"RECEIVED".equals(event.status()) || lineId == null || !online.confirm(holdId, event.id())) {
+            if (event.reference() != null && event.reference().startsWith("DEMO-")) {
+                throw new ApiException(HttpStatus.CONFLICT, "DEMO_HOLD_UNAVAILABLE",
+                        "Lượt giữ chỗ thử đã hết hạn hoặc không còn khả dụng.");
+            }
             if (online.expire(holdId)) {
                 long paymentId = settlement.insertPayment(event);
                 settlement.requestLatePaymentRefund(paymentId, event.amount());

@@ -22,12 +22,14 @@ public class OnlineBookingStatusRepository {
                 SELECT h.code, h.expires_at, h.quoted_amount, i.id invoice_id, i.code invoice_code,
                     CASE WHEN h.status='ACTIVE' AND h.expires_at<=SYSUTCDATETIME() THEN 'EXPIRED'
                          ELSE h.status END hold_status,
-                    COALESCE(req.status,'NOT_STARTED') payment_status, a.code appointment_code,
+                    COALESCE(req.status,'NOT_STARTED') payment_status,
+                    CASE WHEN req.merchant_request_key LIKE 'DEMO-%' THEN 1 ELSE 0 END demo_payment,
+                    a.code appointment_code,
                     a.status appointment_status, refund.code refund_code, refund.amount refund_amount,
                     refund.status refund_status
                 FROM dbo.BookingHold h JOIN dbo.Invoice i ON i.hold_id=h.id AND i.patient_id=h.patient_id
                 LEFT JOIN dbo.Appointment a ON a.hold_id=h.id AND a.patient_id=h.patient_id
-                OUTER APPLY (SELECT TOP (1) status FROM dbo.PaymentRequest
+                OUTER APPLY (SELECT TOP (1) status, merchant_request_key FROM dbo.PaymentRequest
                     WHERE invoice_id=i.id AND provider='MOMO' ORDER BY id DESC) req
                 LEFT JOIN dbo.Payment p ON p.invoice_id=i.id AND p.method='MOMO'
                 LEFT JOIN dbo.RefundRequest refund ON refund.payment_id=p.id
@@ -42,7 +44,7 @@ public class OnlineBookingStatusRepository {
             var status = new OnlineBookingStatusResponse(rs.getString("code"), rs.getString("hold_status"),
                     rs.getObject("expires_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                     rs.getString("invoice_code"), rs.getBigDecimal("quoted_amount").toPlainString(),
-                    rs.getString("payment_status"), appointment, refunds);
+                    rs.getString("payment_status"), rs.getBoolean("demo_payment"), appointment, refunds);
             do {
                 String refundCode = rs.getString("refund_code");
                 if (refundCode != null) {

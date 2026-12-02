@@ -33,3 +33,6 @@ Thumbs.db
 application-local.properties
 application-local.yml
 application-local.yaml
+
+# Local agent skills
+/.agents/

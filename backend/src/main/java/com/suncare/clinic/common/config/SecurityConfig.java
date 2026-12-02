@@ -1,5 +1,7 @@
 package com.suncare.clinic.common.config;
 
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -29,8 +31,11 @@ public class SecurityConfig {
                     response.getWriter().write("{\"code\":\"ACCESS_DENIED\",\"message\":\"Bạn không có quyền thực hiện thao tác này.\"}");
                 }))
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/accounts/register", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/payments/momo/ipn").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/appointments/online/demo-scan").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/cashier/invoices/demo-scan").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/cashier/invoices", "/api/cashier/invoices/*", "/api/cashier/invoices/*/detail").hasRole("CASHIER")
                         .requestMatchers(HttpMethod.POST, "/api/cashier/invoices/*/cash-payments",

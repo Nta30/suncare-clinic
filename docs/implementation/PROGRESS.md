@@ -1,60 +1,18 @@
-# Tiến độ triển khai Suncare Clinic
+gio# Tiến độ triển khai Suncare Clinic
 
 Cập nhật: 2026-11-29
 
-Việc hiện tại: P39.d — quản trị viên thay ảnh nhân viên
-Trạng thái: DONE
+Việc hiện tại: P37.e — nghiệm thu video trên hai trình duyệt
+Trạng thái: IN_PROGRESS — đã kiểm thử truyền media qua LiveKit Cloud; còn nghiệm thu AT44 xuyên suốt Suncare.
 
-## P39.d — quản trị viên thay ảnh nhân viên (2026-11-29)
+## P31–P32 — QR mô phỏng thu ngân (2026-12-02)
 
-- Chạy lại trực tiếp trên Web local cổng 5173 bằng Edge cho bệnh nhân, bác sĩ và admin. Cả ba chọn, xem trước và lưu ảnh thành công qua Backend thử và Cloudinary thật. SQL Server thử và dọn fixture đạt 2/2 bài kiểm thử. Log `backend/target/p39-web-direct.log`.
-- Chốt nghiệm thu P39 và AT46. Chạy lại API thay ảnh bệnh nhân/bác sĩ và luồng quản trị viên trên Edge qua Web local, Spring MockMvc chuyển tiếp và SQL Server thử với Cloudinary thật. Luồng admin xác nhận ảnh mới hiển thị sau khi lưu và audit được ghi thêm. Dữ liệu và ảnh thử được dọn. Log `backend/target/p39-acceptance.log`, `backend/target/p39-admin-live-browser.log`. Ảnh kiểm chứng `backend/target/p39-admin-preview.png` và `backend/target/p39-admin-saved.png`.
-- `POST /api/admin/staff/{accountId}/avatar` nhận multipart `file` và `version`, yêu cầu `ACCOUNT_MANAGE`. Dùng cùng quy tắc bảo vệ tài khoản quản trị như chức năng sửa hồ sơ nhân viên. Dùng lại kiểm ảnh và Cloudinary; kiểm phiên bản, lưu ảnh và ghi audit `STAFF_AVATAR_UPDATED` cùng transaction SQL.
-- Quản lý nhân viên dùng lại phần chọn, xem trước và lưu ảnh. Sau lỗi phiên bản, quản trị viên có thể tải lại hồ sơ trong panel.
-- `-Dtest=StaffManagementIT,OnsiteAppointmentBookingIT#avatarUploadsAndReplacesThroughCloudinary` đạt 15/15 trên `SuncareClinicMigrationTest` với Cloudinary thật. Kiểm quyền, tài khoản bảo vệ, ghi audit và phiên bản cũ. Ảnh giả được dọn. Log `backend/target/p39d-backend.log`. Lint/build đạt và Edge đạt 5/5 kích thước với API giả lập. Build còn cảnh báo chunk vượt 500 kB.
-- Tiếp theo P40.a — rà quyền đính kèm ảnh kết quả CLS và điều kiện theo phiên bản kết quả.
-
-## P39.c — chọn, xem trước và lưu avatar trên Web (2026-11-29)
-
-- Bệnh nhân và nhân viên tự thay ảnh trong Hồ sơ cá nhân. Hiển thị ảnh hiện tại hoặc chữ viết tắt. Chọn và xem trước JPEG/PNG, kiểm 5 MiB và 4.096 px mỗi chiều, hủy chọn hoặc lưu. Gửi multipart `file` và `version` qua API P39.b. Giữ ảnh hiện tại và bản xem trước khi lưu lỗi. Sau 409, yêu cầu tải lại hồ sơ. Khi thành công, dùng ảnh và phiên bản mới từ API.
-- Frontend lint/build đạt. Edge với API giả lập đạt 5/5 ở 320/375/768/1280/1440 px, gồm sai loại, quá dung lượng, xem trước, lỗi Cloudinary và thử lại. Build còn cảnh báo hai chunk vượt 500 kB.
-- Edge qua Web local, API Spring MockMvc chuyển tiếp loopback, `SuncareClinicMigrationTest` và Cloudinary thật đạt 2/2 vai bệnh nhân/bác sĩ. Ảnh giả được dọn. Log `backend/target/p39c-live-backend.log` và `backend/target/p39c-live-browser.log`. Ảnh kiểm chứng `backend/target/p39c-live-preview.png` và `backend/target/p39c-live-saved.png`.
-- Tiếp theo P39.d — bổ sung quyền và thao tác admin cập nhật avatar staff.
-
-## P39.b — Backend tải và thay ảnh đại diện (2026-11-29)
-
-- `POST /api/accounts/profile/avatar` nhận multipart `file` và `version`. Dùng tài khoản đang xác thực, không nhận ID hồ sơ từ client. `GET /api/accounts/profile` trả thêm `avatarUrl`. Dùng schema Patient/Staff hiện có.
-- Kiểm nội dung JPEG/PNG, 5 MiB, tối đa 4.096 px mỗi chiều. Upload bằng HTTPS sang Cloudinary trước transaction SQL. Cập nhật bằng rowversion và chỉ dọn asset cũ sau commit khi không còn tham chiếu. Ghi log public ID cần kiểm tra khi upload hoặc lưu SQL không xác nhận được; ảnh cũ giữ nguyên khi transaction rollback.
-- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `SUNCARE_TEST_CLOUDINARY=true` với ba biến Cloudinary local, `-Dtest=OnsiteAppointmentBookingIT#avatarUploadsAndReplacesThroughCloudinary,*Tests` đạt 14/14. Upload và thay PNG bệnh nhân/JPEG bác sĩ qua Cloudinary thật, kiểm chưa xác thực, nội dung giả PNG, quá 5 MiB, version cũ và rollback sau cập nhật. Dọn ảnh giả của bài test. Log `backend/target/p39b-backend.log`.
-- Tiếp theo P39.c — nối chọn, xem trước và lưu ảnh đại diện trong Hồ sơ cá nhân trên Web. Thao tác admin sửa avatar staff vẫn thuộc phần sau của P39.
-
-## P39.a — cấu hình và giới hạn ảnh đại diện (2026-11-29)
-
-- Đã đối chiếu D21, TX upload trong tài liệu 05, AT46 và V1. `Patient` và `Staff` đã có `avatar_url`, `avatar_public_id` và `rowversion`. Repo chưa có tích hợp Cloudinary. Đã kiểm tra sự hiện diện của biến trong tiến trình và hồ sơ Windows của chủ dự án, chưa có cấu hình Cloudinary. Không chạy upload thật ở bước này.
-- Chốt cho một ảnh đại diện mỗi yêu cầu. Chấp nhận JPEG (`.jpg`/`.jpeg`) hoặc PNG (`.png`), tối đa 5 MiB (5.242.880 byte) mỗi tệp, chiều rộng và chiều cao tối đa 4.096 px mỗi chiều. Backend kiểm định dạng từ nội dung và kiểm kích thước trước khi giải mã toàn ảnh. Web dùng cùng giới hạn để phản hồi sớm. Giới hạn này chỉ dành cho avatar P39.
-- Web gửi multipart tới Backend. Backend upload qua HTTPS bằng API Cloudinary có xác thực, dùng mã asset mới mỗi lần thay ảnh, rồi lưu `secure_url` và `public_id` sau khi kiểm quyền và phiên bản. Gọi Cloudinary ngoài transaction SQL. Khi DB lỗi, ảnh cũ vẫn được giữ và ghi nhận asset mới để dọn. Chỉ dọn ảnh cũ sau commit và khi không còn tham chiếu. Điều kiện quyền gồm bệnh nhân/nhân viên sửa ảnh bản thân và admin sửa ảnh staff theo tài liệu 05. [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference)
-- Cấu hình Backend local dự kiến dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` từ cùng product environment. Khi triển khai multipart, cho phép phần phụ của request và vẫn kiểm trần 5 MiB trên tệp ảnh. Bước này chỉ rà soát và chốt thiết kế.
-- Việc tiếp theo P39.b — triển khai Backend upload/thay avatar chủ tài khoản, kiểm quyền, định dạng/dung lượng và xung đột phiên bản. Upload thật cần đủ ba biến Cloudinary local.
-
-## P38.b — thao tác vắng mặt trên Web bác sĩ (2026-11-29)
-
-- Thêm nút ghi nhận ở chi tiết lượt online `BOOKED/PLANNED`. Web bật nút sau giờ kết thúc slot. API giữ quyền quyết định cuối cùng. Hộp thoại yêu cầu lý do tối đa 500 ký tự, giữ bản nháp khi lỗi, chặn gửi lặp trong lúc chờ và trả focus khi hủy bằng Escape. Khi thành công, chi tiết và danh sách chuyển sang Vắng mặt, phòng video của lượt đóng theo trạng thái mới.
-- Lint/build đạt, còn cảnh báo bundle 500 kB. Edge với API giả lập đạt 6/6 ở 320/375/768/1280/1440 px, gồm lỗi 409, thử lại, kết quả replay, trước giờ, trực tiếp và lượt đang khám.
-- Thử toàn luồng Edge tại cổng 5173 qua API Spring MockMvc chuyển tiếp loopback và `SuncareClinicMigrationTest` đạt 1/1. Browser gửi lý do và nhận HTTP 200. SQL xác nhận Appointment và Encounter cùng `NO_SHOW` và lưu lý do trong event. Log `backend/target/p38b-live-backend.log` và `backend/target/p38b-live-browser.log`.
-- Việc tiếp theo P39.a — rà cấu hình Cloudinary và chốt giới hạn tệp/avatar trước khi triển khai upload.
-
-## P38.a — ghi nhận vắng mặt online (2026-11-29)
-
-- Thêm `POST /api/doctor/encounters/{encounterId}/no-show` nhận `reason` bắt buộc, tối đa 500 ký tự. Chỉ bác sĩ được phân công ghi nhận khi lịch online `BOOKED`, Encounter `PLANNED` và giờ UTC của SQL Server đã qua `OnlineSlot.ends_at`.
-- Khóa Appointment → Encounter. Cùng transaction chuyển cả hai sang `NO_SHOW`, ghi lý do ở hai event và ghi audit. Gửi lại trả lý do đã ghi lần đầu và `replayed=true`. Giữ tiền đã thu và reservation, không hủy lịch hoặc tạo yêu cầu hoàn tiền. Dùng schema hiện có.
-- Java 21, SQL Server `SuncareClinicMigrationTest`, Flyway tắt. `-Dtest=OnsiteAppointmentBookingIT#onlineConfirmedIpn*+onlineCancellation*+startEncounterRejects*,*Tests` đạt 16/16. Kiểm trước/sau giờ slot, lý do trống/quá dài, sai vai trò/phân công, lịch trực tiếp, lượt đang khám, retry, event/audit và giữ phí/reservation. Log `backend/target/p38a-backend.log`.
-- Tiếp theo P38.b — nối thao tác ghi nhận vắng mặt online và hộp thoại nhập lý do trên Web bác sĩ.
+- Nút **Xác nhận thanh toán** gọi API mô phỏng ngay trong hộp thoại thu ngân. Sau khi API xác nhận, dấu tích xanh thay mã QR và đồng hồ. Web tải lại hóa đơn. Kiểm tra Edge với phản hồi API giả lập cho thấy khi lỗi vẫn hiển thị QR, khi thử lại thành công dấu tích xuất hiện và danh sách tab giữ nguyên. Lint và build đạt.
+- Nút **Lấy mã thanh toán** mở hộp thoại QR có bộ đếm theo hạn 5 phút từ backend. Khi mở liên kết mô phỏng, backend phân bổ tiền vào hóa đơn và màn thu ngân tự tải lại chi tiết. Chế độ dùng cùng cấu hình local với đặt lịch online.
+- Kiểm thử SQL Server thử đạt 2/2 ở chế độ mô phỏng, gồm thu ngân và giữ chỗ online. Đã kiểm tra sai quyền, mã hết hạn, quét lại và hóa đơn đã thu tiền mặt. Hồi quy checkout MoMo và tranh chấp thu tiền đạt 2/2 khi tắt mô phỏng. Web lint/build đạt. Chưa xác nhận trên hóa đơn đang dùng tại `SuncareClinic`.
 
 ## P37.e — kiểm chứng cuộc gọi thật (2026-11-29)
 
-- Nghiệm thu AT44 đạt. Chrome bệnh nhân và Edge bác sĩ dùng Web Suncare ở cổng 5173, API thật qua Spring MockMvc chuyển tiếp trên loopback và dữ liệu giả trên `SuncareClinicMigrationTest`. Backend cấp token cho LiveKit Cloud, hai trình duyệt phát media hai chiều bằng mic/camera giả lập. Test chủ động đóng WebSocket LiveKit của Chrome để mô phỏng mất kênh tín hiệu. Web tự kết nối lại và media tiếp tục phát, không cần bấm nút kết nối lại.
-- Sửa Web lắng nghe thêm `SignalReconnecting` để ghi lịch sử khi SDK chỉ khôi phục kênh tín hiệu. Backend nhận đủ PUT/DELETE và SQL xác nhận hai dòng tham gia khác UUID có `left_at` sau khi rời phòng, Appointment vẫn `BOOKED` và Encounter vẫn `PLANNED`. Dọn fixture khỏi database thử. Log `backend/target/p37e-at44-backend.log`, `backend/target/p37e-at44-browser.log`; ảnh `p37e-at44-reconnecting.png` và `p37e-at44-recovered.png` trong `backend/target`.
-- Frontend lint/build đạt. Edge hồi quy API/SDK giả lập 6/6, kiểm hai sự kiện reconnect liên tiếp không ghi trùng. Build giữ cảnh báo hai chunk vượt 500 kB. Bước tiếp theo P38.a — ghi nhận vắng mặt online theo điều kiện nghiệp vụ.
 - Đã xác nhận đủ `LIVEKIT_URL`, `LIVEKIT_API_KEY` và `LIVEKIT_API_SECRET` trong hồ sơ người dùng Windows. Chạy kiểm tra trực tiếp bằng SDK Web đã build trên Edge và Chrome với camera/mic giả lập và phòng Cloud tạm. Cả hai trình duyệt phát được âm thanh và hình ảnh nhận từ phía kia. Edge rời phòng rồi vào lại, hai phía tiếp tục phát media. Kiểm tra này dùng token thử được ký trong tiến trình kiểm tra; chưa chạy xuyên suốt qua API Suncare hoặc tự kết nối lại sau mất mạng.
 - Kiểm trực tiếp giao diện local đang chạy ở cổng 5173. Web, API health và proxy đều HTTP 200. Chrome vai bệnh nhân và Edge vai bác sĩ phát media hai chiều qua LiveKit Cloud với mic/camera giả lập. Bệnh nhân rời và vào lại, hai phía phát media tiếp, Web gửi đúng cặp PUT/DELETE và UUID mới cho lần vào lại. API lịch, token và lịch sử được giả lập riêng trong trình duyệt thử. Ảnh `backend/target/p37e-patient-cloud.png` và `backend/target/p37e-doctor-cloud.png`. Còn thử tự nối lại sau mất mạng và xác nhận ghi SQL Server từ chính cuộc gọi qua Web.
 - Hồi quy Backend đạt 3/3 trên `SuncareClinicMigrationTest` với Flyway tắt. Log `backend/target/p37e-baseline.log`. Edge đạt 6/6 với API/SDK giả lập qua `p37d.cjs`.
@@ -1328,9 +1286,9 @@ Chi tiết và điều kiện nghiệm thu của từng mã nằm trong `AGENTS.
 | P34 | IN_PROGRESS | P34.a–c xác nhận trong hạn, xử lý tiền đến muộn và đối soát API/Web đã kiểm thử. Còn nghiệm thu Sandbox. |
 | P35 | IN_PROGRESS | P35.a–b API hủy và Web đọc yêu cầu hoàn đã kiểm thử. Còn nghiệm thu đầu-cuối với Sandbox thật. |
 | P36 | IN_PROGRESS | P36.a–d đã triển khai. AT19 đạt trên SQL Server thử; Web đã thử với API giả lập. Còn nghiệm thu đầu-cuối MoMo Sandbox. |
-| P37 | DONE | AT44 đạt trên Chrome/Edge, LiveKit Cloud và SQL Server thử. Mất kênh tín hiệu tự phục hồi, lịch sử ghi đúng và Encounter giữ trạng thái. |
-| P38 | DONE cho online | P38.a–b API và Web bác sĩ đã kiểm thực tế với SQL Server thử. Chính sách trực tiếp còn mở. |
-| P39 | DONE | AT46 đạt. Đã thử Web, Backend, SQL Server thử và Cloudinary thật cho chủ hồ sơ và quản trị viên. |
+| P37 | IN_PROGRESS | P37.a–d đã chọn LiveKit Cloud, cấp token, nối Web và ghi lịch sử kết nối lại. Còn kiểm thử cuộc gọi thật và AT44. |
+| P38 | TODO | Theo lộ trình trong AGENTS.md. |
+| P39 | TODO | Theo lộ trình trong AGENTS.md. |
 | P40 | TODO | Theo lộ trình trong AGENTS.md. |
 | P41 | IN_PROGRESS | Hoàn tất phạm vi bác sĩ đọc lịch sử COMPLETED cùng Patient qua context thuộc mình, phân trang và chi tiết chỉ đọc, không draft/tệp; API IT + browser đã kiểm. Chưa triển khai EMR bệnh nhân và toàn bộ phạm vi P41. |
 | P42 | IN_PROGRESS | P42.a xem/in nội bộ A4 đã xong; phần QR hiện hành còn phụ thuộc MoMo P31–P32. |

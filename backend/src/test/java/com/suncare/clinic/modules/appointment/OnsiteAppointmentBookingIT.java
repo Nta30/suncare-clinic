@@ -1089,6 +1089,53 @@ class OnsiteAppointmentBookingIT {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "suncare.momo.online-demo", matches = "true")
+    void cashierDemoQrHandlesExpiryReplayAndCashFirst() throws Exception {
+        String cashier = "Bearer " + cashierToken();
+        long paidByQr = cashInvoice(true);
+        String path = "/api/cashier/invoices/" + paidByQr;
+        mvc.perform(post(path + "/momo-checkout").header("Authorization", "Bearer " + patientOneToken))
+                .andExpect(status().isForbidden());
+        String expiredKey = openCashierDemo(path, cashier);
+        jdbc.update("""
+                UPDATE dbo.PaymentRequest SET created_at=DATEADD(minute,-5,SYSUTCDATETIME()),
+                    expires_at=SYSUTCDATETIME() WHERE merchant_request_key=?
+                """, expiredKey);
+        scanCashierDemo(expiredKey).andExpect(status().isConflict());
+        String key = openCashierDemo(path, cashier);
+        assertFalse(key.equals(expiredKey));
+        assertEquals(key, openCashierDemo(path, cashier));
+        scanCashierDemo(key).andExpect(status().isOk());
+        scanCashierDemo(key).andExpect(status().isOk());
+        mvc.perform(post(path + "/momo-reconciliation").header("Authorization", cashier)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"" + key + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, paidByQr));
+        assertEquals(500_000, allocatedTotal(paidByQr));
+
+        long cashFirst = cashInvoiceFor(true, "demoCashFirst");
+        String cashFirstKey = openCashierDemo("/api/cashier/invoices/" + cashFirst, cashier);
+        mvc.perform(cashRequest(cashFirst, cashier.substring(7), prefix + "demo-cash", "{\"amount\":500000}"))
+                .andExpect(status().isOk());
+        scanCashierDemo(cashFirstKey).andExpect(status().isConflict());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?", Integer.class, cashFirst));
+        assertEquals(500_000, allocatedTotal(cashFirst));
+    }
+
+    private String openCashierDemo(String path, String cashier) throws Exception {
+        var response = mvc.perform(post(path + "/momo-checkout").header("Authorization", cashier))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String key = json.readTree(response.getContentAsString()).get("requestKey").asString();
+        assertTrue(key.startsWith("DEMO-"));
+        return key;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions scanCashierDemo(String key) throws Exception {
+        return mvc.perform(post("/api/cashier/invoices/demo-scan").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"" + key + "\"}"));
+    }
+
+    @Test
     void momoCheckoutRetriesConcurrentRequestsAndUsesDatabaseBalance() throws Exception {
         long id = cashInvoice(true);
         String token = cashierToken();
@@ -3193,6 +3240,72 @@ class OnsiteAppointmentBookingIT {
                         .header("Authorization", "Bearer " + patientOneToken))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ONSITE_CANCELLATION_NOT_ALLOWED"));
         assertEquals("BOOKED", jdbc.queryForObject("SELECT status FROM dbo.Appointment WHERE id=?", String.class, appointmentId));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "suncare.momo.online-demo", matches = "true")
+    void onlineDemoScanConfirmsOnceAndRejectsExpiredCode() {
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource()));
+        transaction.executeWithoutResult(tx -> {
+            try {
+                jdbc.update("UPDATE dbo.WorkAssignment SET mode='ONLINE',capacity=NULL WHERE id=?", assignmentOneId);
+                jdbc.update("UPDATE dbo.Room SET room_type='ONLINE' WHERE id=(SELECT room_id FROM dbo.WorkAssignment WHERE id=?)",
+                        assignmentOneId);
+                jdbc.update("UPDATE dbo.ServicePrice SET visit_mode='ONLINE' WHERE doctor_id=? AND service_id=?", doctorOneId, serviceId);
+                assertDemoScan(false, 0);
+                assertDemoScan(true, 20);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            } finally {
+                tx.setRollbackOnly();
+            }
+        });
+    }
+
+    private void assertDemoScan(boolean expired, int offset) throws Exception {
+        long slotId = jdbc.queryForObject("""
+                INSERT dbo.OnlineSlot(assignment_id,starts_at,ends_at,is_open)
+                OUTPUT INSERTED.id SELECT id,DATEADD(minute,?,starts_at),DATEADD(minute,?,starts_at),1
+                FROM dbo.WorkAssignment WHERE id=?
+                """, Long.class, offset, offset + 20, assignmentOneId);
+        String body = """
+                {"specialtyId":%d,"date":"%s","shiftId":%d,"slotId":%d}
+                """.formatted(specialtyId, workDate, shiftId, slotId);
+        var held = postOnlineHold(patientOneToken, prefix + "demo" + offset, body).getResponse();
+        assertEquals(200, held.getStatus());
+        String holdCode = json.readTree(held.getContentAsString()).get("code").asString();
+        String path = "/api/appointments/online/holds/" + holdCode;
+        mvc.perform(post(path + "/momo-checkout").header("Authorization", "Bearer " + patientTwoToken))
+                .andExpect(status().isNotFound());
+        var checkout = mvc.perform(post(path + "/momo-checkout").header("Authorization", "Bearer " + patientOneToken))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String key = json.readTree(checkout.getContentAsString()).get("requestKey").asString();
+        assertTrue(key.startsWith("DEMO-"));
+        if (expired) {
+            jdbc.update("""
+                    UPDATE dbo.BookingHold SET created_at=DATEADD(minute,-5,SYSUTCDATETIME()),
+                      expires_at=SYSUTCDATETIME() WHERE code=?
+                    """, holdCode);
+        }
+        String scan = "/api/appointments/online/demo-scan";
+        String payload = "{\"key\":\"" + key + "\"}";
+        if (expired) {
+            mvc.perform(post(scan).contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isConflict());
+        } else {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                mvc.perform(post(scan).contentType(MediaType.APPLICATION_JSON).content(payload))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.confirmed").value(true));
+            }
+            mvc.perform(get(path).header("Authorization", "Bearer " + patientOneToken))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.holdStatus").value("CONFIRMED"))
+                    .andExpect(jsonPath("$.paymentStatus").value("SUCCEEDED"));
+        }
+        assertEquals(expired ? 0 : 1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dbo.Appointment WHERE online_slot_id=?", Integer.class, slotId));
+        assertEquals(expired ? 0 : 1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dbo.Payment WHERE provider_transaction_ref=?", Integer.class, key));
     }
 
     @Test
