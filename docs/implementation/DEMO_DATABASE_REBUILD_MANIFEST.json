@@ -1,0 +1,2962 @@
+{
+  "approvedTemplateSnapshot": {
+    "cbc": [
+      {
+        "abnormal_flag": null,
+        "analyte_id": 31,
+        "numeric_value": "8.600000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10⁹/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 24,
+        "numeric_value": "60.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "%"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 16,
+        "numeric_value": "30.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "%"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 21,
+        "numeric_value": "7.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "%"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 12,
+        "numeric_value": "2.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "%"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 10,
+        "numeric_value": "1.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "%"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 23,
+        "numeric_value": "5.160000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10⁹/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 15,
+        "numeric_value": "2.580000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10⁹/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 20,
+        "numeric_value": "0.602000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10⁹/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 11,
+        "numeric_value": "0.172000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10⁹/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 9,
+        "numeric_value": "0.086000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10⁹/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 28,
+        "numeric_value": "4.700000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10¹²/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 14,
+        "numeric_value": "140.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "g/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 13,
+        "numeric_value": "42.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "%"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 19,
+        "numeric_value": "89.400000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "fL"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 17,
+        "numeric_value": "29.800000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "pg"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 18,
+        "numeric_value": "333.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "g/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 29,
+        "numeric_value": "13.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "%"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 26,
+        "numeric_value": "250.000000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "×10⁹/L"
+      },
+      {
+        "abnormal_flag": null,
+        "analyte_id": 22,
+        "numeric_value": "9.500000",
+        "reference_text": null,
+        "text_value": null,
+        "unit": "fL"
+      }
+    ],
+    "notMedicalAdvice": true,
+    "reuse": "NEEDS_COHORT_REUSE_APPROVAL",
+    "rx": {
+      "items": [
+        {
+          "dispensing_unit": "viên",
+          "dose": "1",
+          "dose_unit": "viên",
+          "drug_id": 85,
+          "duration_days": 3,
+          "frequency": "2 lần/ngày (DEMO)",
+          "instruction": null,
+          "quantity": "6.000",
+          "route": "Uống (DEMO)"
+        }
+      ],
+      "sourcePrescriptionId": 309,
+      "status": "ISSUED"
+    },
+    "sha256": "a728f3c29c59231e277555d0971636dd000b3b33d8bfe34427925d4293656e85"
+  },
+  "backup": {
+    "copyOnlyChecksumVerifyRestore": "PASS",
+    "path": "D:\\Nam_4\\Project_1\\SuncareDemoValidation\\Rebuild03-20261206\\source-copy-only.bak",
+    "sha256": "23c42723e32d49ce5e14f132fc2fe455a787a31a64cb823ef26d16c507dfd8f2"
+  },
+  "blockers": [],
+  "businessRollback": "PASS",
+  "cloneIdentity": {
+    "backup": "D:\\Nam_4\\Project_1\\SuncareDemoValidation\\Rebuild03-20261206\\source-copy-only.bak",
+    "cloneDatabaseGuid": "57C8FD10-9CA0-4A17-992C-F57500AF7DFA",
+    "cloneIdentity": "LAPTOP-LB9NCPGI\\MSSQLSERVER01",
+    "cloneServer": "localhost\\MSSQLSERVER01",
+    "database": "SuncareClinicMigrationTest",
+    "restored": true,
+    "sourceBaselineManifestHash": "15f9b8da4f1d18cc9b3e788ada636c4159c4d7ce4e10017f5af1ded452c2ea83",
+    "sourceServer": "127.0.0.1,1433",
+    "verifyOnly": "PASS"
+  },
+  "dataFingerprints": {
+    "Account": {
+      "count": 15,
+      "sha256": "07c20dd8a2fe71bf34238f27560c40467b6c85e365d77bc62b19397dd1384c36"
+    },
+    "AccountRole": {
+      "count": 22,
+      "sha256": "2dddd20e0ecb36b4dc7dadeea8d9d4aef03411599432e10a4f7f1dfa4bdb1a2a"
+    },
+    "Allergen": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "Appointment": {
+      "count": 5,
+      "sha256": "ccd0b65615a0c7539de0bec20adb016d76c7ba5256b733d3ecee4a8b481d0c16"
+    },
+    "AppointmentEvent": {
+      "count": 7,
+      "sha256": "fe9b67312a578806452be9d331afb87334d0310001b747944fa05d42d51d71a9"
+    },
+    "AuditEvent": {
+      "count": 16114,
+      "sha256": "634bc0a9edb0217b1ae829b3b9dced60d1acf93f59e0168965088ac5e2ea8a46"
+    },
+    "AuthToken": {
+      "count": 158,
+      "sha256": "e6f229716d8fc604e7438877e9e095e1885ec15b875b9d42b0f88e4f1da3183a"
+    },
+    "BookingHold": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ClinicalOrder": {
+      "count": 6,
+      "sha256": "f0ba5ac7dc22ff76cac86be50cc4e37d9dfd00922261a20793441598535401e9"
+    },
+    "ClinicalOrderEvent": {
+      "count": 18,
+      "sha256": "9ca85b12c685774774a804faac1bb4a755de17d698db6b1aa0fed47bc086f0f4"
+    },
+    "ClinicalQueueEntry": {
+      "count": 2,
+      "sha256": "15bd58988fa9faf40cece3307ce577082c06d4e0435b46e559c763d5cbd4311c"
+    },
+    "ClinicalReview": {
+      "count": 2,
+      "sha256": "f9b995553f3b429b86edf023a4f6512f5af2689c0cc003eb92612eca951492d1"
+    },
+    "CommandReceipt": {
+      "count": 75,
+      "sha256": "faa2d4ea0f39d35ea24153b7c9f9f16b5cd92a030fe27e6e04be6811f9d01cc2"
+    },
+    "Department": {
+      "count": 6,
+      "sha256": "6280d0cff66801cce29da16777cf33841033e239a8e23d3cb656061d6550dc85"
+    },
+    "DepartmentHeadAssignment": {
+      "count": 6,
+      "sha256": "2e7f7c29d1a025e60b88ee040a938d847b1547ecfac0bc538ac41d98e00c0666"
+    },
+    "DepartmentSpecialty": {
+      "count": 2,
+      "sha256": "768e2816c888b4377d6f5f481f22ed417a0bdb3332b0d8c35f63599e12736a5e"
+    },
+    "Diagnosis": {
+      "count": 2,
+      "sha256": "c69f636291091e8127043256a2428effd5eb956b4b59aae80413c3a2a05ecfa9"
+    },
+    "DiagnosisConcept": {
+      "count": 15845,
+      "sha256": "d111a54c83252353b97259cff6acf0afb98567a8f5ab1c31f843210cf5f62e04"
+    },
+    "Drug": {
+      "count": 400,
+      "sha256": "208a72beaee6ac431ff48c2a140c97ba62494c5d40a3a5be6f49ad3a3aa50356"
+    },
+    "Encounter": {
+      "count": 5,
+      "sha256": "82ff514c4bd44a6a6705a2daf6e21890dd8535976d83f3e4ad337d0a800f6f37"
+    },
+    "EncounterEvent": {
+      "count": 14,
+      "sha256": "5856983a501a5c39d49f1216579668994db12989f30667056b3d35af445bbd04"
+    },
+    "EncounterHistorySnapshot": {
+      "count": 4,
+      "sha256": "ceb7726a9ff3afb978e81000c0a1587c686b6f76a89c7b3c400053b4d9d8b41b"
+    },
+    "EncounterSymptom": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "FileObject": {
+      "count": 1,
+      "sha256": "50cd6b2e947c8ba8db8a0dddbc23aab3b3329e10325ca05ab5ce563d2ccd9f47"
+    },
+    "Invoice": {
+      "count": 5,
+      "sha256": "3a0ce901bfbe4f22ba14a7fbf66664ac48cfe81504b6f502a9f5fc75f4718d7d"
+    },
+    "InvoiceLine": {
+      "count": 10,
+      "sha256": "cdfb0e940e70e54a65759ddbc10abdc4e5a68758a43d185261a2587b0f1c8ff9"
+    },
+    "OnlineSlot": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "Patient": {
+      "count": 3,
+      "sha256": "60195abe4f4e7604b2b2dcef5156750a7acf445c1bccaca456881af0e21157ef"
+    },
+    "PatientAllergy": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "PatientHistory": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "Payment": {
+      "count": 4,
+      "sha256": "1a71b60421cc166725360e2657fffc839ef2354004dfb3b02cf3be6b69eb779e"
+    },
+    "PaymentAllocation": {
+      "count": 8,
+      "sha256": "5dba6f9b5e47b4f0f74eedca35875fafd3c1370cdaef77561a65605fbce0756a"
+    },
+    "PaymentEvent": {
+      "count": 4,
+      "sha256": "0cf322b7e5b9d417386099a98f43366186e939658a23c99de1063430c31d649f"
+    },
+    "PaymentRequest": {
+      "count": 2,
+      "sha256": "e3c315aef3310a7b909a826d8bb75c62c3da11daf3c5d975f0b310915a08054b"
+    },
+    "Permission": {
+      "count": 14,
+      "sha256": "e728ba08b0722072a93be1a9c3ed28390fced31c88e5f4e3fd882f3ff7047f44"
+    },
+    "Prescription": {
+      "count": 1,
+      "sha256": "fa20143360b55d6e8d9c218a37d6f6eaf1e8077f4b24d89c6638daa120ee7198"
+    },
+    "PrescriptionItem": {
+      "count": 1,
+      "sha256": "97d8d3a3a848a6f0c6bdfe6887027fbfb4f8099ce3728cf8a408bb82a344510f"
+    },
+    "PrevisitResponse": {
+      "count": 3,
+      "sha256": "eb9214d5c6646218bc940b627538b06d0a01fd29d02b1d8729b3af6a693fb34e"
+    },
+    "Refund": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "RefundRequest": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ResultAttachment": {
+      "count": 1,
+      "sha256": "3971d9448d29a555307f17e1a25fd081be5e79956899dc695da4f5d82c0ce7a2"
+    },
+    "ResultValue": {
+      "count": 20,
+      "sha256": "e843909356c4a9b9767469d16a082cfd5ca887b434e6fa62f07bcf3f36e4c92c"
+    },
+    "ResultVersion": {
+      "count": 2,
+      "sha256": "3e60926ae487fc84942b027dc46583431af90f8219d7ccae4d6578a20467798b"
+    },
+    "Role": {
+      "count": 6,
+      "sha256": "378a02431bc44f47ea2d4838c159f44cbb6f5dd0a65cebbc90567c14f78c636f"
+    },
+    "RolePermission": {
+      "count": 14,
+      "sha256": "be0b68bd04aa43760de3292e979c10992fbc7e9a2ac916aeb19c53dd47e61671"
+    },
+    "Room": {
+      "count": 10,
+      "sha256": "b85bb4fa415dd39bc05f672d295f7d8bf3631bbbe9dfbb42200b24780a2351b1"
+    },
+    "RoomService": {
+      "count": 38,
+      "sha256": "1a8a89c69ea22a1cd2840bfbf851fa691de2bc15c4a0f77ce48d33cd866160f1"
+    },
+    "Service": {
+      "count": 36,
+      "sha256": "b1f36ab3294964b23087ff5f6954fa5a22f643a1adca7495837e19fb0c3b8c87"
+    },
+    "ServiceAnalyte": {
+      "count": 72,
+      "sha256": "194423c1ffbb8345f523b178d4fabf10023961728fd1c30aff8151ebccbf5abc"
+    },
+    "ServicePrice": {
+      "count": 37,
+      "sha256": "867dc1448a301eb8a370c5b0f7e12854af6b1e13c2d5cc0271e7c724be214865"
+    },
+    "ShiftDefinition": {
+      "count": 2,
+      "sha256": "522fd05675bd6e2e9ab42da2f74e034569dc6e562c5d63c315c1296ac03010a5"
+    },
+    "SlotReservation": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "Specialty": {
+      "count": 2,
+      "sha256": "8ee5beced8d992b204b10857b393e0c8163ea8a069ef539dec4b96139f08f0ac"
+    },
+    "Staff": {
+      "count": 12,
+      "sha256": "8aca62e0ba91b4d03634fc4c0c3a15ac3bdc3426f8d2ea8ddb70cde8fa447534"
+    },
+    "StaffDepartment": {
+      "count": 14,
+      "sha256": "d0d106797c5f9a0cce8b71b24112c24cfc7d697e3334a8faf8924622c24c64b9"
+    },
+    "StaffSpecialty": {
+      "count": 3,
+      "sha256": "ca684fd2e44774ab5c4340b482637322e841338242e84c791328e26a36afae3d"
+    },
+    "Symptom": {
+      "count": 250,
+      "sha256": "e6b60f7d8b9b2c1c686ea8445e1d4bf732a64dcc0d816bc6748da6959b641da7"
+    },
+    "SystemSetting": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "VideoParticipation": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "VideoSession": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "VitalSign": {
+      "count": 1,
+      "sha256": "216c636edd3d1386e6638752d416ac6a1176d7c57c9971a2d85110f5cd3d41d8"
+    },
+    "WorkAssignment": {
+      "count": 96,
+      "sha256": "37f19a3f89921ef3e6157f8d46d243543c458e7eced33f0e4132f79e201eee07"
+    },
+    "WorkSchedule": {
+      "count": 20,
+      "sha256": "4c163decf86bcf531eec0138fad1fb9493cb5af45edeac9f124b95b085c8d32e"
+    },
+    "flyway_schema_history": {
+      "count": 30,
+      "sha256": "5ceda7da360b87d891412a04f5fe289cbb8808bdd193ccc59fafbd8a242e95d9"
+    }
+  },
+  "eligibleForRebuild04Review": true,
+  "finalization": {
+    "appendOnlyFullCoveragePossibleUnderCurrentRules": false,
+    "approvalRequired": "Business contract change: contiguous same-staff same-department head terms and memberships may jointly cover full batch; retain current authority and no gaps. Not yet approved.",
+    "backupVerificationThisTurn": "NOT_RERUN",
+    "blockedSchedules": [
+      {
+        "departmentId": 3077,
+        "existingFromUtc": "2026-12-04T17:00:00",
+        "existingTermId": 141,
+        "existingToUtc": "2026-12-08T17:00:00",
+        "prefixStatus": "PROPOSED_NOT_INSERTED_DOES_NOT_SATISFY_SINGLE_ROW_RULE",
+        "proposedPrefixFromUtc": "2026-10-05T17:00:00",
+        "proposedPrefixToUtc": "2026-12-04T17:00:00",
+        "requiredFromUtc": "2026-11-29T17:00:00",
+        "requiredToUtcExclusive": "2026-12-06T17:00:00",
+        "scheduleKey": "week:8:department:3077",
+        "staffId": 4402
+      },
+      {
+        "departmentId": 3078,
+        "existingFromUtc": "2026-12-04T17:00:00",
+        "existingTermId": 142,
+        "existingToUtc": "2026-12-08T17:00:00",
+        "prefixStatus": "PROPOSED_NOT_INSERTED_DOES_NOT_SATISFY_SINGLE_ROW_RULE",
+        "proposedPrefixFromUtc": "2026-10-05T17:00:00",
+        "proposedPrefixToUtc": "2026-12-04T17:00:00",
+        "requiredFromUtc": "2026-11-29T17:00:00",
+        "requiredToUtcExclusive": "2026-12-06T17:00:00",
+        "scheduleKey": "week:8:department:3078",
+        "staffId": 4403
+      },
+      {
+        "departmentId": 503,
+        "existingFromUtc": "2026-12-05T17:00:00",
+        "existingTermId": 703,
+        "existingToUtc": "2026-12-31T17:00:00",
+        "prefixStatus": "PROPOSED_NOT_INSERTED_DOES_NOT_SATISFY_SINGLE_ROW_RULE",
+        "proposedPrefixFromUtc": "2026-10-05T17:00:00",
+        "proposedPrefixToUtc": "2026-12-05T17:00:00",
+        "requiredFromUtc": "2026-11-29T17:00:00",
+        "requiredToUtcExclusive": "2026-12-06T17:00:00",
+        "scheduleKey": "week:8:department:503",
+        "staffId": 7140
+      },
+      {
+        "departmentId": 502,
+        "existingFromUtc": "2026-12-05T17:00:00",
+        "existingTermId": 704,
+        "existingToUtc": "2026-12-31T17:00:00",
+        "prefixStatus": "PROPOSED_NOT_INSERTED_DOES_NOT_SATISFY_SINGLE_ROW_RULE",
+        "proposedPrefixFromUtc": "2026-10-05T17:00:00",
+        "proposedPrefixToUtc": "2026-12-05T17:00:00",
+        "requiredFromUtc": "2026-11-29T17:00:00",
+        "requiredToUtcExclusive": "2026-12-06T17:00:00",
+        "scheduleKey": "week:8:department:502",
+        "staffId": 7142
+      }
+    ],
+    "cloneWritesThisTurn": 0,
+    "execution04Proposed": false,
+    "finalSqlCreateCounts": null,
+    "full60WriterValidated": false,
+    "nextTask": "DEMO.REBUILD.03A",
+    "parentManifestHash": "7dc1dc41d36fcf571d8273c70764cb2a13fe2efa7a9978c8e59edefcf3026027",
+    "priorCloneEvidence": "HISTORICAL_8_ENCOUNTERS_24_CLS_NOT_RERUN",
+    "realBookingNumberIntegration": false,
+    "sourceReadOnlyDataSchemaRecheck": "PASS",
+    "sourceWrites": 0,
+    "status": "BLOCKED_STOP_REQUESTED_IF_HISTORY_CHANGE_REQUIRED"
+  },
+  "fullReportManifestHash": "15f9b8da4f1d18cc9b3e788ada636c4159c4d7ce4e10017f5af1ded452c2ea83",
+  "migrationChecks": {
+    "cloneOnlyApply": "PASS",
+    "ddlRollback": "PASS",
+    "flywayRows": 30
+  },
+  "migrationStatus": "PROPOSAL_OUTSIDE_FLYWAY_CLONE_ONLY_NOT_APPLICATION_INTEGRATED",
+  "numberChecks": {
+    "concurrent24UniqueSequential": "PASS",
+    "crossScopeReplayRejected": "PASS",
+    "labPerRoomStarts1": "PASS",
+    "replay": "PASS",
+    "scope": "ISOLATED_CLONE_ONLY",
+    "testBusinessDay": "2099-01-02",
+    "voidNeverReused": "PASS"
+  },
+  "parentManifestHash": "15f9b8da4f1d18cc9b3e788ada636c4159c4d7ce4e10017f5af1ded452c2ea83",
+  "readyForSourceExecution": false,
+  "reset": {
+    "fkBeforeAfter": "PASS",
+    "protectedRoots": [
+      [
+        "PaymentEvent",
+        305
+      ],
+      [
+        "PaymentEvent",
+        306
+      ],
+      [
+        "PaymentEvent",
+        307
+      ],
+      [
+        "PaymentEvent",
+        315
+      ],
+      [
+        "WorkSchedule",
+        3569
+      ],
+      [
+        "WorkSchedule",
+        3570
+      ]
+    ],
+    "receiptBeforeAfter": "PASS",
+    "selfReferencePolicy": "successors first, never disable FK or null references",
+    "simulationOnly": true,
+    "tables": [
+      {
+        "currentRows": 15,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 15,
+        "protectedOperationalIds": [],
+        "table": "Account"
+      },
+      {
+        "currentRows": 22,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 22,
+        "protectedOperationalIds": [],
+        "table": "AccountRole"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "Allergen"
+      },
+      {
+        "currentRows": 5,
+        "deleteIds": [
+          2211,
+          2212,
+          2828,
+          2829
+        ],
+        "deleteRowHashes": {
+          "2211": "99ca0773875adcca03b7342c33e8cccc2c42bc4cf497e01bcd85ee54b486be8f",
+          "2212": "4b989b847ac85a42d6163877650237dfaf54cb83c21abc9cef6b3460ad6ceb6f",
+          "2828": "523fd79878d3c797d0005dddd92df34007a6bd09c38199ff2617f7950287806c",
+          "2829": "f41c4e42caa0462fc595be1081cfa15b5cce8b652a68dff52e35cb9745264520"
+        },
+        "deleteRows": 4,
+        "keepRows": 1,
+        "protectedOperationalIds": [
+          2820
+        ],
+        "table": "Appointment"
+      },
+      {
+        "currentRows": 7,
+        "deleteIds": [
+          2224,
+          2225,
+          2597,
+          2598,
+          2599,
+          2600
+        ],
+        "deleteRowHashes": {
+          "2224": "a83370e5c21d1c16cc0d03dd0ba19118b52f56d18b10abff44e1928e8b361bd7",
+          "2225": "7b7579b6aaea9ea04488d7ecfad48f76dcd04e101e110024f0360c6229310fd0",
+          "2597": "8ba08681f988f1993283e55b5b6473721e9c96358295e33e1d76a8d230166fb1",
+          "2598": "bed760bd63485c7171209a40b80d92043b4303fb7e9642ee7f38b8424d46dc82",
+          "2599": "95e567ca5b62071029414268c7e85f3c79e84acd13f8cfc5164fa079032c84c0",
+          "2600": "cedf67bee3152c3c2fbe07f1d8afc1af55d631ad43e14fbba4003c8be0e0d9d2"
+        },
+        "deleteRows": 6,
+        "keepRows": 1,
+        "protectedOperationalIds": [
+          2589
+        ],
+        "table": "AppointmentEvent"
+      },
+      {
+        "currentRows": 16114,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 16114,
+        "protectedOperationalIds": [],
+        "table": "AuditEvent"
+      },
+      {
+        "currentRows": 158,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 158,
+        "protectedOperationalIds": [],
+        "table": "AuthToken"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "BookingHold"
+      },
+      {
+        "currentRows": 6,
+        "deleteIds": [
+          1977,
+          1978,
+          2345,
+          2346
+        ],
+        "deleteRowHashes": {
+          "1977": "2a43620b4a39a8b2994504e5be3f44ecf6157a6a6691580b7e173f48732a73f6",
+          "1978": "451e9b6f767d43d8e43328dd06967eaf8edca9ef7decab4cd9e29ea8dc7974f8",
+          "2345": "4be53eab4857cb53df2f889bff192c50f0adc737ca845776913e0434a7b262ca",
+          "2346": "08b9ea507a7c4b9af3af61c207b21e35732016e4533fbc93dafe944fab1c3708"
+        },
+        "deleteRows": 4,
+        "keepRows": 2,
+        "protectedOperationalIds": [
+          2343,
+          2344
+        ],
+        "table": "ClinicalOrder"
+      },
+      {
+        "currentRows": 18,
+        "deleteIds": [
+          4690,
+          4691,
+          4692,
+          4693,
+          5546,
+          5547,
+          5548,
+          5549,
+          5550,
+          5551,
+          5552,
+          5553,
+          5554,
+          5555,
+          5556,
+          5557
+        ],
+        "deleteRowHashes": {
+          "4690": "ef30cc7a80e2d4eadd6738496b95a5818c7ea397345b0e82bcfd03dd8f0439da",
+          "4691": "a25abfeddd85f709da2b36f5c6d194f874054715e2e0a79b4d83a236fb2ce4b2",
+          "4692": "4776df133cb043f1282ec7658934812b4b9108c5592709b1fe7b7e6f8411c652",
+          "4693": "7bf9b8216c109427467edfc3f26ea522b6bff564d62cd62c3f1c62c13fde72e0",
+          "5546": "e2d0b2105c6ec602834aece1b93146afe76bd298e1d1b1bb16f2b9e6320f33f5",
+          "5547": "6b206874fbd2d9551027795028afb93a1e69d7e911a9404a619a79585b676b64",
+          "5548": "e4bf72663b0af9cc063449bbc0f5ac989e9a76e562178381d15182be7ea69b34",
+          "5549": "d17eac69989687bfc53c1decb80d2d86643c7f1b4b89867bdf07d9ed1a0b9a10",
+          "5550": "bb2c0030d2f3e2c2555af5b1f949fd5cb3ba24b7a8235b3777a6cf2546bc2a23",
+          "5551": "74cd4b3c8f22fcd7ff34fefc0297244c8e1827d23e6a812725875b9be9389c5b",
+          "5552": "92a0fc3fbc943c918fd38063bd51e1a0a61865b4d036026603ccdd073d92bd37",
+          "5553": "5b5177ee1ac06a8d623a652a564cefe53ec131215a6715267f49b97a974e31b2",
+          "5554": "6210105c5b8cd7ea3ab4141b427a8974a786440b8a327ca143652178f0792a85",
+          "5555": "82c23b5ac442e45b4506c48aa3bbdd7f906ba5ad084100be5071bd8f7745880e",
+          "5556": "387808f35c823690198c28807e83a168e047e687a79eb9cbf4df4a21e84664a1",
+          "5557": "ce6c741c53822bacf98d0c0e1af577847168b96792937c87e9934cbe139a6136"
+        },
+        "deleteRows": 16,
+        "keepRows": 2,
+        "protectedOperationalIds": [
+          5544,
+          5545
+        ],
+        "table": "ClinicalOrderEvent"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [
+          546,
+          547
+        ],
+        "deleteRowHashes": {
+          "546": "b7f664734728837d5c798995509f92d30347d5eccf6f81bfd4f458e064004ec8",
+          "547": "90cc8dac872d9eef916d98dd61ee23cf9eea424dd2bb7cf9e0a136de77067d38"
+        },
+        "deleteRows": 2,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "ClinicalQueueEntry"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [
+          274,
+          275
+        ],
+        "deleteRowHashes": {
+          "274": "30051e8922633be5863154f16db45efeff2b094f366931c88afc2b5d594fb1d5",
+          "275": "ee1c0a23a15dc1e5cf445db0856d5ae894efd0d06f031e1399bb9c43c0a714f6"
+        },
+        "deleteRows": 2,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "ClinicalReview"
+      },
+      {
+        "currentRows": 75,
+        "deleteIds": [
+          9804,
+          9805,
+          9806,
+          9807,
+          9808,
+          11691,
+          11692,
+          11693,
+          11694,
+          11695,
+          11696,
+          11697,
+          11698,
+          11699,
+          11700,
+          11701,
+          11702,
+          11703,
+          11704,
+          11705,
+          11706,
+          11707,
+          11708,
+          11709,
+          11710,
+          11711,
+          11712,
+          11713,
+          11714,
+          11715,
+          11716,
+          11717,
+          11718,
+          11719,
+          11720,
+          12986,
+          12987,
+          12988,
+          12989,
+          12990,
+          12991,
+          12992,
+          12993,
+          12994,
+          12995,
+          12996,
+          12997,
+          12998,
+          12999,
+          13000,
+          13001,
+          13002,
+          13003,
+          13004,
+          13005,
+          13006,
+          13007,
+          13008,
+          13009,
+          13010,
+          13011,
+          13012,
+          13013,
+          13014,
+          13015,
+          13016,
+          13017,
+          13018,
+          13019
+        ],
+        "deleteRowHashes": {
+          "11691": "dafc48799c742ecfbd8712df6b19ced513d2f0ef3740240c6c1ed0174581ee81",
+          "11692": "61f549c99613bb421b1d6251ace436ba5e99e36d23d1025e9c16c76d8bbc7f28",
+          "11693": "66988de91f19593220e01d6700a77c5c513de27c10ff8c71467655f37e89c46b",
+          "11694": "4d1e93da08476048a0e088bc167a148b9d8ea44d2e09bf3f25840a6534e28c26",
+          "11695": "4a02c0d41ea9b75fada93149324ff9fba38f35a9f582c4be652ce3bc3ad1d85f",
+          "11696": "4c5bacdf9ee5a8f884fabd6c88b8dd1e85e1c1c013c0551247809b2481b8e3ea",
+          "11697": "9d4622c584ca48547627f7fc9e22348f75c46944a5c080e8b05f9b65f062ac6b",
+          "11698": "3ce59dba8f1236a4dbc7d9a5e4912654968238ae5e0297e20e1b3ae25b5ad72e",
+          "11699": "fa9692a29c2c008463d4e6293991e814382df291fc980afd7b11a2f3b132f4b1",
+          "11700": "27ca8b9ac47b595c0ab00348f075a2d69be36171ca29fc8fab3e913334c917c5",
+          "11701": "14494f7c51f698c6abb0198d142852b224bd608a67554b81eec19d86a0e64641",
+          "11702": "8af1134f7479d4338ef44847f8f5db4e5f5e2178556290298daf4a120760ba71",
+          "11703": "dfc70831a6ecfa8bdf15f66eb15da2cc4d4ba84ca0974b4e8574935c5873c3fb",
+          "11704": "ca683d27e2795a3dc2198a2d08b6425f596dc007cd7065271c5c154c0c55e0d6",
+          "11705": "901aa9c8c79d50bf7d98132cda68fe90e7b3210150452a1af122e4e441ee131a",
+          "11706": "2b70f29d4850d35c411ecc194dd4c428c01bf6d648c00c895c8d9ae66d856390",
+          "11707": "e6bcbd662e6827a4bfb815cf33f9c54e034a16342b240723ac3def99f457c4bf",
+          "11708": "07e97749971b1e5e40da37c11eee7accac4c20000137551519cae7253deb0675",
+          "11709": "3edb756489ac092aa8a5c3ca5416d57400ee07b23a0e89166dba436ab761aa68",
+          "11710": "bc0d0b2228f5c0d9ad131fd236693ab629d00be75049a156fec1036e6add1b58",
+          "11711": "5b4b30c7c9b39cb3e7913c15f999ea789bf2971eabe606f9f69aa49f0293e752",
+          "11712": "f07114f34a2961832ad16401f7f1d619f6cbf21f8df63e336952df2b69432d43",
+          "11713": "2b3e850367133fcc527fb7ebe557f32d53ec92326568cc80d9057e865cfec6e0",
+          "11714": "d4f31360d57a7788af3cb3c06214936bc06bba70bdf1ef6bcc282a2287f48c4b",
+          "11715": "75aa19abec4509d121bfde77762c97145d972516039f668d3c5860a3eed8e22a",
+          "11716": "581fb5a08144fedabfc8bd689d8524d368ead547a29a7cc3749b8a0d04912321",
+          "11717": "88925cfc8033360047c1cd0202704292a3654872c51e04afdf1832f2d672e6dc",
+          "11718": "b4d8c66734a71edf19240a09a677476236dac5639f36af64bf31004ca393acd9",
+          "11719": "f330e30223ec0e8ba571705335a9a260af37cea59904f4bed3d85759d9af46dc",
+          "11720": "b4e4de22ef73e8b5d8ac878f9877256ac0ad01e104b5b724199e13ba58763bbd",
+          "12986": "ff9ad598dc5b6afa1b5c085bd6a221ec42fae860366073331143e12ab74ad08c",
+          "12987": "6f5e4622a243975356aeca6daab31dd4a6833ae2fafee8e4b797f23b44d01509",
+          "12988": "31c6a9d221eb8061ee043d02914ab9d3820201fb1d4674be994f6f8c44edf65e",
+          "12989": "261855898b9883e54418994aa74619a45799cbd84a2059e318bd937a2f4c384f",
+          "12990": "c6acb4cc9c6ac800508682e7feabc5746be8db63dffc7d78d187118390b4c4f6",
+          "12991": "d14c0e584a9f73ad6a38044d68163a6ddbde0557cbf9b1270258092e0ddc76c7",
+          "12992": "c91b14c59f7b1b4c5c270d50ab2aa403afa11459f05cea40c1a2a698b596c2a1",
+          "12993": "c3898b6de8e1ed820bd5cbcb81596a5311972faa08dd3e012e85da3d4e86f7c5",
+          "12994": "a42e2794e5be0db01b54044e72e02c8a9f67b79d3a9e459383d02e3e1462ccfb",
+          "12995": "4a9fe0994819433109b8b2dc4dedbf6e26fa0f8f090dcd0fba7dd98338d1468b",
+          "12996": "0f92d5e0011569a5d8e4c64fd02e90de1208842b14e3703d3165fa1de381ecde",
+          "12997": "684b33de1c9882a649535fe086380f01f6e1997937b220197335c1cfe5c14a52",
+          "12998": "2c453f6f65c6fd455f6063bfee4f40eb06628c276031d11f9860a5a00f77200f",
+          "12999": "5644fbfac700e57ec0eb742d0d1d2687832877b2b6dd8e982416216ee9eb388b",
+          "13000": "8fb40914f14ea919e2bba7ed554a2be006d0f46e505557b1f85463f7f7109e87",
+          "13001": "aa5db599fbac4aad1200e6d1c86941da9b78679f8284f47e561b63af181d8466",
+          "13002": "b9d0f755a9deca1429e28390684d27e96dd5f121c2c4d06baec6396f7166c144",
+          "13003": "69aa34ba45a870cc1fc5f885f6dca1fe1cb42be638da234944f7a96b539315b5",
+          "13004": "45a2132a12b825cb32a4f8aeedafd2a30b97f20a942613bca41d3abb71566c30",
+          "13005": "50b74f81405dc1762bbe76c7898af21037bab270b98f62b46b3f7fc980c9352e",
+          "13006": "be585c3fcb8b2bf23cf26302939ac1afd8bdc3bfa5a43893f3dd953a7966b057",
+          "13007": "acfdaa7273b9dbce2bdacd6b9fbe9802630ce1e45c8edbc9160ab3aa73c70509",
+          "13008": "7ffe360776005b99ffb1439a5ab2f946cdc6729e2ac5211e0ed8cd46259b8977",
+          "13009": "8021703cc399a5f6b9cdcbe6b297cb95f159ccf5644eaa1346a6d79efb3d5ddb",
+          "13010": "bb7dafeec78732801cb38d9f4f300663dd95ed06eaeae50832b8d6a2c7d1110a",
+          "13011": "a41f8209b62687b7ea0154657d6704a68457921e56ff923bf5c00558b67e2bb0",
+          "13012": "462882eaed726ea2e1bb58ac0280c0c45286a49915bcb461478366e26a829f74",
+          "13013": "a367405c8971e51655d3cc8956cfc8283e0ddf28f1cf16d95150bb22e813cfc6",
+          "13014": "f51842b74249c8d685c016ae3dfb6e19643322889d4e7ba16e2f796de21ab643",
+          "13015": "b43cfdb3e25d86b929b36b99727e489bd3a984046e6d643ff3c5bb5b5ee604e2",
+          "13016": "5886e0446c2b08be9ebcf92640526f7494c8ed71b2c5f100aadbd21635af994f",
+          "13017": "28a85a17d027bb7ab3800274f5089327174af585d33d791ea5f772a3c0c6f0d8",
+          "13018": "7a5580ce66570741d13e746a6386fb6cb594309433b3228816fe120176a88e18",
+          "13019": "346a7246508c7f5e15617826187add9d10eb7c8ce07c4fe54fcab9b0e2ae6d9b",
+          "9804": "54bd37992f287201877461ee4cedcb72e26e430e956cdf4e68655df9199fef1d",
+          "9805": "d34b8ffd96981865b9021c852065c210ccf33e2823c663078fc00dc928edc437",
+          "9806": "700d1a163c912adf9f5c58ac0e780feb49c88c5e7879828076cbe40291e10336",
+          "9807": "1824d9886f605be1f7d78a2c7816259839aab1cf4fc9d90b8af8ee8b386ab950",
+          "9808": "ebbc470614365b732613c8c02601213cabe7977bd0083302bff9e49a09b96a12"
+        },
+        "deleteRows": 69,
+        "keepRows": 6,
+        "protectedOperationalIds": [
+          12959,
+          12960,
+          12961,
+          12962,
+          12963,
+          12964
+        ],
+        "table": "CommandReceipt"
+      },
+      {
+        "currentRows": 6,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 6,
+        "protectedOperationalIds": [],
+        "table": "Department"
+      },
+      {
+        "currentRows": 6,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 6,
+        "protectedOperationalIds": [],
+        "table": "DepartmentHeadAssignment"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 2,
+        "protectedOperationalIds": [],
+        "table": "DepartmentSpecialty"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [
+          384,
+          385
+        ],
+        "deleteRowHashes": {
+          "384": "c53eda22d411b7a9371286d2d74d597fb980e239b699a17a977b030f1fe84029",
+          "385": "b0696edbc0109c869440f0cde2a342346362f1da4af24ef42cdb693c57104020"
+        },
+        "deleteRows": 2,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "Diagnosis"
+      },
+      {
+        "currentRows": 15845,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 15845,
+        "protectedOperationalIds": [],
+        "table": "DiagnosisConcept"
+      },
+      {
+        "currentRows": 400,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 400,
+        "protectedOperationalIds": [],
+        "table": "Drug"
+      },
+      {
+        "currentRows": 5,
+        "deleteIds": [
+          2193,
+          2194,
+          2787,
+          2788
+        ],
+        "deleteRowHashes": {
+          "2193": "6755dc28ce7b27c20d52cbd00dc71678f038011ff9d5f3a4494ea60689fdab51",
+          "2194": "44824d45e48487bf46bad271fbe6e416529f1b247deb9aaaf7df33f547c8eeee",
+          "2787": "e019b3353f04efb18da788924d25785594e5bc0c68b8db9190ac0ef9ab1af6ae",
+          "2788": "873fa652d7931dd1bcf54e87344791dffc53b80a32fdfff3b7a3b88040951af3"
+        },
+        "deleteRows": 4,
+        "keepRows": 1,
+        "protectedOperationalIds": [
+          2779
+        ],
+        "table": "Encounter"
+      },
+      {
+        "currentRows": 14,
+        "deleteIds": [
+          4183,
+          4184,
+          4185,
+          4909,
+          4910,
+          4911,
+          4912,
+          4913,
+          4914,
+          4915,
+          4916,
+          4917
+        ],
+        "deleteRowHashes": {
+          "4183": "50f3d983219707553684ef5f03a74cee83ff93f3796b8d54e8144b052441deee",
+          "4184": "30b7f5d1a780803faacf961dd8d5b2040e35cceab8e23da412086641de34ac78",
+          "4185": "27f90e4b6eabe7f16c9f7b1ee1cf57b46db70cdbfb5c6bd17a8a1b92293a9789",
+          "4909": "045774ede974fc09845f7db505eb838267aa568443eee5f7f8104f23df5cc880",
+          "4910": "e249b12b2efddd55055f08811a3cbd67f6330d2a3c6495268c30ee2ea0d5fe53",
+          "4911": "8d2383e821ceaf68034de18fbb37c269b888b0d55727d794e527e6bbfbde3988",
+          "4912": "433f94b960cb2aac08ec037db7c2e39ec9872aa899cce19745b91c70c0aae388",
+          "4913": "2bc980bc90f390962720cd1c78d50adbc6af484f826feb0722065f8d34240160",
+          "4914": "02780829eaf61ceb9d29e0b466901f1a8abbfcd50183046fa8e93e0f9671e575",
+          "4915": "98cf4c4208b05c49d5cb4587124ab9e551809a0d3a2530a61e0cc4dfa0b55dac",
+          "4916": "422d570001dee7044c9af1a36a347a504bcecca931c89946ce1cc5e7446161fd",
+          "4917": "f5aebc649d48b33adec6e1b3d5255ff5f89935ebc6c43ea646a6105c25e15f69"
+        },
+        "deleteRows": 12,
+        "keepRows": 2,
+        "protectedOperationalIds": [
+          4893,
+          4894
+        ],
+        "table": "EncounterEvent"
+      },
+      {
+        "currentRows": 4,
+        "deleteIds": [
+          1909,
+          2188,
+          2189
+        ],
+        "deleteRowHashes": {
+          "1909": "e8b064d0e9a85eeb55b0ebba4ff6d10bdd442bd184f0f334911113a61cb2fd7d",
+          "2188": "dae1564e55a9c27d75837b0dd618375a421198ed2dbc7c0f8c1d1026af0a82fe",
+          "2189": "38f74c35663a0da278238d70f3a7fe5db1ffba8ec6232f577f457bedb262a7fd"
+        },
+        "deleteRows": 3,
+        "keepRows": 1,
+        "protectedOperationalIds": [
+          2180
+        ],
+        "table": "EncounterHistorySnapshot"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "EncounterSymptom"
+      },
+      {
+        "currentRows": 1,
+        "deleteIds": [
+          219
+        ],
+        "deleteRowHashes": {
+          "219": "578e47cf9d95c9b6fb784c52070782e4f0a61c92e06c74586b622a31d0004e31"
+        },
+        "deleteRows": 1,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "FileObject"
+      },
+      {
+        "currentRows": 5,
+        "deleteIds": [
+          2339,
+          2746,
+          2747
+        ],
+        "deleteRowHashes": {
+          "2339": "c5395f50c1bee7c885fc13593f4d271222e343146249ec7fea6eb59b584cc7e7",
+          "2746": "f1f6ed4806b73832fe6191e710e95535d96d4e5e1766466f3a78da47af208837",
+          "2747": "c3cd1c0d3c22e00fab294cb8ffeaad2eab892ef6d814e2c108933e663957cdcf"
+        },
+        "deleteRows": 3,
+        "keepRows": 2,
+        "protectedOperationalIds": [
+          2737,
+          2738
+        ],
+        "table": "Invoice"
+      },
+      {
+        "currentRows": 10,
+        "deleteIds": [
+          3422,
+          3423,
+          3424,
+          3970,
+          3971,
+          3972,
+          3973
+        ],
+        "deleteRowHashes": {
+          "3422": "2a7391bcf5ad297e9a9fbee43bf894b1068cd3cddfa847d11f2f801998d99606",
+          "3423": "ef53e8fafa7cd3a7badadd01e27c42763a24e3f2427cde9e53993e13f2702695",
+          "3424": "64df7a4aa477e11098d9416e05a4b0120f6444831c90d05a6c0515f3a27d0ff2",
+          "3970": "b35df0dbe0eeb0aab4c58c38a4dff03ecbd74e95889fdf7afaab956412453c86",
+          "3971": "4369ad9735ed0b15d332821396359fb4737de0102542b0a23c6551869da52505",
+          "3972": "7127dde2fa1e753ebb222dc3ed842193bed070924a14a45997634a37743b34da",
+          "3973": "262efe342735f7556809260421594f2f570340a27f94880cdb1029d121400ac1"
+        },
+        "deleteRows": 7,
+        "keepRows": 3,
+        "protectedOperationalIds": [
+          3960,
+          3961,
+          3962
+        ],
+        "table": "InvoiceLine"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "OnlineSlot"
+      },
+      {
+        "currentRows": 3,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 3,
+        "protectedOperationalIds": [],
+        "table": "Patient"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "PatientAllergy"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "PatientHistory"
+      },
+      {
+        "currentRows": 4,
+        "deleteIds": [
+          1295,
+          1650,
+          1651
+        ],
+        "deleteRowHashes": {
+          "1295": "b42d297a758cc81761c10f53174d52fbc59f5181555d7ac5dd61c8193c4172d4",
+          "1650": "7e9e92a56a629d3768041262a236659897514e5a3b0296e13cbd39997ab54a89",
+          "1651": "8cd36196b72830f639dcab349e1aa16fb23330e1334aabf120e7a040c7e2703e"
+        },
+        "deleteRows": 3,
+        "keepRows": 1,
+        "protectedOperationalIds": [
+          1642
+        ],
+        "table": "Payment"
+      },
+      {
+        "currentRows": 8,
+        "deleteIds": [
+          2084,
+          2085,
+          2086,
+          2539,
+          2540,
+          2541,
+          2542
+        ],
+        "deleteRowHashes": {
+          "2084": "3870c492fb5491558fe9805d799b12b862974d18fbce701f9575b36a4288e6bf",
+          "2085": "5c11f65ce3788d88bde447b31f885297a32cc1c2498c712fab1523c48b67cd30",
+          "2086": "820393e2415a674f9ef6f0ecb984e8e363a019eb1c93043a2cea5d91238aeff4",
+          "2539": "fce1bdd3890128cb15ecf74b0c0cffc6073b1e2b61166479270eb0334c91797c",
+          "2540": "fc583407e92cf962cc7c662c537f4d6a683db71a1e90749a97b93d47fa94df4d",
+          "2541": "58d1e2f27ac737a9b1c762a06d142d4169e1eba18bd2c82d72743863cc9ddd70",
+          "2542": "84036bc33fe06a8a079fbc1b153c4eb0f4b3c9b86c461d02ab9270726017a2d3"
+        },
+        "deleteRows": 7,
+        "keepRows": 1,
+        "protectedOperationalIds": [
+          2531
+        ],
+        "table": "PaymentAllocation"
+      },
+      {
+        "currentRows": 4,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 4,
+        "protectedOperationalIds": [
+          305,
+          306,
+          307,
+          315
+        ],
+        "table": "PaymentEvent"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 2,
+        "protectedOperationalIds": [
+          283,
+          284
+        ],
+        "table": "PaymentRequest"
+      },
+      {
+        "currentRows": 14,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 14,
+        "protectedOperationalIds": [],
+        "table": "Permission"
+      },
+      {
+        "currentRows": 1,
+        "deleteIds": [
+          309
+        ],
+        "deleteRowHashes": {
+          "309": "6de860984bf7f021b2e7f396ac7de7d718993dc986164dd914172111defaae4b"
+        },
+        "deleteRows": 1,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "Prescription"
+      },
+      {
+        "currentRows": 1,
+        "deleteIds": [
+          358
+        ],
+        "deleteRowHashes": {
+          "358": "fe2ca694adbf2f76f406ce4c4b82b77a6a129602d8d387572dd6a9f56dd4c45c"
+        },
+        "deleteRows": 1,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "PrescriptionItem"
+      },
+      {
+        "currentRows": 3,
+        "deleteIds": [
+          20,
+          21,
+          22
+        ],
+        "deleteRowHashes": {
+          "20": "d3098f466603b8182971c345e587621917c33b13b05069ca5810b71ae6dce56a",
+          "21": "9ae5b4b6ea94ae3e9b69339108bde771e7874e7b0a69b2e953187c88009d6e2d",
+          "22": "73bd166752e1298f412a4861937e0ade1dac869fea9cbef45b440d69476d57a3"
+        },
+        "deleteRows": 3,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "PrevisitResponse"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "Refund"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "RefundRequest"
+      },
+      {
+        "currentRows": 1,
+        "deleteIds": [
+          [
+            596,
+            219
+          ]
+        ],
+        "deleteRowHashes": {
+          "(596, 219)": "5466d39e72f41e2186828da520ab4113d576864d0eab5e7cdccf24fbf3be32b7"
+        },
+        "deleteRows": 1,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "ResultAttachment"
+      },
+      {
+        "currentRows": 20,
+        "deleteIds": [
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246
+        ],
+        "deleteRowHashes": {
+          "227": "758f3cee01b3b992403ce70187c6c89fd794827582da8d48531e6b3de7c9294a",
+          "228": "518b79d6958d80e2eb845dc4065c2ad5d46758b483f74f1c7d4d9200146e007a",
+          "229": "377698ad11fc14060d8f4a69714f78bc1649c78514b03793808edd71597f36c1",
+          "230": "313869de069be22b0014151a7dbf21e48e0dac81d32a002becce08ce85d2d8a5",
+          "231": "b130772fdfe0118e1150edc65571646c620902751f423c8c0164cda7c0bf6f02",
+          "232": "0a8270603db0e8e03cec03f784d888c4ce4d9953146115c51f9caa7b8823edf9",
+          "233": "ca4a0892ef3eb2d5cfbe082b773e010ed367747b00e3ad5f8a4fb0d1004101e6",
+          "234": "d826c36197beff36d2ef3328fd4266bf011a95218a6ba3c2452c27ccc4e723da",
+          "235": "17c1fa2c62815fcedb8cc3ec0f61e0a59ead4c71ce582ca093e19fd8a7f74e87",
+          "236": "573418c08eee3e09d51233ba845c3b066f8452b0779677c7dea0221eff17c781",
+          "237": "74a17501a7fe852fc59d4fa1b3eb3fb8da3fc5dc1c8133ed478b3be762e5e731",
+          "238": "94a180d14ca2b208d9953d00f285efb8c2a218af051778e2601a6356830a8da9",
+          "239": "bc955741fe08ec5ef434c8afa837fdac8bd4d5f6325e1c33be520da21ba47761",
+          "240": "ac49340188a69be2140f8a17a5eee8b550032d982027e544527ca5f8dd4a7700",
+          "241": "6868069905be746584d5f059a94073939764c9337943ec966abe95602474f199",
+          "242": "fd280c1d0cd06c2d429f81b48930873a5ac93601cb629ec2e27c33a25252e7df",
+          "243": "01e8656fd5af8818f6a59622fc1394cde2b5734d226567468adf13ea17e179b1",
+          "244": "eb621d0795563cce97fe460d7f1a96740404e560ae94312acbf95ecaa924bed3",
+          "245": "7ad7139cc40a40f507791abafe50854dfea4e29ef9b6b1a51b08566275c2c04b",
+          "246": "5179b15f54451f84f68ccfd8b3044264fc7d968e1ae97e1f00525bfa644a7f06"
+        },
+        "deleteRows": 20,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "ResultValue"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [
+          595,
+          596
+        ],
+        "deleteRowHashes": {
+          "595": "4952a354491f22c83a41a219b68dcd09afcafe42fa19e1dfea9e2152c59d255d",
+          "596": "4e524bdf218244eb4e801cbdf77c796a7be656fa28fa72d3eb8b0ed693c95d5f"
+        },
+        "deleteRows": 2,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "ResultVersion"
+      },
+      {
+        "currentRows": 6,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 6,
+        "protectedOperationalIds": [],
+        "table": "Role"
+      },
+      {
+        "currentRows": 14,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 14,
+        "protectedOperationalIds": [],
+        "table": "RolePermission"
+      },
+      {
+        "currentRows": 10,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 10,
+        "protectedOperationalIds": [],
+        "table": "Room"
+      },
+      {
+        "currentRows": 38,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 38,
+        "protectedOperationalIds": [],
+        "table": "RoomService"
+      },
+      {
+        "currentRows": 36,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 36,
+        "protectedOperationalIds": [],
+        "table": "Service"
+      },
+      {
+        "currentRows": 72,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 72,
+        "protectedOperationalIds": [],
+        "table": "ServiceAnalyte"
+      },
+      {
+        "currentRows": 37,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 37,
+        "protectedOperationalIds": [],
+        "table": "ServicePrice"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 2,
+        "protectedOperationalIds": [],
+        "table": "ShiftDefinition"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "SlotReservation"
+      },
+      {
+        "currentRows": 2,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 2,
+        "protectedOperationalIds": [],
+        "table": "Specialty"
+      },
+      {
+        "currentRows": 12,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 12,
+        "protectedOperationalIds": [],
+        "table": "Staff"
+      },
+      {
+        "currentRows": 14,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 14,
+        "protectedOperationalIds": [],
+        "table": "StaffDepartment"
+      },
+      {
+        "currentRows": 3,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 3,
+        "protectedOperationalIds": [],
+        "table": "StaffSpecialty"
+      },
+      {
+        "currentRows": 250,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 250,
+        "protectedOperationalIds": [],
+        "table": "Symptom"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "SystemSetting"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "VideoParticipation"
+      },
+      {
+        "currentRows": 0,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "VideoSession"
+      },
+      {
+        "currentRows": 1,
+        "deleteIds": [
+          19
+        ],
+        "deleteRowHashes": {
+          "19": "932595e4e62ad21976ed603b2e0d4fbe2f5773bfd4df248874def230113e4094"
+        },
+        "deleteRows": 1,
+        "keepRows": 0,
+        "protectedOperationalIds": [],
+        "table": "VitalSign"
+      },
+      {
+        "currentRows": 96,
+        "deleteIds": [
+          4929,
+          4930,
+          4931,
+          4932,
+          4933,
+          4934,
+          5932,
+          5933,
+          5934,
+          5935,
+          5936,
+          5937,
+          5938,
+          5939,
+          5940,
+          5941,
+          5942,
+          5943,
+          5944,
+          5945,
+          5946,
+          5947,
+          5948,
+          5949,
+          5950,
+          5951,
+          5952,
+          5953,
+          5954,
+          5955,
+          5956,
+          5957,
+          5958,
+          5959,
+          5960,
+          5961,
+          5962,
+          5963,
+          5964,
+          5965,
+          5966,
+          5967,
+          5968,
+          5969,
+          5970,
+          5971,
+          5972,
+          5973,
+          5974,
+          5975,
+          5976,
+          5977,
+          5978,
+          5979,
+          5980,
+          5981,
+          5982,
+          5983,
+          5984,
+          5985,
+          5986,
+          5987,
+          5988,
+          5989,
+          5990,
+          5991,
+          5992,
+          5993,
+          5994,
+          5995,
+          5996,
+          5997,
+          5998,
+          5999,
+          6000,
+          6001,
+          6002,
+          6003,
+          6004,
+          6005,
+          6006,
+          6007,
+          6008,
+          6009,
+          6010,
+          6011,
+          6012,
+          6013,
+          6014,
+          6015,
+          6730,
+          6731
+        ],
+        "deleteRowHashes": {
+          "4929": "a1eca7078b34be5c2e49f33437ac702c05af4c832e6b59635f14c5d2512203e1",
+          "4930": "ca678eff3358372752041c4ea247c5c7da32e0df07d0a14d6a86965144417aec",
+          "4931": "fe52833a1fbd40851be7812d7a5499120d6281aedb52f2f739a0c4e69895f15b",
+          "4932": "69f8ad6bc953f2b4948f1cc930d03e97676cb352f7af9a8d9b22eec8d632cda0",
+          "4933": "57cf117a2e9d189f66bb3425f21a86753cd571aa91ace9c1ae0b4919b1cab3af",
+          "4934": "19c2c31138e72b22bd825923d8572f594dceffe104f886216be21dc92bddeff6",
+          "5932": "5434a8e77fae4eed6c9198024c6d33769b8c0188d6178ffa5d47219f1210cd91",
+          "5933": "a841095a954bed3e109a166f81a34c644e130410e8d5b35c116898c9a5f1716b",
+          "5934": "bfbed4c2bf93caa73a008b34b01bd1efcbd5caf73e30b71c7b920767cb2776ba",
+          "5935": "dbb2ca99a5cdc9daa5a7f950995fd561ba0ad7c462d88cfc4d60fcb546771eec",
+          "5936": "24409173e975dad4eb69d4da7d357dc5d54826a6ce857f843e00a34f7198ba7f",
+          "5937": "65dd8c77052e70791b044b6bc7fde3566cffe324faa7d674cd0441707ab66444",
+          "5938": "4e98a0c589058cc5e9a0a1c3a753a9d1bfca3aaa1dec46aea626a2d1a016cc0c",
+          "5939": "c9cbb50f977bc3bbc83ae25be005af030f343602886919fd2b7e06219a3739dd",
+          "5940": "18c6077b1aaff9f1adb02b96dcbade93dad3c22bd9e34c0c989e8bfce6196d34",
+          "5941": "42f0e3df47a7cdd334de03596edc0512a8c7ca2844590f8b058799fddfdf451a",
+          "5942": "08807b42e0350bedd485f170a86f8756a5f34abc3fd49f6cc167a5148b69bd87",
+          "5943": "9d447ab267a670334b30694d200ea6f1a02d72e2efd3f5d6b37090980e3d6df4",
+          "5944": "7d0a9362672796325920b0c6b391b26dc23b47d0cb2f3e72bd478a7a9d1315ed",
+          "5945": "631fbebc30d48334743b67d447c7682ad9c8249ef8a4bb3ee800a6dbfae46456",
+          "5946": "cd4809d55ba77158aad51c346c97e078f0f6e8aa64c3e069d608e0aa0b653a1e",
+          "5947": "a43b820877318050cd0dd3929135487e52ca43a2d4c17a49152750f4793072de",
+          "5948": "dd143ada6c7ca0b953366e0cc8760ffa87b8ea9750b69f5196c86ba5e75c4af6",
+          "5949": "a6a4030759d1066ddc4d5b2f484628ef4e8c93aed004359f80dad69460f52314",
+          "5950": "fee7307b689ab5d74606e345319becbb7c4b233d93de5a2c2785f26dd9d67b92",
+          "5951": "4606e12db05468f2d66e414eb2ae435e6a46a1cf9b8736b11a0d6337a4662975",
+          "5952": "2401c7bd81c7dc36c044f813339864575277b125e4cc8b486eb302d610f3415c",
+          "5953": "67e74ba01c7ca48b883e55e59136c37f2d10c3b63673cdbb1106b2fb6aa5299a",
+          "5954": "0ff7ca32f35cc0a04e3cf579bb90220bcbf6e0e7a4a6d934e6336b7b389cfefb",
+          "5955": "fa6197dd8c04296a1eed9072d4358513d4574f7b7cb762d0c475ea8ae0a0d11f",
+          "5956": "0fc6a59f40d1e6d6f67ac9d6f046acb0a4908026d621510a95820ce5b7436be6",
+          "5957": "842231408aa866935a33ef473b2987794e5aba3442d5504d38e04e0e8a97bbca",
+          "5958": "9d1455f3a7f27a7c2a06e0b4c759d35cbad2ae0e613ba99efc9cdb67e5a07ffe",
+          "5959": "051a8734cc8265d682c7a0e341a687074896a16ea31f3ee08d9fd4d1fafdc1cc",
+          "5960": "1303c8d33404846d8f955f3b19b9ae4d22ea46d472a25759582fc30a8f632cf9",
+          "5961": "b6323cf19a51b3664199e57694acdc707ef520041a097abe3b0a294031241ca1",
+          "5962": "c35cc8685845c07d8aa361248e47b8acbda0312fa3a62ed230520e6acd38abb0",
+          "5963": "ea616f75d93877f1682cd66ff505cc2914f51613729914ca757f66db96fade11",
+          "5964": "0ed12d89f0dce39d39a0818ba5321263120848e3cf17a27cb1cba5da6b0913d7",
+          "5965": "0cb40483ce24b264b723e95110fd0592cfd4f0d275c7c82bcb53855c4a7e19e2",
+          "5966": "bf6d1216db6728576523936ca4d84caf6b55eadbe1365ac6074daaf28a902945",
+          "5967": "2c99652f4abab6ea8294f4b59cebdd97405188fc2437297f7487d72868923d6f",
+          "5968": "3bf351ef920300e23d51fb08766a26f869f718f65d7b9fccd892dcb9adba0879",
+          "5969": "448bd855554e165c39f4a7b3e979ee3cd27f919b277c4c60cd13a463210b23d9",
+          "5970": "837d09a884ec49059d3ab2042e5ea9eafb68cdf17d2e7b30559e5a01dd90d693",
+          "5971": "3b7e7927a50a5be30bff62ddf1ed13f73faf45613673809428e8363eceef82a6",
+          "5972": "59bac3f3c7d33a978da8a56d1ab2f62b64e4e5dcd844dccc1b96e48528dc9d36",
+          "5973": "3a728f3aa56505983ef230e8bff5a2be1cee9e61eafd0c12b5854b8eac54d187",
+          "5974": "037436178637774289e75b6d2533fdb1246ca193afe7d64d7faca0f9d00b43d1",
+          "5975": "7ae3266381483cefab487f4b062fa6cc3103fa1191d1565bf92d7fcd420465d6",
+          "5976": "9264ad352a6515a13d97f47627ad238d1fc2a4947885722d2b3656133a5d28e4",
+          "5977": "8284e867b84d2adc31105559393b783b79807d0c33ce904e292d3378e447998a",
+          "5978": "75c13aa3529efdc6fcd90aa628a1bab22c23148ec5601b8393c9ed946e15cf4c",
+          "5979": "5f3db3b30e5c60f32302326a1b3f2831c9ab021ed3335151f8fbe5476fe6039d",
+          "5980": "e61227bc3c6c486c62322401b1ebac8c1eea2316fde0f206b1bb5000824520f4",
+          "5981": "ef56498af29de57da2c24f828ead5dffa5b41a34e34cb2b7095678910df6da00",
+          "5982": "d724ad8c71e3e2f939bd314bdf3fbe246ee5c724ab424cf3fc182b2483141d48",
+          "5983": "0c780138e1e3a551fe893d0e80ef4eda6c863f173e750e890889bc97ae3bf5dd",
+          "5984": "2eadebc21222e15087209293cc495b506e77a428b6c851969be8211c12ef443e",
+          "5985": "50d153da74080a9427dbff21caff1e7afc5a0832a867a8869e04363bcb7b6a0b",
+          "5986": "08c87c7d93b52200b9c4b5461a880408522c4439eaa2e9ace46e91d91f20ad0b",
+          "5987": "d9634896fe68fa39c3523c8a487aa856274c8039e05b476c6042e78471ec1966",
+          "5988": "bb927c3a9aaccca74b6f33009f7e1a65df0ac3a6b55b8e500bc84cabd825fcf2",
+          "5989": "437050f3c61bbcd863030b03427cd4e38f57c313a2fa9a4dce9279fc27249c55",
+          "5990": "ec1f2d332acf7ed0f39684ce876ee04fb4d95dd94017adcb393e166fa8814726",
+          "5991": "a8e65666faab5349b5f679f30b94e550e6d480624b981991c5162bdc164f6d39",
+          "5992": "0c254835e7cfea456ac590347d0c813f6a7c69c1b6548e268f145fe902f77e49",
+          "5993": "cb9bad88642754f7e794f31020da18e0e918a3aadc04979e590f7e0d5a9e0a71",
+          "5994": "5680b82258e3dbabbf5ad3911780bfd0c2306f7cb22dfda5d60a29948e868181",
+          "5995": "b90d8691490233a2d897bc0a76ce1ccadb7eb61c6db3dfb20e302c5572e8db84",
+          "5996": "cd2071e2a4ded9a787f3bf16691189c8d7c05992436529ea6e2f98697355eb72",
+          "5997": "f6f332a7a117a23937f23645e6e6aaa5db197e0fc3cd8e7423ee68e9be022cd8",
+          "5998": "3bdc4045c0c0cb96c3a17dfd9157c2afcfe886c77896e08a8acd100c3cc9a54a",
+          "5999": "fac01e35465161a1d0a182527d71d67dcf7f9ea9aab561803a6494cdb5d499aa",
+          "6000": "0efd02643042b627ff62a4ee87b0185a32dab0c081a4116feda5cf0a10165387",
+          "6001": "c07b633d0f92756d727d82e1856ab46bd290eaf36c41e698ef4f3d7d38cfca4c",
+          "6002": "e00497d5cc830cd2e271215f46319ebb58f5888433a14a30e01e4dfc21bf2fce",
+          "6003": "7f5534f7349859e74466dbf2f403b316f2c2218f36cd9d776a3bc3c0888e304e",
+          "6004": "7080912beccb8c7044f208df607dcda540321e90b6b11326a4f84950467d1c69",
+          "6005": "053aee7f0190e76890c797f70ed282f621d5813367ea0df94d6b84960756a104",
+          "6006": "bddee485e4975318ea04bb3fd106bc317670437aa1fb83a206a682cce1911d5a",
+          "6007": "702a562e3773c0d5148e0e3cae89ec6fc1243ca122079169dea9898b902fbb91",
+          "6008": "63687842eb1d76e748b2a4e5b693d7743974957290c2543e68ca168d925d502e",
+          "6009": "d17758e7f4f0d3d9a53faeb84c1788542b04b0215dd3cd8a3b987f76b090e1ab",
+          "6010": "88f61ca6e5083285fa41a3f09924bd44aa0897809b12512c7d1b7531feba1bf7",
+          "6011": "e4f04006c6a307ecffe141ffbae7eca609c34437cf0d8323af529d45b11dbd1e",
+          "6012": "cd96229efa66bd725fc2b4d266860e76cacdd2ed08ebd4ab19dc63b081d9a0f2",
+          "6013": "3d3d556526bed7dee446d3910bb9753cbb6d5f11d1e1cb73243d55b2846ac397",
+          "6014": "c549e76a5dd68c2fff2a11958889a9ba8356a6cb8810cd7ce9185ff8f803caea",
+          "6015": "08e095fdb90d83cefae7d1385d5daa2cde94522b1297f9ebf1e854db3c2b5f6a",
+          "6730": "ad1c5681555d9c0bd7cd1460982036be6347f9ca76b462bccacba699da29206f",
+          "6731": "006441fc0509d83360363fc120521be9a83e36149f26d6139a7a83a78393d862"
+        },
+        "deleteRows": 92,
+        "keepRows": 4,
+        "protectedOperationalIds": [
+          6712,
+          6713,
+          6714,
+          6715
+        ],
+        "table": "WorkAssignment"
+      },
+      {
+        "currentRows": 20,
+        "deleteIds": [
+          2516,
+          2517,
+          2518,
+          2519,
+          2520,
+          2521,
+          3202,
+          3203,
+          3204,
+          3205,
+          3206,
+          3207,
+          3208,
+          3209,
+          3210,
+          3211,
+          3578,
+          3579
+        ],
+        "deleteRowHashes": {
+          "2516": "c257b31d4b44116d9cd8db49c3d1c72594daced32e3b3d43d5df5a317b6a1d18",
+          "2517": "746728066aafce27242eb1cad9e095d76114338bbd5e611fd8174a0314110508",
+          "2518": "5260c7f2b822f454fb9c3e5c841e6c389848a5358a04b1cf4ec6cc8dccee5344",
+          "2519": "cd080f82511af409246d99428fdde601ca1b5359e29277eb75657cddfd0a8f01",
+          "2520": "595ee808710dbd4d74bfafa8c7da2e900a6d1f4d037dd04f47c4cc66d2c1cb75",
+          "2521": "f9fe29159a39ccf5605591ec6bc6808ac88edcc9099d14e1c52f208c42573d9e",
+          "3202": "db5144024fd704e4bd4270d2c87f04ae04c67b15db9fe61f445310df76888370",
+          "3203": "9bb57126682086513f25a42492390ea4f6c74f68e2885fd32a1d0d609391d997",
+          "3204": "933c01f8fc6fabfd10b374cffcc0cc0e4b65db2c2aa56062c542ec6b78e0b3f1",
+          "3205": "6409b666f5814c01cfeb20ffb7f6431b0797d25cefe99ae960809d8a92a4ffcd",
+          "3206": "e2c8ae6a49dce6c1e21cf2a930ad3a0e80d31ce982ae6f7bca38c795fefc1847",
+          "3207": "4fb9ec5723053e1fdd38ab639503b4615fba999a4ae28944c51ac53feb138f84",
+          "3208": "a72e3e975bdff4cc05eb719de79b4409abbe002f54d9dbd16041b8bc2c95fc0f",
+          "3209": "a08725aad024f5d33ef307ae77c1e9c4493ef79b8c6567d5c2e475944bafe031",
+          "3210": "2586e61c3f0a81948607709f36e36a92ec7a2116dfd20a15be8bc725057f9942",
+          "3211": "b839cfcf0a3f34ddafeb73468b4b1c424bed4eab2d0b1329387e430ea1509a98",
+          "3578": "b1837152053edc9f7041db8682f86cc29579a737712a8f2921f0f20983a20235",
+          "3579": "51994788533d2addab3b62c71ced810860f9ddfea14bb2a1d1fc31231f5570a5"
+        },
+        "deleteRows": 18,
+        "keepRows": 2,
+        "protectedOperationalIds": [
+          3569,
+          3570
+        ],
+        "table": "WorkSchedule"
+      },
+      {
+        "currentRows": 30,
+        "deleteIds": [],
+        "deleteRowHashes": {},
+        "deleteRows": 0,
+        "keepRows": 30,
+        "protectedOperationalIds": [],
+        "table": "flyway_schema_history"
+      }
+    ],
+    "tablesWithDeletes": 25,
+    "totalDeleteRows": 284,
+    "unknownScheduleIds": []
+  },
+  "sampleScope": "32 batches;8 completed encounters;24 CLS;all business writes rolled back",
+  "scheduleMapping": [
+    {
+      "departmentId": 3077,
+      "end": "2026-10-11",
+      "key": "week:0:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-06",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-10-11",
+      "key": "week:0:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-06",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-10-11",
+      "key": "week:0:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-06",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-10-11",
+      "key": "week:0:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-06",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-10-18",
+      "key": "week:1:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-12",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-10-18",
+      "key": "week:1:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-12",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-10-18",
+      "key": "week:1:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-12",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-10-18",
+      "key": "week:1:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-12",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-10-25",
+      "key": "week:2:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-19",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-10-25",
+      "key": "week:2:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-19",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-10-25",
+      "key": "week:2:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-19",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-10-25",
+      "key": "week:2:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-19",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-11-01",
+      "key": "week:3:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-26",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-11-01",
+      "key": "week:3:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-26",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-11-01",
+      "key": "week:3:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-26",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-11-01",
+      "key": "week:3:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-10-26",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-11-08",
+      "key": "week:4:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-02",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-11-08",
+      "key": "week:4:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-02",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-11-08",
+      "key": "week:4:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-02",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-11-08",
+      "key": "week:4:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-02",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-11-15",
+      "key": "week:5:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-09",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-11-15",
+      "key": "week:5:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-09",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-11-15",
+      "key": "week:5:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-09",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-11-15",
+      "key": "week:5:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-09",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-11-22",
+      "key": "week:6:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-16",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-11-22",
+      "key": "week:6:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-16",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-11-22",
+      "key": "week:6:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-16",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-11-22",
+      "key": "week:6:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-16",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-11-29",
+      "key": "week:7:department:3077",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-23",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-11-29",
+      "key": "week:7:department:3078",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-23",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-11-29",
+      "key": "week:7:department:503",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-23",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-11-29",
+      "key": "week:7:department:502",
+      "sqlStatus": "CLONE_SAMPLE_PASS",
+      "start": "2026-11-23",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3077,
+      "end": "2026-12-06",
+      "key": "week:8:department:3077",
+      "sqlStatus": "BLOCKED_HEAD_TERM",
+      "start": "2026-11-30",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 3078,
+      "end": "2026-12-06",
+      "key": "week:8:department:3078",
+      "sqlStatus": "BLOCKED_HEAD_TERM",
+      "start": "2026-11-30",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 503,
+      "end": "2026-12-06",
+      "key": "week:8:department:503",
+      "sqlStatus": "BLOCKED_HEAD_TERM",
+      "start": "2026-11-30",
+      "status": "PUBLISHED"
+    },
+    {
+      "departmentId": 502,
+      "end": "2026-12-06",
+      "key": "week:8:department:502",
+      "sqlStatus": "BLOCKED_HEAD_TERM",
+      "start": "2026-11-30",
+      "status": "PUBLISHED"
+    }
+  ],
+  "schemaFingerprint": "ce6281238e7a4c81668cfa9d4cd9b26f6818fd951978e18c78abf080673b59e4",
+  "seedPlanHash": "2c3131aeed0ab976390e000219aac457ac1855ed9b59ff5e85cd9aded6ca5f4f",
+  "simplifiedTenure": {
+    "backupStatus": "PREVIOUS_VERIFIED_BACKUP_UNCHANGED_NOT_RESTORED_THIS_TURN",
+    "contractBackendSchemaChanges": 0,
+    "dailyNumberRequirement": "NOT_IMPLEMENTED_IN_SOURCE_API_REQUIRES_SCOPE_DECISION",
+    "decision03A": "CANCELLED_NOT_IMPLEMENTED",
+    "evidence": {
+      "checks36": [
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:0:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:0:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:0:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:0:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:1:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:1:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:1:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:1:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:2:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:2:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:2:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:2:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:3:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:3:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:3:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:3:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:4:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:4:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:4:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:4:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:5:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:5:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:5:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:5:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:6:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:6:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:6:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:6:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:7:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:7:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:7:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:7:department:502",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:8:department:3077",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:8:department:3078",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:8:department:503",
+          "singleTermCoverage": "PASS"
+        },
+        {
+          "activeRoles": "PASS",
+          "headMembership": "PASS",
+          "key": "week:8:department:502",
+          "singleTermCoverage": "PASS"
+        }
+      ],
+      "dailyStt": "BLOCKED_NO_SOURCE_PERSISTENT_NUMBER_SCHEMA_NO_V31_ALLOWED",
+      "existingStaffMembership7": "PASS",
+      "fullWriter": "NOT_RUN_REQUIRES_PRIOR_V31_NUMBER_SCHEMA",
+      "proposedUpdates": [
+        {
+          "departmentId": 3077,
+          "id": 141,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-04T17:00:00",
+          "staffId": 4402,
+          "table": "DepartmentHeadAssignment",
+          "unchangedToUtc": "2026-12-08T17:00:00"
+        },
+        {
+          "departmentId": 3078,
+          "id": 142,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-04T17:00:00",
+          "staffId": 4403,
+          "table": "DepartmentHeadAssignment",
+          "unchangedToUtc": "2026-12-08T17:00:00"
+        },
+        {
+          "departmentId": 503,
+          "id": 703,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-05T17:00:00",
+          "staffId": 7140,
+          "table": "DepartmentHeadAssignment",
+          "unchangedToUtc": "2026-12-31T17:00:00"
+        },
+        {
+          "departmentId": 502,
+          "id": 704,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-05T17:00:00",
+          "staffId": 7142,
+          "table": "DepartmentHeadAssignment",
+          "unchangedToUtc": "2026-12-31T17:00:00"
+        },
+        {
+          "departmentId": 3077,
+          "id": 5168,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-04T17:00:00",
+          "staffId": 4402,
+          "table": "StaffDepartment",
+          "unchangedToUtc": "2026-12-08T17:00:00"
+        },
+        {
+          "departmentId": 3078,
+          "id": 5169,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-04T17:00:00",
+          "staffId": 4403,
+          "table": "StaffDepartment",
+          "unchangedToUtc": "2026-12-08T17:00:00"
+        },
+        {
+          "departmentId": 3078,
+          "id": 5170,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-04T17:00:00",
+          "staffId": 4404,
+          "table": "StaffDepartment",
+          "unchangedToUtc": "2026-12-08T17:00:00"
+        },
+        {
+          "departmentId": 503,
+          "id": 7628,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-05T17:00:00",
+          "staffId": 7139,
+          "table": "StaffDepartment",
+          "unchangedToUtc": "2026-12-31T17:00:00"
+        },
+        {
+          "departmentId": 503,
+          "id": 7629,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-05T17:00:00",
+          "staffId": 7140,
+          "table": "StaffDepartment",
+          "unchangedToUtc": "2026-12-31T17:00:00"
+        },
+        {
+          "departmentId": 502,
+          "id": 7630,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-05T17:00:00",
+          "staffId": 7141,
+          "table": "StaffDepartment",
+          "unchangedToUtc": "2026-12-31T17:00:00"
+        },
+        {
+          "departmentId": 502,
+          "id": 7631,
+          "newFromUtc": "2026-10-05T17:00:00",
+          "oldFromUtc": "2026-12-05T17:00:00",
+          "staffId": 7142,
+          "table": "StaffDepartment",
+          "unchangedToUtc": "2026-12-31T17:00:00"
+        }
+      ],
+      "rollback": "PASS_ALL_CLONE_TABLE_HASHES",
+      "schemaChanges": 0,
+      "scope": "SQL_PREDICATES_MATCH_CURRENT_REPOSITORY_NOT_HTTP_PUBLISH_ACCEPTANCE",
+      "sourceWrites": 0,
+      "status": "TENURE_COMPONENT_PASS_FULL_WRITER_BLOCKED_SCHEMA_DEPENDENCY"
+    },
+    "execution04Proposed": false,
+    "fullWriter": "BLOCKED_OLD_WRITER_REQUIRES_V31_SCHEMA_NOT_ALLOWED",
+    "headMapping": [
+      {
+        "accountId": 8201,
+        "login": "demo.doctor",
+        "staffId": 4402
+      },
+      {
+        "accountId": 8202,
+        "login": "demo.labhead",
+        "staffId": 4403
+      },
+      {
+        "accountId": 11668,
+        "login": "demo.task01.xn.head",
+        "staffId": 7140
+      },
+      {
+        "accountId": 11670,
+        "login": "demo.task01.cdha.head",
+        "staffId": 7142
+      }
+    ],
+    "newV31CreatedOrApplied": false,
+    "parentManifestHash": "513c6e8a0e7da9adfd77bec8389ad26ce7d24d1f22a7f35ce32331d5405c1a39",
+    "plannedDeleteRows": 284,
+    "plannedDeleteTables": 25,
+    "plannedUpdateRows": 11,
+    "plannedUpdateTables": 2,
+    "previousNumberEvidence": "HISTORICAL_CLONE_V31_NOT_SOURCE_COMPATIBILITY_PROOF",
+    "sourceDataSchemaUnchanged": "PASS",
+    "tools": {
+      "simplified_manifest.py": "8c398154ba7bbb7c7fa59616e3b4994f63c8cc4767990d1192903cec4f229b90",
+      "test_simplified_tenure.py": "3f7be3a50352870c8d8c65b10dad165ad3f8c07a4b182ddad8448305d5545351"
+    },
+    "validatedFullCreateCounts": null
+  },
+  "sourceWritesExecuted": 0,
+  "sqlChecks": {
+    "afterReset": "PASS_REJECTED_AND_SQL_ROLLBACK_RESTORED_CORE_HASHES",
+    "completeRebuild36Batches": "BLOCKED_HEAD_TERM_OUTSIDE_PERIOD_USER_CHOSE_NO_SPLIT",
+    "durableReplayAcrossConnections": "PASS",
+    "immutableNumber": "PASS_REJECTED_AND_SQL_ROLLBACK_RESTORED_CORE_HASHES",
+    "midway": "PASS_REJECTED_AND_SQL_ROLLBACK_RESTORED_CORE_HASHES",
+    "missingReview": "PASS_REJECTED_AND_SQL_ROLLBACK_RESTORED_CORE_HASHES",
+    "sourceWriteGuard": "PASS_REJECTED_BEFORE_DML",
+    "wrongAllocation": "PASS_REJECTED_AND_SQL_ROLLBACK_RESTORED_CORE_HASHES"
+  },
+  "sqlInvariants": {
+    "encounterClinicalReviewSnapshot": "PASS",
+    "fkAndReceipts": "PASS",
+    "invoicePriceAllocation": "PASS",
+    "labDutyValidity": "PASS",
+    "oldRowsPreserved": "PASS",
+    "outstandingAmount": "0",
+    "paidAmount": "3360000"
+  },
+  "sqlSampleCreateCounts": {
+    "Account": 36,
+    "AccountRole": 36,
+    "Appointment": 8,
+    "AppointmentEvent": 16,
+    "AuditEvent": 1018,
+    "ClinicalOrder": 24,
+    "ClinicalOrderEvent": 144,
+    "ClinicalQueueEntry": 24,
+    "ClinicalReview": 24,
+    "CommandReceipt": 1,
+    "DepartmentHeadAssignment": 4,
+    "Diagnosis": 8,
+    "Encounter": 8,
+    "EncounterEvent": 40,
+    "EncounterHistorySnapshot": 8,
+    "FileObject": 8,
+    "Invoice": 8,
+    "InvoiceLine": 32,
+    "Patient": 29,
+    "PatientAllergy": 30,
+    "PatientHistory": 30,
+    "Payment": 8,
+    "PaymentAllocation": 32,
+    "Prescription": 8,
+    "PrescriptionItem": 8,
+    "PrevisitResponse": 8,
+    "ResultAttachment": 8,
+    "ResultValue": 160,
+    "ResultVersion": 24,
+    "ServicePrice": 9,
+    "Staff": 7,
+    "StaffDepartment": 13,
+    "StaffSpecialty": 5,
+    "VitalSign": 8,
+    "WorkAssignment": 408,
+    "WorkSchedule": 32
+  },
+  "sqlSampleCreateRows": 2274,
+  "sqlSampleCreateTables": 36,
+  "status": "FULL_CLONE_60_PASS_ELIGIBLE_FOR_REBUILD04_REVIEW",
+  "task": "DEMO.REBUILD.03",
+  "toolFingerprints": {
+    ".gitignore": "32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b",
+    "README.md": "6d443167283a1fd7f368e704bc0aaaeacbe0c797f9104edf1fece2f9fd67ef71",
+    "clone_sql.py": "e55485cb94772361d65f11b9055ee8b4b5faed4a1ffb59b20140801aee32c1fd",
+    "dry_run.py": "5bcf6722642bda3e001fee9f69428c1f5513d07298674753b57180fa8234f2f8",
+    "final_report.py": "0964c2b737e8bd94fedb4f025cafc12fdc5ae319d107aac610b020fb1498d4db",
+    "prepare_clone.py": "194da1f2aefb0ee3e66c8d67f3a9a878565e1af95e4e7a768a30620a5fa16a09",
+    "proposed_V31__daily_number_reservations.sql": "d227ca303bfaef0147dc73fc57cf87d7a16b00408f020408bc141a82d4fbc179",
+    "seed_plan.py": "53168db41c098e35eab072c41e131f40cdf0dc30f609fb688f035b1b0e3881a6",
+    "sql_invariants.py": "8eecabc62a14ee705ef5313ec245d6f11a278c1552798b33ce38bbfdeb5e81fa",
+    "sql_writer.py": "16c408249fbf22ecef73c1306ecd20ae38a57f588b77c58fb18c4f7ecb0c8bf8",
+    "test_dry_run.py": "db8c5e491ee36871969bccef0e1899c832f13f84fc7a7d025aada3240995ff39",
+    "test_number_clone.py": "874f31e0bb6db4065b7cc3a77797208c801525d8fc3ee540c09b6c7fdb838c28",
+    "test_sql_clone.py": "6320dee686a2e657062418df0cf07fbac47e8ee15dce271a30c9571185985734",
+    "update_handoff.py": "06c2e4387c61a6dc312cb506083b6feb1e0574c4efd5e3dfd74cadf14a261ebb",
+    "validate_clone_writer.py": "98f3f14a68d24a5536dd805631264025699f6f749812d74da79f946013e12eee"
+  },
+  "validatedFullSqlCreateCounts": {
+    "Account": 36,
+    "AccountRole": 36,
+    "Appointment": 60,
+    "AppointmentEvent": 98,
+    "AuditEvent": 1554,
+    "ClinicalOrder": 30,
+    "ClinicalOrderEvent": 179,
+    "ClinicalQueueEntry": 30,
+    "ClinicalReview": 28,
+    "CommandReceipt": 1,
+    "Diagnosis": 50,
+    "Encounter": 60,
+    "EncounterEvent": 170,
+    "EncounterHistorySnapshot": 50,
+    "FileObject": 10,
+    "Invoice": 50,
+    "InvoiceLine": 80,
+    "Patient": 29,
+    "PatientAllergy": 30,
+    "PatientHistory": 30,
+    "Payment": 40,
+    "PaymentAllocation": 70,
+    "Prescription": 30,
+    "PrescriptionItem": 30,
+    "PrevisitResponse": 60,
+    "ResultAttachment": 10,
+    "ResultValue": 200,
+    "ResultVersion": 30,
+    "ServicePrice": 9,
+    "Staff": 7,
+    "StaffDepartment": 6,
+    "StaffSpecialty": 5,
+    "VitalSign": 50,
+    "WorkAssignment": 460,
+    "WorkSchedule": 36
+  },
+  "virtualModelOnly": {
+    "counts": {
+      "Account": 36,
+      "AccountRole": 36,
+      "Appointment": 60,
+      "AppointmentEvent": 98,
+      "AuditEvent": 1244,
+      "ClinicalOrder": 30,
+      "ClinicalOrderEvent": 179,
+      "ClinicalQueueEntry": 30,
+      "ClinicalReview": 28,
+      "CommandReceipt": 1244,
+      "Diagnosis": 50,
+      "Encounter": 60,
+      "EncounterEvent": 170,
+      "EncounterHistorySnapshot": 50,
+      "FileObject": 10,
+      "Invoice": 50,
+      "InvoiceLine": 80,
+      "Patient": 29,
+      "PatientAllergy": 30,
+      "PatientHistory": 30,
+      "Payment": 40,
+      "PaymentAllocation": 70,
+      "Prescription": 30,
+      "PrescriptionItem": 30,
+      "PrevisitResponse": 60,
+      "ResultAttachment": 10,
+      "ResultValue": 200,
+      "ResultVersion": 30,
+      "Staff": 7,
+      "StaffSpecialty": 5,
+      "VitalSign": 50,
+      "WorkAssignment": 460,
+      "WorkSchedule": 36
+    },
+    "modelStructuralInvariants": "PASS",
+    "monetaryInvariants": "BLOCKED_EXISTING_HISTORICAL_PRICE_COVERAGE",
+    "sqlBusinessValidation": "NOT_EXECUTED",
+    "tablesWithCreates": 33,
+    "totalRows": 4572,
+    "unresolvedTables": [
+      "StaffDepartment",
+      "DepartmentHeadAssignment",
+      "ServicePrice"
+    ]
+  },
+  "withoutV31": {
+    "backup": {
+      "path": "D:\\Nam_4\\Project_1\\SuncareDemoValidation\\Rebuild03-20261206\\source-copy-only.bak",
+      "sha256": "23c42723e32d49ce5e14f132fc2fe455a787a31a64cb823ef26d16c507dfd8f2",
+      "verifyRestoreThisTurn": "PASS_CLEAN_SOURCE_SCHEMA_NO_V31"
+    },
+    "cloneIdentity": {
+      "backup": "D:\\Nam_4\\Project_1\\SuncareDemoValidation\\Rebuild03-20261206\\source-copy-only.bak",
+      "cleanRestoreWithoutV31": true,
+      "cloneDatabaseGuid": "57C8FD10-9CA0-4A17-992C-F57500AF7DFA",
+      "cloneIdentity": "LAPTOP-LB9NCPGI\\MSSQLSERVER01",
+      "cloneServer": "localhost\\MSSQLSERVER01",
+      "database": "SuncareClinicMigrationTest",
+      "restored": true,
+      "sourceBaselineManifestHash": "15f9b8da4f1d18cc9b3e788ada636c4159c4d7ce4e10017f5af1ded452c2ea83",
+      "sourceServer": "127.0.0.1,1433",
+      "verifyOnly": "PASS"
+    },
+    "concurrency": {
+      "concurrentFullWriters": [
+        {
+          "createdEncounters": 0,
+          "replayed": true
+        },
+        {
+          "createdEncounters": 60,
+          "replayed": false
+        }
+      ],
+      "durableReplayNewConnection": "PASS",
+      "payloadConflict": "PASS",
+      "restoreAfterCommit": "PASS_ALL_TABLE_FINGERPRINTS",
+      "scope": "CLONE_ONLY_FULL_COMMIT_THEN_RESTORE_SOURCE_BACKUP",
+      "sourceConnectionRejectedBeforeDml": "PASS"
+    },
+    "decision": "PERSISTENT_STT_DEFERRED_NO_V31",
+    "deleteRows": 284,
+    "deleteTables": 25,
+    "displayStt": "RECOMPUTED_PER_VN_DAY_TIME_THEN_ID_NOT_DATABASE_ID_NOT_PERSISTENT",
+    "displaySttSurface": "SQL_READ_MODEL_ONLY_EXISTING_PRODUCT_UI_UNCHANGED",
+    "emrDashboardScope": "SQL_LINKED_PUBLICATION_AND_DAILY_DATA_NOT_BROWSER_OR_HTTP_AUTH",
+    "executionConditions": [
+      "EXPLICIT_REBUILD04_APPROVAL",
+      "SOURCE_SERVER_DB_NAME_AND_HASH_RECHECK",
+      "FREEZE_TEST_WRITERS_WEBHOOK",
+      "FRESH_BACKUP_VERIFYONLY",
+      "RECHECK_REAL_CLOCK_SHIFT_FOR_OPEN_DEMO",
+      "REVIEW_SOURCE_EXECUTION_ADAPTER_WITH_NO_CLONE_GUID_BYPASS"
+    ],
+    "fullWriter": {
+      "afterReset": "PASS_INJECTED_FAILURE",
+      "afterResetRollback": "PASS_ALL_TABLE_FINGERPRINTS",
+      "full": {
+        "acceptance": {
+          "appointments": 60,
+          "assignments": 460,
+          "clinicalOrders": 30,
+          "dashboardDailySql": "PASS_60_ENCOUNTERS_GROUPED_BY_VN_BOOKING_DATE",
+          "displayStt": "PASS_DAILY_TIME_THEN_ID_RECOMPUTED_NOT_PERSISTENT",
+          "emrProjection": "PASS_38_COMPLETED_PUBLISHED_ONLY_SQL_NOT_BROWSER",
+          "encounters": 60,
+          "labQueues": {
+            "DONE": 29,
+            "STARTED": 1
+          },
+          "patients": 30,
+          "publishedResults": 29,
+          "reviews": 28,
+          "schedules": 36,
+          "states": {
+            "COMPLETED": 38,
+            "IN_PROGRESS": 10,
+            "PLANNED": 10,
+            "WAITING_CLS": 2
+          }
+        },
+        "deleted": {
+          "Appointment": 4,
+          "AppointmentEvent": 6,
+          "ClinicalOrder": 4,
+          "ClinicalOrderEvent": 16,
+          "ClinicalQueueEntry": 2,
+          "ClinicalReview": 2,
+          "CommandReceipt": 69,
+          "Diagnosis": 2,
+          "Encounter": 4,
+          "EncounterEvent": 12,
+          "EncounterHistorySnapshot": 3,
+          "FileObject": 1,
+          "Invoice": 3,
+          "InvoiceLine": 7,
+          "Payment": 3,
+          "PaymentAllocation": 7,
+          "Prescription": 1,
+          "PrescriptionItem": 1,
+          "PrevisitResponse": 3,
+          "ResultAttachment": 1,
+          "ResultValue": 20,
+          "ResultVersion": 2,
+          "VitalSign": 1,
+          "WorkAssignment": 92,
+          "WorkSchedule": 18
+        },
+        "inserted": {
+          "Account": 36,
+          "AccountRole": 36,
+          "Appointment": 60,
+          "AppointmentEvent": 98,
+          "AuditEvent": 1554,
+          "ClinicalOrder": 30,
+          "ClinicalOrderEvent": 179,
+          "ClinicalQueueEntry": 30,
+          "ClinicalReview": 28,
+          "CommandReceipt": 1,
+          "Diagnosis": 50,
+          "Encounter": 60,
+          "EncounterEvent": 170,
+          "EncounterHistorySnapshot": 50,
+          "FileObject": 10,
+          "Invoice": 50,
+          "InvoiceLine": 80,
+          "Patient": 29,
+          "PatientAllergy": 30,
+          "PatientHistory": 30,
+          "Payment": 40,
+          "PaymentAllocation": 70,
+          "Prescription": 30,
+          "PrescriptionItem": 30,
+          "PrevisitResponse": 60,
+          "ResultAttachment": 10,
+          "ResultValue": 200,
+          "ResultVersion": 30,
+          "ServicePrice": 9,
+          "Staff": 7,
+          "StaffDepartment": 6,
+          "StaffSpecialty": 5,
+          "VitalSign": 50,
+          "WorkAssignment": 460,
+          "WorkSchedule": 36
+        },
+        "invariants": {
+          "encounterClinicalReviewSnapshot": "PASS",
+          "fkAndReceipts": "PASS",
+          "invoicePriceAllocation": "PASS",
+          "labDutyValidity": "PASS",
+          "oldRowsPreserved": "PASS",
+          "outstandingAmount": "1000000",
+          "paidAmount": "7200000"
+        },
+        "reservationCount": 0,
+        "updated": {
+          "DepartmentHeadAssignment": 4,
+          "StaffDepartment": 7
+        }
+      },
+      "fullRollback": "PASS_ALL_TABLE_FINGERPRINTS",
+      "midway": "PASS_INJECTED_FAILURE",
+      "midwayRollback": "PASS_ALL_TABLE_FINGERPRINTS",
+      "status": "FULL_WRITER_60_PASS_SOURCE_SCHEMA_NO_V31"
+    },
+    "insertRows": 3654,
+    "insertTables": 35,
+    "legacySections": "PRIOR_TASK_SNAPSHOTS_SUPERSEDED_BY_THIS_SECTION",
+    "parentManifestHash": "96e153e63c88f445ce92143217cdd459fe708a1f4d9909b7e9226bd5d1814110",
+    "schemaOrRuntimeApplicationChanges": 0,
+    "sourceWrites": 0,
+    "toolFingerprints": {
+      ".gitignore": "32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b",
+      "README.md": "4cc417eba4f97e2675fcfbc966e7934786e1fdefc4ce0b47892a2f8913389fad",
+      "clone_sql.py": "e55485cb94772361d65f11b9055ee8b4b5faed4a1ffb59b20140801aee32c1fd",
+      "dry_run.py": "5bcf6722642bda3e001fee9f69428c1f5513d07298674753b57180fa8234f2f8",
+      "final_report.py": "0964c2b737e8bd94fedb4f025cafc12fdc5ae319d107aac610b020fb1498d4db",
+      "full_replay_concurrency.py": "8adb07b89121bf7f70da84b6f330ee1e414c5ac0f19c7db93f50e3cd394f70ff",
+      "full_without_v31.py": "172313ccece47f3584530404291b1e6a620dc1ee9fc9c5ea89f084921548e0b7",
+      "prepare_clone.py": "194da1f2aefb0ee3e66c8d67f3a9a878565e1af95e4e7a768a30620a5fa16a09",
+      "proposed_V31__daily_number_reservations.sql": "d227ca303bfaef0147dc73fc57cf87d7a16b00408f020408bc141a82d4fbc179",
+      "restore_clean_clone.py": "9f2128f6a66b2b1989dc4ef0c549ec993d43abc3c369e16e689e833f64e77cb4",
+      "seed_plan.py": "53168db41c098e35eab072c41e131f40cdf0dc30f609fb688f035b1b0e3881a6",
+      "simplified_manifest.py": "8c398154ba7bbb7c7fa59616e3b4994f63c8cc4767990d1192903cec4f229b90",
+      "sql_invariants.py": "08bf17d39650663ce8eb3e3889fe32b5538ef3af0f77b3284ff94284d794b250",
+      "sql_writer.py": "3e8144ae68cb472b30d89dc9a8a5c2698477e4f0669687ffc6d07e69ff043f65",
+      "test_dry_run.py": "db8c5e491ee36871969bccef0e1899c832f13f84fc7a7d025aada3240995ff39",
+      "test_number_clone.py": "874f31e0bb6db4065b7cc3a77797208c801525d8fc3ee540c09b6c7fdb838c28",
+      "test_simplified_tenure.py": "3f7be3a50352870c8d8c65b10dad165ad3f8c07a4b182ddad8448305d5545351",
+      "test_sql_clone.py": "43e0ec5df44b1a59c1d720226e46f01ec6083e796059049c4a8e65895995f724",
+      "update_handoff.py": "06c2e4387c61a6dc312cb506083b6feb1e0574c4efd5e3dfd74cadf14a261ebb",
+      "validate_clone_writer.py": "ebf90399af93204598014703b4e20c33932612c3f317f660aba9290a4a16e3b5",
+      "without_v31_manifest.py": "7c88548025e2e0bc9e37da376c08eed711f1c1cc01a7c1083faaa1c471efb51d"
+    },
+    "updateCounts": {
+      "DepartmentHeadAssignment": 4,
+      "StaffDepartment": 7
+    },
+    "updateRows": 11,
+    "updateTables": 2,
+    "updateTargets": [
+      {
+        "departmentId": 3077,
+        "id": 141,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-04T17:00:00",
+        "staffId": 4402,
+        "table": "DepartmentHeadAssignment",
+        "unchangedToUtc": "2026-12-08T17:00:00"
+      },
+      {
+        "departmentId": 3078,
+        "id": 142,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-04T17:00:00",
+        "staffId": 4403,
+        "table": "DepartmentHeadAssignment",
+        "unchangedToUtc": "2026-12-08T17:00:00"
+      },
+      {
+        "departmentId": 503,
+        "id": 703,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-05T17:00:00",
+        "staffId": 7140,
+        "table": "DepartmentHeadAssignment",
+        "unchangedToUtc": "2026-12-31T17:00:00"
+      },
+      {
+        "departmentId": 502,
+        "id": 704,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-05T17:00:00",
+        "staffId": 7142,
+        "table": "DepartmentHeadAssignment",
+        "unchangedToUtc": "2026-12-31T17:00:00"
+      },
+      {
+        "departmentId": 3077,
+        "id": 5168,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-04T17:00:00",
+        "staffId": 4402,
+        "table": "StaffDepartment",
+        "unchangedToUtc": "2026-12-08T17:00:00"
+      },
+      {
+        "departmentId": 3078,
+        "id": 5169,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-04T17:00:00",
+        "staffId": 4403,
+        "table": "StaffDepartment",
+        "unchangedToUtc": "2026-12-08T17:00:00"
+      },
+      {
+        "departmentId": 3078,
+        "id": 5170,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-04T17:00:00",
+        "staffId": 4404,
+        "table": "StaffDepartment",
+        "unchangedToUtc": "2026-12-08T17:00:00"
+      },
+      {
+        "departmentId": 503,
+        "id": 7628,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-05T17:00:00",
+        "staffId": 7139,
+        "table": "StaffDepartment",
+        "unchangedToUtc": "2026-12-31T17:00:00"
+      },
+      {
+        "departmentId": 503,
+        "id": 7629,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-05T17:00:00",
+        "staffId": 7140,
+        "table": "StaffDepartment",
+        "unchangedToUtc": "2026-12-31T17:00:00"
+      },
+      {
+        "departmentId": 502,
+        "id": 7630,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-05T17:00:00",
+        "staffId": 7141,
+        "table": "StaffDepartment",
+        "unchangedToUtc": "2026-12-31T17:00:00"
+      },
+      {
+        "departmentId": 502,
+        "id": 7631,
+        "newFromUtc": "2026-10-05T17:00:00",
+        "oldFromUtc": "2026-12-05T17:00:00",
+        "staffId": 7142,
+        "table": "StaffDepartment",
+        "unchangedToUtc": "2026-12-31T17:00:00"
+      }
+    ]
+  },
+  "manifestHash": "de102af09569353ea077174060ad74ca402069363d7595261c0d1196cd403a58"
+}

@@ -17,9 +17,12 @@ import java.util.List;
 @Service
 public class RoomService {
     private final RoomRepository rooms;
+    private final com.suncare.clinic.modules.scheduling.repository.WorkScheduleRepository schedules;
     private final OrganizationCatalogRepository audit;
 
-    public RoomService(RoomRepository rooms, OrganizationCatalogRepository audit) {
+    public RoomService(RoomRepository rooms, OrganizationCatalogRepository audit,
+            com.suncare.clinic.modules.scheduling.repository.WorkScheduleRepository schedules) {
+        this.schedules=schedules;
         this.rooms = rooms;
         this.audit = audit;
     }
@@ -32,6 +35,8 @@ public class RoomService {
     @Transactional
     public List<RoomResponse> create(CurrentAccountResponse account, RoomRequest request) {
         requireManager(account);
+        schedules.lockMutation();
+
         validateDepartment(request);
         try {
             long id = rooms.create(request);
@@ -46,18 +51,26 @@ public class RoomService {
     @Transactional
     public List<RoomResponse> update(CurrentAccountResponse account, long id, RoomRequest request) {
         requireManager(account);
+        schedules.lockMutation();
         var existing = rooms.find(id);
         if (existing == null) throw new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND", "Không tìm thấy phòng.");
         if (existing.departmentId() != request.departmentId() || !existing.roomType().equals(request.roomType())) {
             throw new ApiException(HttpStatus.CONFLICT, "ROOM_ASSIGNMENT_FIXED",
                     "Không đổi khoa hoặc loại phòng đã tạo; hãy ngừng phòng cũ và tạo phòng mới.");
         }
+
+        if (!request.isActive()) {
+            var conflicts=rooms.futureAssignments(id);
+            if (!conflicts.isEmpty()) throw new ApiException(HttpStatus.CONFLICT,"ROOM_HAS_PUBLISHED_ASSIGNMENTS",
+                    "Phòng #"+id+" còn ca đã công bố chưa kết thúc. Điều chỉnh các phân công đủ điều kiện trước khi ngừng phòng; không tự hủy lịch.",java.util.Map.of("roomId",id,"conflicts",conflicts));
+        }
+
         if (request.isActive()) validateDepartment(request);
         try {
             if (rooms.update(id, request, version(request.version())) != 1) {
                 throw new ApiException(HttpStatus.CONFLICT, "ROOM_CHANGED", "Phòng đã thay đổi. Hãy tải lại trước khi lưu.");
             }
-            audit.audit(account.accountId(), "ROOM_UPDATED", "Room", id);
+            audit.audit(account.accountId(), "ROOM_UPDATED", "Room", id,"active="+request.isActive());
         } catch (DuplicateKeyException error) {
             throw duplicateCode();
         }

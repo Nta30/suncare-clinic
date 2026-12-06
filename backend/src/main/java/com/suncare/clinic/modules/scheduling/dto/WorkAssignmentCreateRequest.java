@@ -21,7 +21,10 @@ public record WorkAssignmentCreateRequest(
         LocalTime endTime,
         @Size(max = 62) List<@NotNull LocalDate> workDates,
         @Size(max = 2) List<@NotNull Long> shiftIds,
-        @Size(max = 124) List<@NotNull @Valid SlotSelection> workSlots
+        @Size(max = 124) List<@NotNull @Valid SlotSelection> workSlots,
+        Boolean confirmNonFuture,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        @Size(max = 1000) String reason
 ) {
     public record SlotSelection(@NotNull LocalDate workDate, @NotNull @Positive Long shiftId) { }
 }

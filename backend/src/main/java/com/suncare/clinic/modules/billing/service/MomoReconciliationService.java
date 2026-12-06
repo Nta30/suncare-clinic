@@ -23,19 +23,14 @@ public class MomoReconciliationService {
     }
 
     public Result reconcile(long invoiceId) {
-        var target = requests.latestForInvoice(invoiceId);
-        if (target == null) {
+        var targets = requests.forInvoice(invoiceId);
+        if (targets.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "MOMO_REQUEST_NOT_FOUND",
                     "Hóa đơn chưa có yêu cầu thanh toán MoMo.");
         }
-        return reconcile(target);
-    }
-
-    public void reconcileHoldInvoice(long invoiceId) {
-        var target = requests.latestForHoldInvoice(invoiceId);
-        if (target != null) {
-            reconcile(target);
-        }
+        Result latest = null;
+        for (var target : targets) latest = reconcile(target);
+        return latest;
     }
 
     private Result reconcile(ReconciliationTarget target) {
@@ -44,10 +39,13 @@ public class MomoReconciliationService {
         }
 
         var result = momo.query(target.orderId(), target.amount());
-        String fingerprint = target.orderId() + ":" + target.amount().toPlainString()
-                + ":" + result.transactionRef() + ":" + result.resultCode();
-        events.process("QUERY", target.id(), result.transactionRef(), Integer.toString(result.resultCode()),
-                fingerprint.getBytes(StandardCharsets.UTF_8));
+        if (result.amount() == null || result.amount().signum() <= 0)
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "MOMO_QUERY_UNAVAILABLE", "Đối soát chưa có số tiền xác minh hợp lệ.");
+        String fingerprint = target.orderId() + ":" + result.amount().toPlainString()
+                + ":" + result.transactionRef() + ":" + result.resultCode() + ":" + result.responseTime();
+        events.process("QUERY", new MomoVerifiedEventService.Observation(target.id(), target.orderId(), target.requestKey(),
+                result.transactionRef(), Integer.toString(result.resultCode()), result.amount(), result.responseTime(),
+                result.amount().compareTo(target.amount()) == 0), fingerprint.getBytes(StandardCharsets.UTF_8));
         String savedStatus = requests.status(target.id());
         String outcome = switch (savedStatus) {
             case "SUCCEEDED", "FAILED" -> savedStatus;

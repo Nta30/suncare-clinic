@@ -13,8 +13,6 @@ import java.util.List;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import com.suncare.clinic.modules.appointment.dto.DoctorWorkShiftResponse;
-import com.suncare.clinic.modules.appointment.dto.DoctorOnlineSlotResponse;
-import com.suncare.clinic.modules.appointment.dto.DoctorSlotPatientResponse;
 
 @Service
 public class AppointmentScheduleService {
@@ -71,13 +69,4 @@ public class AppointmentScheduleService {
         return repository.findDoctorShifts(staffId, from, to);
     }
 
-    public List<DoctorOnlineSlotResponse> doctorSlots(CurrentAccountResponse account, long assignmentId) {
-        long staffId = doctorId(account);
-        if (!repository.ownsPublishedOnlineShift(staffId, assignmentId)) throw appointmentNotFound();
-        return repository.findDoctorSlots(staffId, assignmentId);
-    }
-
-    public DoctorSlotPatientResponse slotPatient(CurrentAccountResponse account, long slotId) {
-        return repository.findSlotPatient(doctorId(account), slotId).orElseThrow(this::appointmentNotFound);
-    }
 }

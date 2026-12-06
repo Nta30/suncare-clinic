@@ -1,0 +1,68 @@
+const { chromium, expect } = require(process.env.SUNCARE_PLAYWRIGHT_TEST || 'playwright/test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const f = JSON.parse(process.env.ONSITE_SCOPE_FIXTURE)
+;(async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true })
+  try {
+    const errors = [], retired = []
+    const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } })
+    const page = await context.newPage()
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('request', request => {
+      if (/\/api\/(appointments\/online|video|cashier\/refund)/.test(request.url()) || /\/timetable\/.*slots|\/previsit/.test(request.url())) retired.push(request.url())
+    })
+    async function login(token) {
+      await page.goto(f.url)
+      await page.evaluate(token => sessionStorage.setItem('suncareAccessToken', token), token)
+      await page.reload()
+      await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
+    }
+    async function responsive(name) {
+      for (const width of [320, 375, 768, 1280]) {
+        await page.setViewportSize({ width, height: 1000 })
+        await page.screenshot({ path: path.join(f.output, `r06a-${name}-${width}.png`), fullPage: true })
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+      }
+    }
+    await login(f.patientToken)
+    await page.getByRole('button', { name: 'Tìm lịch khám', exact: true }).click()
+    await expect(page.getByText('Khám trực tiếp tại phòng khám', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Trực tuyến', exact: true })).toHaveCount(0)
+    await responsive('search')
+    await page.getByRole('button', { name: 'Lịch hẹn của tôi', exact: true }).click()
+    await page.getByRole('button', { name: /Xem chi tiết/ }).first().click()
+    await expect(page.getByText('Hình thức khám', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Hủy lịch|Gửi khai|Tham gia/ })).toHaveCount(0)
+    await responsive('appointment')
+    await login(f.emptyPatientToken)
+    await page.getByRole('button', { name: 'Lịch hẹn của tôi', exact: true }).click()
+    await expect(page.getByText('Các lịch hẹn của bạn sẽ hiển thị tại đây sau khi được tạo.', { exact: true })).toBeVisible()
+
+    await login(f.token)
+    await expect(page.getByRole('button', { name: 'Hoàn tiền', exact: true })).toHaveCount(0)
+    await page.route('**/api/doctor/appointments/timetable?*', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
+    await page.getByRole('button', { name: 'Lịch được giao', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Thử lại', exact: true })).toBeVisible()
+    await page.unroute('**/api/doctor/appointments/timetable?*')
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Thời khóa biểu của tôi', exact: true })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await responsive('timetable')
+    await page.getByRole('button', { name: 'Phòng', exact: true }).click()
+    await page.getByRole('button', { name: 'Thêm phòng', exact: true }).click()
+    assert(!await page.locator('option[value="ONLINE"]').count())
+    await responsive('room')
+    await page.getByRole('button', { name: 'Ca & giá khám', exact: true }).click()
+    await page.getByRole('button', { name: /Bảng giá khám theo bác sĩ/ }).click()
+    assert(!await page.locator('option[value="ONLINE"]').count())
+    await responsive('price')
+    await page.getByRole('button', { name: 'Lịch khoa', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Thời khóa biểu phân công', exact: true })).toBeVisible()
+    await expect(page.getByText(/Trực tuyến|slot 20/)).toHaveCount(0)
+    await responsive('schedule')
+    assert.deepEqual(errors, [])
+    assert.deepEqual(retired, [])
+    console.log('PASS real API: patient detail/empty, timetable retry, room/price/head controls, 4 widths; no retired calls')
+  } finally { await browser.close() }
+})().catch(error => { console.error(error); process.exitCode = 1 })

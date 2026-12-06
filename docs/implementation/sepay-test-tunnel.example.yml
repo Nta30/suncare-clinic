@@ -1,0 +1,9 @@
+# Template only: replace placeholders in a LOCAL copy under backend/target/sepay-local/.
+# Keep Cloudflare cert.pem and tunnel credentials outside the repository.
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_CREDENTIALS_JSON'
+ingress:
+  - hostname: sepay-test.example.com
+    path: ^/api/payments/sepay/test/webhook$
+    service: http://127.0.0.1:8787
+  - service: http_status:404

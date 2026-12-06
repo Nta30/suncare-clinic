@@ -15,16 +15,22 @@ public class CashPaymentRepository {
     public CashPaymentRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public Long findByCode(String code) {
-        return jdbc.query("SELECT id FROM dbo.Invoice WHERE code=? AND encounter_id IS NOT NULL",
+        return jdbc.query("""
+                SELECT i.id FROM dbo.Invoice i JOIN dbo.Encounter e ON e.id=i.encounter_id
+                JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE i.code=? AND a.visit_mode='ONSITE'
+                """,
                 (rs, n) -> rs.getLong(1), code).stream().findFirst().orElse(null);
     }
 
     public Source source(long invoiceId) {
+        // Keep the invoice discoverable for verified receipts even when it has no eligible onsite source.
         return jdbc.query("""
-                SELECT i.encounter_id, e.appointment_id, i.hold_id
-                FROM dbo.Invoice i LEFT JOIN dbo.Encounter e ON e.id=i.encounter_id WHERE i.id=?
+                SELECT e.id encounter_id, a.id appointment_id
+                FROM dbo.Invoice i LEFT JOIN dbo.Encounter e ON e.id=i.encounter_id
+                LEFT JOIN dbo.Appointment a ON a.id=e.appointment_id AND a.visit_mode='ONSITE'
+                WHERE i.id=?
                 """, (rs, n) -> new Source(rs.getObject("encounter_id", Long.class),
-                rs.getObject("appointment_id", Long.class), rs.getObject("hold_id", Long.class)), invoiceId)
+                rs.getObject("appointment_id", Long.class)), invoiceId)
                 .stream().findFirst().orElse(null);
     }
 
@@ -80,16 +86,8 @@ public class CashPaymentRepository {
     }
 
     public int validityDays() {
-        var values=jdbc.query("""
-                SELECT CASE WHEN TRY_CONVERT(int,setting_value) BETWEEN 1 AND
-                    DATEDIFF(DAY,SYSUTCDATETIME(),CONVERT(datetime2,'9999-12-31'))
-                    THEN TRY_CONVERT(int,setting_value) END
-                FROM dbo.SystemSetting WITH (HOLDLOCK) WHERE setting_key='CLS_VALIDITY_DAYS'
-                """,(rs,n)->rs.getObject(1,Integer.class));
-        if(values.isEmpty()) return 10;
-        if(values.getFirst()==null) throw new com.suncare.clinic.common.exception.ApiException(
-                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"CLS_VALIDITY_INVALID","Cấu hình hạn CLS không hợp lệ. Hãy liên hệ quản trị viên.");
-        return values.getFirst();
+        // New fully paid orders use the agreed ten-day period; stored deadlines remain unchanged.
+        return 10;
     }
 
     public void ready(long orderId,long paymentId,int days) {
@@ -144,7 +142,7 @@ public class CashPaymentRepository {
                 rs.getString("paid_utc"), replayed, allocations), paymentId);
     }
 
-    public record Source(Long encounterId, Long appointmentId, Long holdId) {}
+    public record Source(Long encounterId, Long appointmentId) {}
     public record Existing(long id, long invoiceId, Long actorId, String method, BigDecimal amount) {}
     public record OrderLine(long orderId,long lineId,long encounterId,boolean serviceMatches,String status,boolean unpaid) {}
 }

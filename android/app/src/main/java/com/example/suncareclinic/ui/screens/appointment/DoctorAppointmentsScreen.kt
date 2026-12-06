@@ -1,7 +1,5 @@
 package com.example.suncareclinic.ui.screens.appointment
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -27,7 +24,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -42,8 +38,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.suncareclinic.data.dto.AppointmentScheduleDetailDto
 import com.example.suncareclinic.data.dto.AppointmentScheduleListItemDto
-import com.example.suncareclinic.data.dto.DoctorOnlineSlotDto
-import com.example.suncareclinic.data.dto.DoctorSlotPatientDto
 import com.example.suncareclinic.data.dto.DoctorWorkShiftDto
 import com.example.suncareclinic.ui.components.BadgeTone
 import com.example.suncareclinic.ui.components.StatusBadge
@@ -82,16 +76,10 @@ fun DoctorAppointmentsScreen(
     onSelectSection: (DoctorScheduleSection) -> Unit,
     onRefresh: () -> Unit,
     onSelectStatusFilter: (PatientAppointmentFilter) -> Unit,
-    onSelectVisitModeFilter: (DoctorVisitModeFilter) -> Unit,
     onOpenAppointmentDetail: (Long) -> Unit,
     onRetryAppointmentDetail: () -> Unit,
     onCloseAppointmentDetail: () -> Unit,
     onSelectTimetableRange: (DoctorTimetableRange) -> Unit,
-    onToggleShiftSlots: (Long) -> Unit,
-    onRetryShiftSlots: (Long) -> Unit,
-    onOpenSlotPatient: (Long) -> Unit,
-    onRetrySlotPatient: () -> Unit,
-    onCloseSlotPatient: () -> Unit,
 ) {
     val colors = SuncareTheme.colors
     val isBusy = when (state.section) {
@@ -180,26 +168,6 @@ fun DoctorAppointmentsScreen(
                                 )
                             }
                         }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(DoctorVisitModeFilter.entries) { modeFilter ->
-                                FilterChip(
-                                    selected = state.visitModeFilter == modeFilter,
-                                    onClick = { onSelectVisitModeFilter(modeFilter) },
-                                    label = {
-                                        Text(
-                                            text = modeFilter.label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = colors.warningSoft,
-                                        selectedLabelColor = colors.ink,
-                                        containerColor = colors.surface,
-                                        labelColor = colors.muted,
-                                    ),
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -236,11 +204,10 @@ fun DoctorAppointmentsScreen(
                         item {
                             SuncareEmptyView(
                                 title = "Không có lịch hẹn khớp bộ lọc",
-                                description = "Thử bỏ lọc trạng thái hoặc hình thức khám để xem toàn bộ lịch hẹn được giao.",
+                                description = "Thử bỏ lọc trạng thái để xem toàn bộ lịch hẹn được giao.",
                                 actionLabel = "Xóa bộ lọc",
                                 onAction = {
                                     onSelectStatusFilter(PatientAppointmentFilter.All)
-                                    onSelectVisitModeFilter(DoctorVisitModeFilter.All)
                                 },
                             )
                         }
@@ -340,22 +307,7 @@ fun DoctorAppointmentsScreen(
                             items = state.shifts,
                             key = { it.assignmentId },
                         ) { shift ->
-                            val isExpanded = state.expandedShiftIds.contains(shift.assignmentId)
-                            val slotGroup = state.shiftSlots[shift.assignmentId]
-                            DoctorWorkShiftCard(
-                                shift = shift,
-                                expanded = isExpanded,
-                                slotGroup = slotGroup,
-                                onToggleSlots = { onToggleShiftSlots(shift.assignmentId) },
-                                onRetrySlots = { onRetryShiftSlots(shift.assignmentId) },
-                                onClickSlot = { slot ->
-                                    if (slot.appointmentId != null) {
-                                        onOpenAppointmentDetail(slot.appointmentId)
-                                    } else {
-                                        onOpenSlotPatient(slot.slotId)
-                                    }
-                                },
-                            )
+                            DoctorWorkShiftCard(shift = shift)
                         }
                     }
                 }
@@ -380,22 +332,6 @@ fun DoctorAppointmentsScreen(
         }
     }
 
-    if (state.selectedSlotId != null) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = onCloseSlotPatient,
-            sheetState = sheetState,
-            containerColor = colors.canvas,
-        ) {
-            SlotPatientDetailSheet(
-                loading = state.slotPatientLoading,
-                patient = state.slotPatient,
-                error = state.slotPatientError,
-                onRetry = onRetrySlotPatient,
-                onClose = onCloseSlotPatient,
-            )
-        }
-    }
 }
 
 @Composable
@@ -415,16 +351,8 @@ private fun DoctorAppointmentCard(
 }
 
 @Composable
-private fun DoctorWorkShiftCard(
-    shift: DoctorWorkShiftDto,
-    expanded: Boolean,
-    slotGroup: SlotGroupState?,
-    onToggleSlots: () -> Unit,
-    onRetrySlots: () -> Unit,
-    onClickSlot: (DoctorOnlineSlotDto) -> Unit,
-) {
+private fun DoctorWorkShiftCard(shift: DoctorWorkShiftDto) {
     val colors = SuncareTheme.colors
-    val isOnline = shift.visitMode.equals("ONLINE", ignoreCase = true)
 
     SuncareCard {
         Row(
@@ -442,7 +370,7 @@ private fun DoctorWorkShiftCard(
             )
             StatusBadge(
                 label = doctorVisitModeLabel(shift.visitMode),
-                tone = if (isOnline) BadgeTone.Warning else BadgeTone.Success,
+                tone = BadgeTone.Success,
             )
         }
 
@@ -478,91 +406,6 @@ private fun DoctorWorkShiftCard(
             )
         }
 
-        if (isOnline) {
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = colors.border)
-            Spacer(modifier = Modifier.height(6.dp))
-
-            SuncareButton(
-                text = if (expanded) "Ẩn danh sách slot 20 phút" else "Xem danh sách slot 20 phút",
-                onClick = onToggleSlots,
-                variant = SuncareButtonVariant.Outline,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (expanded) {
-                Spacer(modifier = Modifier.height(10.dp))
-                when {
-                    slotGroup == null || slotGroup.loading -> {
-                        SuncareLoadingView(message = "Đang tải các slot trực tuyến...")
-                    }
-
-                    !slotGroup.error.isNullOrBlank() -> {
-                        SuncareErrorView(
-                            title = "Không tải được danh sách slot",
-                            message = slotGroup.error,
-                            onRetry = onRetrySlots,
-                        )
-                    }
-
-                    slotGroup.slots.isEmpty() -> {
-                        Text(
-                            text = "Ca trực tuyến này chưa có slot nào.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.muted,
-                        )
-                    }
-
-                    else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            slotGroup.slots.forEach { slot ->
-                                val hasBooking = slot.appointmentId != null || !slot.patientName.isNullOrBlank()
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .then(
-                                            if (hasBooking) Modifier.clickable { onClickSlot(slot) }
-                                            else Modifier
-                                        ),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (hasBooking) colors.warningSoft else colors.canvas,
-                                    border = BorderStroke(1.dp, colors.border),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = formatDoctorTimeOnlyRange(slot.startsAt, slot.endsAt),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = colors.ink,
-                                            )
-                                            if (!slot.patientName.isNullOrBlank()) {
-                                                Text(
-                                                    text = "BN: ${slot.patientName}",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = colors.brandText,
-                                                )
-                                            }
-                                        }
-                                        val badge = when {
-                                            hasBooking -> "Đã đặt" to BadgeTone.Warning
-                                            slot.open -> "Còn trống" to BadgeTone.Success
-                                            else -> "Đã đóng" to BadgeTone.Neutral
-                                        }
-                                        StatusBadge(label = badge.first, tone = badge.second)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -687,62 +530,6 @@ private fun DoctorAppointmentDetailSheet(
 }
 
 @Composable
-private fun SlotPatientDetailSheet(
-    loading: Boolean,
-    patient: DoctorSlotPatientDto?,
-    error: String?,
-    onRetry: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val colors = SuncareTheme.colors
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = "Thông tin bệnh nhân của slot",
-            style = MaterialTheme.typography.titleLarge,
-            color = colors.ink,
-        )
-
-        when {
-            loading -> {
-                SuncareLoadingView(message = "Đang tải thông tin bệnh nhân...")
-            }
-
-            !error.isNullOrBlank() -> {
-                SuncareErrorView(
-                    title = "Không tải được thông tin bệnh nhân",
-                    message = error,
-                    onRetry = onRetry,
-                )
-            }
-
-            patient != null -> {
-                DoctorDetailRow("Mã bệnh nhân", patient.patientCode ?: "—")
-                DoctorDetailRow("Họ và tên", patient.fullName ?: "—")
-                DoctorDetailRow("Ngày sinh", patient.birthDate?.let { formatIsoDate(it) } ?: "—")
-                DoctorDetailRow("Giới tính", formatSexLabel(patient.sex))
-                DoctorDetailRow("Số điện thoại", patient.phone ?: "—")
-            }
-        }
-
-        SuncareButton(
-            text = "Đóng",
-            onClick = onClose,
-            variant = SuncareButtonVariant.Outline,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-    }
-}
-
-@Composable
 private fun DoctorDetailRow(
     label: String,
     value: String,
@@ -771,7 +558,6 @@ private fun DoctorDetailRow(
 
 private fun doctorVisitModeLabel(mode: String?): String = when (mode?.uppercase(Locale.ROOT)) {
     "ONSITE" -> "Khám trực tiếp"
-    "ONLINE" -> "Khám trực tuyến"
     else -> mode ?: "—"
 }
 
@@ -793,13 +579,6 @@ private fun doctorEncounterStatusBadge(status: String): Pair<String, BadgeTone> 
         "CANCELLED" -> "Đã hủy" to BadgeTone.Danger
         else -> status to BadgeTone.Neutral
     }
-
-private fun formatSexLabel(sex: String?): String = when (sex?.uppercase(Locale.ROOT)) {
-    "MALE" -> "Nam"
-    "FEMALE" -> "Nữ"
-    "OTHER" -> "Khác"
-    else -> sex ?: "—"
-}
 
 private fun formatIsoDate(raw: String): String {
     return runCatching {

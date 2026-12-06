@@ -1,11 +1,29 @@
 # 05 — Ràng buộc, giao dịch và chỉ mục
 
+> **Bổ sung SePay/VietQR, 2026-12-06:** Nhận webhook HMAC-SHA256 với raw body/timestamp, tách TEST/LIVE. Transaction khóa mã event SePay → mutex phân lịch → Appointment/Encounter → ClinicalOrder → Invoice → mã giao dịch ngân hàng, sau đó Payment/Event/Allocation và SYSTEM queue/audit. Chỉ ACK200 sau commit; lỗi không ACK thành công giả. Khởi tạo SQL transaction trước applock khi JDBC chưa thực sự bắt đầu transaction. Dedupe bằng PaymentEvent.provider_event_key và Payment(method,provider_transaction_ref)/idempotency_key hiện có; bank reference có thể rỗng theo giao thức, khi đó dùng ID SePay. Phân bổ không vượt công nợ từng dòng; giữ toàn bộ thực thu và phần chưa phân bổ để đối soát ngoài hệ thống. Nhánh SePay tự xếp READY → QUEUED/WAITING khi hết phải thu toàn Encounter, còn hạn và có phòng hỗ trợ hợp lệ, không tạo nhân viên hoặc xác nhận bệnh nhân có mặt giả. Không có phòng giữ READY/cảnh báo. Tiếp nhận cập nhật chính queue WAITING đó, giữ unique active queue/order; CASH/MoMo giữ luồng tiếp nhận hiện hữu. Xem [hướng dẫn SePay](implementation/SEPAY_SETUP.md).
+
+> **Quyết định đặt khám cùng ngày, 2026-12-06:** Bệnh nhân được đặt ca ONSITE hôm nay trước khi chính ca đó kết thúc, kể cả ca đã bắt đầu. Điều kiện thời gian: now UTC < WorkAssignment.ends_at; đúng thời điểm kết thúc trở đi không tìm/đặt được. Ca sáng hết giờ không được đặt dù ca chiều còn mở. Ngày quá khứ vẫn bị chặn; giữ lịch công bố/ACTIVE, quyền, chuyên khoa/phòng/giá/sức chứa/chống trùng. Backend lọc lúc tìm, chọn ứng viên và kiểm lại tại INSERT; replay booking đã commit giữ nguyên kết quả, không tạo booking mới sau hạn. Không đổi giờ ca hoặc dữ liệu lịch đã công bố.
+
+
+> **Quyết định hiện hành 2026-12-05 — thay thế G1/G3 về giới hạn phòng:** Chủ dự án xác nhận CONSULTATION và LAB đều không giới hạn số nhân viên đồng thời; cho phép nhiều bác sĩ cùng phòng, cùng ca. Không yêu cầu cấu hình X, không kiểm đầy phòng hoặc giảm X khi phân lịch/công bố/điều chỉnh. Các mô tả X/CONSULTATION chỉ một bác sĩ bên dưới là chính sách cũ, không còn áp dụng. Vẫn chặn một nhân viên có phân công giao giờ; giữ quyền/nhiệm kỳ/phân khoa/chuyên khoa/phòng/ca/giá, G2, phụ thuộc, audit/version/idempotency và sức chứa bệnh nhân riêng theo từng assignment. Chung phòng không chia sẻ quyền bệnh án/CLS. Cột Room.max_concurrent_staff và CHECK V29 giữ nguyên như dữ liệu lịch sử, không dùng cho nghiệp vụ mới; API maxConcurrentStaff giữ tương thích nhưng không ghi cấu hình, phòng mới để NULL. Không sửa migration cũ hoặc tự thay dữ liệu phòng.
+
+
+## Hợp đồng đích R01 và phần phải thiết kế lại
+
+Tài liệu này quy định nghiệp vụ đích; code/schema hiện tại vẫn có online và hoàn tiền. TX01/03/07/08 giữ nghiệp vụ trực tiếp; TX02 chỉ công bố ONSITE/LAB, không sinh OnlineSlot. TX04/TX06/TX11 OUT_OF_SCOPE. Các mô tả hold/refund còn trong ràng buộc SQL hoặc TX05/TX10 bên dưới là cơ chế baseline cần loại khỏi runtime, không là yêu cầu mới.
+
+**TX05 điều chỉnh:** MoMo chỉ thanh toán hóa đơn trực tiếp/CLS qua QR trên bản in. Chuẩn bị request ngoài transaction gọi nhà cung cấp; ghi request theo idempotency/khóa hóa đơn, không sửa request đã phát hành. Callback/query phải xác minh chữ ký, merchant/request/amount/currency, ghi PaymentEvent và thực thu hợp lệ đúng một lần; không dựa redirect/ảnh chụp. Khóa chung với CASH, không phân bổ vượt số phải thu và không tạo hoàn tiền. F03 đã chốt: tiền muộn vẫn phân bổ nếu invoice còn đủ điều kiện nhận; phần thừa/không phân bổ giữ chứng cứ để đối soát và xử lý ngoài hệ thống, không module ngoại lệ hoặc hoàn tiền. Nghiệm thu nhánh ngoại lệ theo F03 đã chốt; không tạo module quản lý ngoại lệ. Không giữ transaction khi gọi MoMo hoặc tạo bản in.
+
+**TX10 điều chỉnh:** FINAL + mọi Order hoàn thành/đã hủy + kết quả hiện hành được review + không nợ/không đơn DRAFT; không cần đơn thuốc. Không tạo điều kiện chờ workflow hoàn tiền. CLS đã trả hết hạn giữ dòng đã thu và Order hủy hợp lệ; MoMo thừa chưa phân bổ không chặn Complete nếu các điều kiện trên đạt, không coi tiền thừa là doanh thu dịch vụ hoặc đã được xử lý ngoài hệ thống. Phải giữ phép tính thực thu/thực chi lịch sử chính xác khi bỏ join Refund trong tương lai.
+
 ## Bảo vệ dữ liệu tại SQL Server
+
+R03.a đã tách TX05 khỏi book/confirm/expire hold và producer hoàn tiền. IPN được kiểm HMAC/merchant; query dùng request ký HMAC và response HTTPS đối chiếu merchant/order/query ID. Khớp request/amount mới tự Allocation; signed mismatch vẫn lưu Event và thực thu đúng invoice nếu xác định được, unknown order chỉ Event REVIEW không tạo invoice giả. Event được commit trước settlement, lỗi hạch toán rollback toàn bộ Payment/Allocation/READY/audit nhưng giữ receipt để retry. Phân bổ có khóa nguồn dùng chung CASH và lock theo provider transaction, giữ unique SQL; tiền dư không có workflow trong hệ thống. Giới hạn nghiệm thu QR/V27/Sandbox và các kết quả cụ thể ở PROGRESS.md R03.a, không suy từ việc tạo được QR mock.
 
 | Cơ chế | Áp dụng |
 |---|---|
 | PK/FK | Tất cả quan hệ trong từ điển; FK chứng từ/khám không ON DELETE CASCADE. Bảng nối có thể xóa có kiểm soát khi thu hồi quyền. |
-| CHECK | Account XOR Patient/Staff theo type; Invoice XOR Encounter/Hold; Appointment XOR onsite/online; thời gian end>start; amount>0, quantity>0; numeric/text của ResultValue XOR; status nằm trong miền; mốc nullable nhất quán. |
+| CHECK | Account XOR Patient/Staff theo type; Invoice bắt buộc Encounter trong phạm vi đích (XOR Hold là schema baseline cần contract); Appointment trực tiếp; thời gian end>start; amount>0, quantity>0; numeric/text của ResultValue XOR; status nằm trong miền; mốc nullable nhất quán. |
 | UNIQUE | Code; login_name chuẩn hóa; idempotency key; provider transaction; Encounter.appointment_id; InvoiceLine.order_id filtered; số phiên bản kết quả; line_no theo chứng từ. |
 | Filtered UNIQUE | Account.patient_id/staff_id khác NULL; Invoice.hold_id khác NULL; một Appointment không CANCELLED/slot; một queue đang WAITING/ACCEPTED/STARTED/order; một result DRAFT hoặc CONFIRMED/order; một FINAL primary diagnosis/Encounter; một ISSUED prescription/Encounter. Các bộ trạng thái nhiều giá trị có thể cần cột active nullable được transaction duy trì nếu filter DDL không hỗ trợ biểu thức mong muốn. |
 | Backend + transaction | Role/type khớp; phạm vi khoa; chống giao khoảng lịch/giá/phân công; sức chứa; đúng Patient/Encounter; tổng tiền; một phí khám/Encounter; một kết quả successor; chuyển trạng thái; điều kiện hoàn tất. |
@@ -17,7 +35,7 @@ Không dùng CHECK để kiểm tra bảng khác hoặc ngày hiện tại; khô
 
 SQL Server READ COMMITTED; dùng transaction ngắn và UPDLOCK/HOLDLOCK trên hàng tài nguyên, không chỉ đọc rồi kiểm tra ở Java. Khóa phạm vi có thể dùng `sp_getapplock` theo tài nguyên nghiệp vụ, transaction-owned. Khi nhiều tài nguyên cùng loại, khóa theo ID tăng dần.
 
-Thứ tự logic: **phạm vi lịch/chuyên khoa-ngày → assignment/slot/hold → Appointment/Encounter → ClinicalOrder → Invoice/line → Payment/RefundRequest**. Mọi command phải gom đủ ID trước khi khóa và theo cùng thứ tự; không callback thanh toán khóa Invoice trước Order trong khi expiry làm ngược lại. Không giữ transaction trong lúc gọi MoMo, tạo PDF, upload hoặc xuất CSV.
+Thứ tự logic: **phạm vi lịch/chuyên khoa-ngày → assignment → Appointment/Encounter → ClinicalOrder → Invoice/line → Payment/Allocation**. Mọi command phải gom đủ ID trước khi khóa và theo cùng thứ tự; không callback thanh toán khóa Invoice trước Order trong khi expiry làm ngược lại. Không giữ transaction trong lúc gọi MoMo, tạo PDF, upload hoặc xuất CSV.
 
 - Retry deadlock hữu hạn với cùng idempotency key, không tạo nghiệp vụ lần hai.
 - Lỗi giữa các bước rollback toàn bộ dữ liệu cục bộ. External API không rollback cùng DB; cần retry/đối soát dựa trên PaymentRequest/Event đã lưu.
@@ -32,46 +50,46 @@ Thứ tự logic: **phạm vi lịch/chuyên khoa-ngày → assignment/slot/hold
 
 ### TX02 — Công bố và thay cấu hình lịch
 
-Khóa staff/ngày và room/ngày liên quan; kiểm tra lịch giao nhau bằng `a.start < b.end AND b.start < a.end`. Room CONSULTATION không hai bác sĩ đồng thời; LAB cho nhiều nhân viên cùng phòng nhưng không một người hai nơi. Không giao assignment ONLINE/ONSITE/LAB của cùng staff. ONLINE chỉ sinh các slot 20 phút trọn vẹn trong khoảng làm; dư cuối khoảng không mở. Assignment ONSITE chiếm toàn ca và sức chứa >0. Kiểm tra vai trò/chuyên khoa/khoa/phòng và giá hiệu lực trước PUBLISHED.
+**Hợp đồng đích P14.a/b, 2026-12-05:** [STAFF_SCHEDULING_CONTRACT.md](implementation/STAFF_SCHEDULING_CONTRACT.md) mục4–6 là đặc tả mới; chưa code/migration. DRAFT CRUD/bỏ đợt sang CANCELLED; PUBLISHED chỉ điều chỉnh assignment chưa có phụ thuộc ở mọi thời điểm, ca đã bắt đầu/kết thúc cảnh báo/xác nhận, replacement/audit/lý do, không sửa FK bệnh nhân/CLS hoặc tài chính. Version đợt tăng khi con đổi; mọi mutation mới có Idempotency-Key và If-Match theo hợp đồng. Preview không giữ chỗ, ghi phải kiểm lại dưới khóa.
 
-P25.d: mở cùng API `/api/head/schedules` cho trưởng khoa LAB theo nhiệm kỳ, không cấp quyền công bố mặc định cho SYSTEM_ADMIN. LAB dùng WorkAssignment.mode=LAB, chuyên khoa/sức chứa NULL, giờ theo ShiftDefinition; trước công bố kiểm lại LAB_STAFF còn hiệu lực, Staff hoạt động và phân khoa phủ ngày, phòng LAB cùng khoa có RoomService/CLS hoạt động. Không kiểm giá khám hoặc sinh slot cho LAB. Batch ngày/ca và audit cùng transaction; publish lặp không thêm audit/slot. PUBLISHED không được thêm/xóa phân công.
+Kiểm staff giao khoảng bằng `a.start < b.end AND b.start < a.end`; không một người hai nơi. Phòng kiểm đỉnh nhân viên đồng thời ≤ X riêng, khác capacity bệnh nhân; chạm biên kết thúc trước bắt đầu. G1 CONSULTATION tối đa1 bác sĩ đồng thời, LAB nhiều staff theo X; không tự điền phòng cũ. Kiểm khoa/role/chuyên khoa/phòng/ca/giá phủ ca. G2 cho phân lịch quá khứ/hiện tại/tương lai, không chặn vì ca đã bắt đầu/kết thúc; confirmNonFuture xác nhận cảnh báo, không bypass quyền/nhiệm kỳ/phụ thuộc/xung đột, không TEST mode. G3 chặn cấu hình/giảm X xung đột phần tương lai đã công bố, không sửa/hủy lịch cũ. Không slot; LAB không capacity bệnh nhân. Booking quá khứ và LAB accept/start ngoài giờ trực vẫn bị chặn theo luồng sử dụng lịch.
+
+P25.d giữ API `/api/head/schedules` cho trưởng khoa LAB đúng nhiệm kỳ, SYSTEM_ADMIN không tự công bố. LAB mode=LAB, specialty/capacity bệnh nhân NULL, giờ chốt theo ShiftDefinition; kiểm lại LAB_STAFF/Staff/phân khoa phủ ngày, phòng cùng khoa có RoomService/CLS hoạt động. Không kiểm giá khám/sinh slot. Batch/audit/receipt cùng transaction. Quy tắc PUBLISHED chỉ đọc trước P14.a là baseline runtime; hợp đồng mới chỉ mở điều chỉnh không phụ thuộc ở mọi thời điểm theo P14.b sau triển khai/nghiệm thu riêng.
 
 Các lệnh ghi đợt lịch/phân công lấy transaction application lock `suncare:work-schedule-mutation` trước khóa Schedule → Staff/Room (ID tăng dần) → Assignment; sau đó kiểm chồng với các đợt đã công bố. Một cơ sở, số thao tác điều phối nhỏ: khóa chung này tuần tự hóa riêng lệnh ghi lịch, tránh deadlock giữa hai draft trong truy vấn kiểm chồng; không áp dụng cho thao tác tiếp nhận CLS/khám. LAB bỏ kiểm độc quyền phòng nhưng vẫn kiểm độc quyền thời gian Staff giữa mọi mode. Lỗi hoặc audit thất bại rollback toàn bộ; không đổi mẫu ca khi công bố.
 
-Theo D24, phòng ONLINE cũng là tài nguyên có `room_id`: kiểm tra không có hai assignment giao nhau trên cùng phòng ONLINE khi công bố. Migration V15 giữ V1–V14 bất biến, bổ sung loại phòng ONLINE và cập nhật CHECK để assignment ONLINE bắt buộc có `room_id`; V16 yêu cầu assignment ONLINE gắn ca sáng hoặc chiều từ ShiftDefinition. Mỗi ca là một assignment và chỉ sinh slot 20 phút trọn vẹn trong giờ ca; chọn cả ngày ONLINE tạo hai assignment, không sinh slot giờ nghỉ trưa. Theo D26/D27, trưởng khoa có thể chọn chính xác các cặp ngày/ca trong cùng một mode, kể cả qua nhiều tuần; danh sách `workSlots` được lưu trong cùng transaction, không mở rộng thành mọi tổ hợp ngày × ca. Nếu một ô lỗi thì rollback toàn bộ.
+Đoạn khóa trên mô tả baseline. P14.a yêu cầu đối chiếu thứ tự khóa booking/LAB/catalog trước điều chỉnh PUBLISHED: application lock chỉ ghi lịch không tự chặn writer khác. Kiểm phụ thuộc dưới khóa chung với writer tương ứng; tranh booking–replace, LAB accept–replace, hạ X–publish phải có SQL Server IT hai connection. Room/Shift/giá/phân khoa thay đổi phải kiểm tác động; bảo mật khóa account/thu hồi role vẫn tức thì. Giữ giờ assignment làm nguồn hiển thị/kiểm trực; không đổi mẫu ca đè lịch đã chốt. G3 đã chốt: quản lý phòng cấu hình X, không tự backfill/hủy lịch; kiểm phần tương lai đã công bố trước giảm X.
 
-Nếu đã có Appointment hoặc hold ACTIVE, chặn sửa khoảng giờ, mode, staff, specialty hoặc giảm capacity dưới lượt đã đặt. Không tự điều chuyển người bệnh. Thay danh mục chỉ ảnh hưởng lần tạo mới; bản cũ giữ ID/snapshot.
+Theo D26/D27, chọn chính xác các cặp ngày/ca trong ONSITE/LAB, lưu nguyên tử và rollback toàn bộ khi có ô lỗi. V15/V16 là migration lịch sử ONLINE, không sửa hoặc áp dụng lại để phục vụ scope mới.
+
+Nếu đã có Appointment, chặn sửa khoảng giờ, mode, staff, specialty hoặc giảm capacity dưới lượt đã đặt. Không tự điều chuyển người bệnh. Thay danh mục chỉ ảnh hưởng lần tạo mới; bản cũ giữ ID/snapshot.
 
 ### TX03 — Đặt trực tiếp và phân bác sĩ
 
 Khóa chuyên khoa/ngày/ca để serialize việc cân bằng và giành chỗ. Nếu request có doctor_id, tìm assignment đã công bố của bác sĩ đó đúng chuyên khoa/ngày/ca, với bác sĩ active/có giá và còn capacity; từ chối nếu không khớp. Nếu doctor_id không có, chọn assignment theo tỷ lệ lượt đặt/sức chứa thấp nhất; hòa theo Staff.code. Khóa assignment được dùng để bảo vệ sức chứa khi một assignment phục vụ nhiều chuyên khoa. Chỉ tính Appointment BOOKED/COMPLETED/NO_SHOW vào số lượt, không Encounter hoặc Invoice join. Tạo Appointment và Encounter PLANNED, event và audit cùng transaction. Retry request dùng CommandReceipt, không dùng Audit correlation thay khóa idempotency và không dựa vào double-click UI.
 
-### TX04 — Giữ slot online
+### TX04 — OUT_OF_SCOPE: giữ slot online
 
-Khóa chuyên khoa/ngày/giờ khi tự phân. Bác sĩ được chọn phải có slot công bố, đủ chuyên khoa và giá. Nếu không chọn, đếm Appointment online không hủy trong ngày Việt Nam và chọn người ít nhất, hòa mã. Loại slot đã có SlotReservation hợp lệ; hold ACTIVE quá hạn được expire dưới khóa trước khi tái cấp.
-
-Tạo BookingHold ACTIVE với giá snapshot, SlotReservation (UQ slot), Invoice phí khám ISSUED và line. Chưa có Appointment/Encounter. Commit rồi tạo yêu cầu MoMo từ PaymentRequest bền vững; retry dùng merchant_request_key không tạo yêu cầu thu khác. Nếu không tạo được QR vẫn giữ hạn gốc 5 phút; không tự kéo dài.
+Không tạo Hold/Reservation/slot hoặc hóa đơn hold trong phạm vi đích. Giữ mã TX04 để truy vết; lịch sử và migration không bị xóa trong R01.
 
 ### TX05 — Callback/đối soát MoMo và thu tiền mặt
 
-1. Xác minh theo tài liệu chính thức nhà cung cấp trước khi coi là thành công: chữ ký, merchant, request/order, currency, amount, trạng thái; không tin redirect frontend. Lưu event đã lược bí mật; invalid/unknown không tạo Payment.
-2. Tra toàn bộ nguồn invoice/order/hold rồi khóa đúng thứ tự chung. Unique provider transaction và command key bảo vệ callback lặp, cả khi event key khác nhau cho cùng giao dịch.
-3. Ghi Payment thực thu đúng một lần. Với invoice hợp lệ, phân bổ theo InvoiceLine.line_no, đủ dòng trước rồi đến dòng tiếp; chỉ phân bổ tối đa số dư hợp lệ. Phần tiền thừa không phân bổ, tạo RefundRequest OVERPAYMENT.
-4. Online booking: chỉ CONFIRMED khi hold còn ACTIVE, now < expires_at, reservation vẫn thuộc hold và đủ giá. Tạo Appointment + Encounter, event, allocation và chuyển hold cùng transaction. Nếu tiền đến muộn: ghi Payment nhưng không allocate vào dòng phí khám đã hủy, không tạo lịch; tạo RefundRequest LATE_PAYMENT toàn khoản.
-5. CLS: khi đủ tiền lần đầu ghi fully_paid_at, snapshot validity_days=10 và expires_at=paid_at+10 ngày; Order READY. Không tạo queue tự động.
-6. Tiền mặt: CASHIER được cấp quyền, kiểm tra số dư và command key trong transaction. Quyết định Cashier2026-11-26: tiền mặt phải bằng toàn bộ khoản cần thanh toán hợp lệ sau khóa; thiếu trả FULL_PAYMENT_REQUIRED, vượt bị từ chối. Không cho tiền mặt cho hold online. Kiểm tra replay trước chính sách mới để vẫn xác minh được khoản cũ, không nhận tiền lần nữa. Giữ PaymentAllocation theo từng dòng và không sửa lịch sử thu một phần; nếu gặp dữ liệu cũ, giao dịch mới chỉ được thu hết phần hợp lệ còn lại. Thanh toán MoMo phát sinh sau khi tiền mặt đã thu đủ phải hoàn, không ghi doanh thu hai lần cho cùng khoản phải thu.
+1. Xác minh chữ ký, merchant/request/order/amount/currency và trạng thái trước xác nhận. Lưu PaymentEvent đã lược bí mật; callback giả không tạo Payment. Callback/query chạy cùng một đường settlement.
+2. Tra nguồn Invoice/Encounter/Order rồi khóa theo thứ tự chung; unique provider transaction và idempotency chống lặp kể cả event key khác nhau. Không giữ transaction khi gọi nhà cung cấp.
+3. Ghi thực thu hợp lệ đúng một lần; phân bổ theo line_no tối đa phần phải thu. Không tạo booking hoặc hoàn tiền. Tiền muộn phân bổ khi Invoice ISSUED và dòng/Order còn đủ điều kiện; hết hạn request không tự chặn. Thừa/không thể phân bổ/sau CASH giữ bằng chứng, không tự phân bổ vượt, xóa tiền hoặc coi là doanh thu; phần thừa/không phân bổ giữ chứng cứ để đối soát và xử lý ngoài hệ thống, không tạo workflow nội bộ.
+4. Đủ tiền CLS lần đầu chốt fully_paid_at, validity_days=10, expires_at và READY, không tự tạo queue. Giữ hạn lịch sử.
+5. Chỉ CASHIER thu CASH toàn bộ khoản còn phải thu hợp lệ sau khóa; thiếu/vượt bị từ chối. Replay kiểm trước chính sách mới, không thu lần nữa; giữ phân bổ một phần lịch sử.
+6. Event APPLIED không chạy lại; lỗi retry an toàn. Không chuyển Payment đã xác nhận thành FAILED để che thực thu. QR in hết hạn không chứng minh chưa nhận tiền; đối soát trước tạo request mới.
 
-PaymentEvent xử lý lỗi có thể retry; event APPLIED không thực hiện lại. Không chuyển Payment sang FAILED khi giao dịch đã CONFIRMED; cần refund nếu tiền đã thu. Provider event key là khóa adapter nội bộ theo khả năng cổng, không khẳng định MoMo có trường cùng tên.
+### TX06 — OUT_OF_SCOPE: hủy online
 
-### TX06 — Hủy online
-
-Khóa slot/hold, Appointment/Encounter rồi invoice/payment. Kiểm tra ONLINE, BOOKED, PLANNED và `now <= starts_at - 24h`. Đổi Appointment/Encounter CANCELLED, xóa reservation, ghi event. Dòng phí khám được chuyển CANCELLED; tạo RefundRequest theo từng allocation nguồn để hoàn đủ thực thu đúng một lần. Không sửa Payment hoặc số tiền/nội dung hóa đơn gốc; chỉ cập nhật metadata hủy của dòng phí khám. Yêu cầu hủy lặp trả kết quả cũ. Không có endpoint đổi lịch, không cho DELETE Appointment.
+Không có API hủy online, giải phóng slot hoặc tạo hoàn tiền. Đặt lịch trực tiếp vẫn không cho bệnh nhân hủy/đổi.
 
 ### TX07 — Lập hóa đơn và thu bổ sung
 
 Bác sĩ phụ trách tạo Invoice draft cho cùng Patient/Encounter; chọn các Order chưa có line, cùng Encounter, đang có hiệu lực. Lấy giá CLS tại lúc lập chỉ định và giữ ổn định bằng draft line trong cùng transaction tạo Order; Invoice đầu có phí khám trực tiếp theo Appointment.examination_amount. Chỉ phát hành hóa đơn khi tổng và snapshot đầy đủ. Khi cần thu ngay, bác sĩ phát hành draft đang có; sau phát hành, CLS mới vào invoice draft bổ sung. InvoiceLine.order_id UQ chống thu cùng Order hai lần.
 
-Trực tiếp chỉ một phí khám trên toàn bộ invoice của Encounter. Online kiểm tra phí từ hold invoice, không thêm line phí khám. Phát hành -> commit -> tạo QR request cho số dư. QR không là chứng nhận đã thu; bản in có thể cũ, giao diện thanh toán phải kiểm tra trạng thái request hiện hành.
+Trực tiếp chỉ một phí khám trên toàn bộ invoice của Encounter. Phát hành -> commit -> tạo QR request cho số dư. QR không là chứng nhận đã thu; bản in có thể cũ, giao diện thanh toán phải kiểm tra trạng thái request hiện hành.
 
 ### TX08 — Có mặt, hoãn và bắt đầu CLS
 
@@ -85,15 +103,13 @@ Hàng chờ hiển thị READY đủ tiền/còn hạn trong phòng đang trực
 
 P26 (quyết định 2026-11-28): không có nút hoãn thủ công. Mốc ngày là 00:00 Asia/Saigon; dùng created_at của Order để phân chỉ định từ ngày trước, checked_in_at để xác định queue cũ. Tác vụ tự động mỗi 60 giây và khi tải hàng chờ/thống kê ở phòng đang trực dùng cùng service chuyển ngày. Mỗi Order một transaction ngắn, khóa Encounter → Order; đọc lại tiền/hạn/started_at/trạng thái sau khóa. Chỉ đóng queue WAITING/ACCEPTED ngày trước DEFERRED và trả Order READY nếu chưa bắt đầu, đủ tiền, còn hạn, Encounter còn IN_PROGRESS/WAITING_CLS. Nếu READY chưa từng vào queue thì không sinh queue. Chuyển Encounter IN_PROGRESS → WAITING_CLS một lần có event/audit SYSTEM; không thay mốc tiền/hạn, Appointment hoặc snapshot. Lỗi rollback queue/Order/Encounter/event/audit. Lệnh START dùng cùng khóa Encounter; ACCEPTED từ ngày trước bị chặn và yêu cầu tiếp nhận lại kể cả tác vụ chuyển ngày chưa chạy. Đã started_at thì không chuyển. Quay lại xác nhận có mặt và dùng accept P25, queue mới ACCEPTED; unique active/order, rowversion và idempotency giữ nguyên. Queue DONE không được mở lại. Lab không tự đưa Encounter WAITING_CLS về IN_PROGRESS; đó là quyết định bác sĩ.
 
-### TX09 — Hết hạn hoặc hủy CLS
+### TX09 — Hủy CLS chưa thu và hết hạn CLS
 
-Job lấy batch có fully_paid_at, started_at NULL, expires_at <= now, status READY/QUEUED/ACCEPTED. Khóa Encounter/Order rồi kiểm tra lại: nếu đã IN_PROGRESS thì bỏ qua. Hủy EXPIRED, đóng queue, chuyển InvoiceLine CANCELLED và tạo yêu cầu hoàn theo allocation. Unique idempotency key theo Order + nguồn allocation ngăn hoàn lặp. Không hoàn dòng phí khám hoặc order khác. Một giao dịch thất bại rollback cả hủy Order/hủy InvoiceLine/refund request.
-
-Bác sĩ hủy chuyên môn trước tiếp nhận theo quy tắc tương tự; Order chưa trả tiền cũng hủy dòng InvoiceLine nếu đã phát hành. Draft chưa phát hành có thể bỏ line, ghi audit. Không hủy Order IN_PROGRESS bằng luồng thường. Encounter không tự COMPLETED khi job hủy.
-
-P29.a giữ cả dòng DRAFT bằng trạng thái CANCELLED để không mất lịch sử; tổng gốc Invoice và amount/snapshot không đổi, net charge dòng hủy bằng0. Validate phát hành cho phép dòng CLS CANCELLED khi liên kết đúng Order đã hủy, vẫn kiểm dòng còn lại; hủy cập nhật Invoice rowversion. API bác sĩ chỉ nhận PATIENT_REQUEST/CLINICAL_DECISION, note bắt buộc, Encounter IN_PROGRESS/WAITING_CLS và Order PENDING_PAYMENT/READY/QUEUED, chưa started_at/result/queue đã tiếp nhận. Khóa Appointment→Encounter→Order→command→Invoice, chung Encounter với Lab/thu tiền. RefundRequest mới theo từng allocation bằng allocation.amount trừ tổng amount các request đã có (bao gồm đang chờ); không trừ actual Refund thêm lần nữa. Order/queue WAITING/InvoiceLine/refund requests/event/audit/receipt nguyên tử, replay đúng actor/key/body kiểm quyền hiện hành trước khi trả kết quả. P29.a chưa bật job hết hạn hoặc chi hoàn.
-
-P29.b tái sử dụng phần ghi hủy/refund với nguồn SYSTEM, không nới API bác sĩ. Batch tối đa100 theo expires_at/id, mỗi Order một transaction REQUIRES_NEW; khóa Encounter→Order→Invoice và kiểm lại bằng giờ SQL sau khi đợi khóa. Chỉ xử lý đã có fully_paid_at, started_at NULL, READY/QUEUED/ACCEPTED và expires_at<=SYSUTCDATETIME; không kết quả hoặc queue STARTED/DONE. Đóng WAITING/ACCEPTED thành EXPIRED, dòng ORDER_EXPIRED; event/audit và requested_by/cancelled_by SYSTEM dùng actor NULL. Không giữ transaction cả batch; lỗi một Order rollback rồi tiếp tục Order khác. Trạng thái CANCELLED và unique key request hoàn theo Order+allocation chống worker/job lặp. Job opt-in SUNCARE_CLS_EXPIRY_ENABLED=true, mặc định tắt để source reload không tự ghi main; chu kỳ60 giây. Đã bắt đầu trong hạn vẫn lưu/hoàn thành kết quả sau hạn; không tự kết thúc Encounter/Appointment hoặc chi Refund. Kết quả kiểm chứng và giới hạn ghi tại PROGRESS.md.
+- Bác sĩ phụ trách duy nhất được chủ động hủy: chưa thu bất kỳ tiền nào (kể cả phân bổ một phần lịch sử), chưa bắt đầu và trước tiếp nhận; bắt buộc lý do. Mọi tài khoản bị chặn hủy chủ động sau khi đã thu.
+- SYSTEM tự hủy khi đủ 10 ngày từ fully_paid_at và started_at NULL; now >= expires_at không được START. Giữ hạn đã lưu của dữ liệu cũ; bắt đầu trong hạn vẫn được tiếp tục sau hạn.
+- Khóa nguồn Appointment/Encounter → Order/Queue → Invoice/Line/Allocation theo thứ tự thống nhất với START và thanh toán; kiểm lại tiền, started_at và rowversion trong transaction, ghi event/audit/receipt nguyên tử.
+- Hủy chưa thu: hủy dòng chưa thu cùng transaction. Hết hạn đã thu: hủy Order/đóng queue EXPIRED; giữ InvoiceLine đã thanh toán, charge/snapshot/phân bổ nguyên trạng và hiển thị CLS hết hạn/hủy theo F02 đã chốt tại docs01, R02.d đã loại producer hoàn khỏi expiry; scheduler vẫn opt-in và chưa bật DB chính.
+- Không tạo RefundRequest/Refund. Job lặp không nhân event/queue; đua START chỉ một hướng thắng, rollback không để Order/Queue/Line lệch nhau. Không xóa chứng từ hoặc allocation lịch sử.
 
 ### TX10 — Kết quả và hoàn tất khám
 
@@ -117,11 +133,9 @@ Phát hành kiểm DRAFT/ít nhất một dòng hợp lệ/thuốc active/không
 
 Audit và CommandReceipt(resource_type=Prescription) cùng transaction với đơn/dòng. Cùng key/payload/tài khoản replay trước kiểm trạng thái/version/thuốc để retry sau commit vẫn thành công; quyền/chủ sở hữu luôn kiểm lại. Bỏ nháp replay từ receipt dù tài nguyên đã xóa. Retry lệnh cũ không tự tạo lại tài nguyên đã bỏ. Không tự hoàn tất lượt khám hoặc phát sinh tiền.
 
-### TX11 — Hoàn tiền thủ công
+### TX11 — OUT_OF_SCOPE: hoàn tiền
 
-Quyết định P30 ngày2026-11-30: chỉ CASHIER có REFUND_PROCESS được ghi nhận chi CASH, không duyệt riêng; SYSTEM_ADMIN chỉ audit. Refund.external_reference bắt buộc mã phiếu biên nhận có ký nhận, trim1–150 ký tự; evidence_file_id NULL, chưa upload bằng chứng. Backend phải từ chối MANUAL_TRANSFER hoặc file bằng chứng trong phạm vi v1, dù schema có sẵn cột/enum dự phòng. PROCESSING là đang xử lý, không là đã duyệt/đã chi. Retry ghi nhận cùng khoản đã giao tiền, không thực hiện giao tiền lần nữa khi mất phản hồi. Không thay schema hoặc dùng ảnh MEDICAL làm bằng chứng PAYMENT.
-
-Khóa RefundRequest và Payment nguồn. Tổng yêu cầu hoàn chưa được giải quyết không vượt số tiền còn có thể hoàn; LINE_CANCELLED còn bị giới hạn theo allocation của dòng đã hủy tương ứng. Tiền chi được ghi bằng Refund với bằng chứng/reference và command key; tổng chi không vượt request và tổng refund/payment không vượt Payment.amount. Hoàn thất bại không tạo dòng Refund thành công. COMPLETED khi đủ số tiền; mọi lần chi được audit. Không gọi API tự hoàn MoMo trong v1.
+Không có yêu cầu/duyệt/chi/xác nhận hoàn tiền hoặc quyền REFUND_PROCESS trong hệ thống đích. Không xây workflow thay thế. Refund/RefundRequest lịch sử phải đối chiếu và bảo toàn trước migration tiến; loại API không có nghĩa được xóa thực chi hoặc tự đánh dấu nghĩa vụ cũ COMPLETED.
 
 ## Bổ sung kỹ thuật bắt buộc: CommandReceipt
 
@@ -154,3 +168,9 @@ Khóa RefundRequest và Payment nguồn. Tổng yêu cầu hoàn chưa được 
 - AuditEvent(entity_type,entity_id,occurred_at), CommandReceipt unique command key.
 
 Kiểm tra execution plan với dữ liệu giả ở giai đoạn SQL rồi mới chốt INCLUDE/phân trang/index. Không có tuyên bố hiệu năng khi chưa chạy SQL Server.
+
+## R01.policy — tiêu chí transaction bổ sung
+
+TX05: `SUM(Allocation của Payment) <= Payment.amount`, phân bổ mỗi dòng không vượt khoản còn phải thu dưới khóa chung CASH/MoMo. Payment ghi toàn bộ giao dịch đã xác minh, Allocation có thể rỗng. Cùng provider transaction từ IPN/query/retry chỉ một Payment; giao dịch thực khác nhau vẫn phải ghi riêng dù cùng invoice đã đủ tiền. Event receipt ghi trước settlement, lỗi settlement retry không nhân thu. Giao dịch không khớp nguồn không tự xác nhận; giữ dấu vết an toàn và query trước ghi. Không RefundRequest/Refund, không queue xử lý tiền thừa. Không tự áp dụng phần dư cho hóa đơn khác/phát sinh sau.
+
+TX09: SYSTEM expiry giữ InvoiceLine đã thanh toán ACTIVE, amount/Allocation nguyên trạng; chỉ hủy Order/đóng queue và ghi event/audit nguyên tử. TX10: CLS hủy hợp lệ (kể cả expiry) không đòi review; các CLS còn lại phải COMPLETED + review hiện hành. Khi FINAL, hết phải thu và không đơn DRAFT, tiền thừa chưa phân bổ không chặn Complete; không đòi tổng Payment bằng tổng charge hoặc Payment phân bổ hết. Hoàn tất Encounter/Appointment cùng transaction. Thực chi lịch sử vẫn phải tính đúng, không xóa để làm test pass.

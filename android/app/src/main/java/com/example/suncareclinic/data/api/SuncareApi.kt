@@ -5,8 +5,6 @@ import com.example.suncareclinic.data.dto.AppointmentScheduleListItemDto
 import com.example.suncareclinic.data.dto.CurrentAccountDto
 import com.example.suncareclinic.data.dto.DiagnosisConceptSearchResponseDto
 import com.example.suncareclinic.data.dto.DiagnosisRequestDto
-import com.example.suncareclinic.data.dto.DoctorOnlineSlotDto
-import com.example.suncareclinic.data.dto.DoctorSlotPatientDto
 import com.example.suncareclinic.data.dto.DoctorWorkShiftDto
 import com.example.suncareclinic.data.dto.EncounterClinicalResponseDto
 import com.example.suncareclinic.data.dto.EncounterCompleteRequestDto
@@ -109,16 +107,6 @@ interface SuncareApi {
         @Query("from") from: String,
         @Query("to") to: String,
     ): Response<List<DoctorWorkShiftDto>>
-
-    @GET("api/doctor/appointments/timetable/{assignmentId}/slots")
-    suspend fun getDoctorTimetableSlots(
-        @Path("assignmentId") assignmentId: Long,
-    ): Response<List<DoctorOnlineSlotDto>>
-
-    @GET("api/doctor/appointments/timetable/slots/{slotId}/patient")
-    suspend fun getDoctorSlotPatient(
-        @Path("slotId") slotId: Long,
-    ): Response<DoctorSlotPatientDto>
 
     @GET("api/doctor/encounters")
     suspend fun getDoctorEncounterWorklist(

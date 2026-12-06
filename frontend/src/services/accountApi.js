@@ -60,6 +60,10 @@ export function logout(token) {
   return request('/api/auth/logout', { method: 'POST', token })
 }
 
+export function changePassword(token, data) {
+  return request('/api/auth/change-password', { method: 'POST', token, body: JSON.stringify(data), signal: AbortSignal.timeout(45000) })
+}
+
 export function getPersonalProfile(token) {
   return request('/api/accounts/profile', { method: 'GET', token })
 }

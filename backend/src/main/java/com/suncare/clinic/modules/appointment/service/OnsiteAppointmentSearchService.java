@@ -35,9 +35,9 @@ public class OnsiteAppointmentSearchService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DATE_RANGE",
                     "Chỉ dùng ngày đơn hoặc khoảng ngày, không dùng đồng thời.");
         }
-        if (date != null && (date.isBefore(today) || date.getDayOfWeek().getValue() == 7)) {
+        if (date != null && date.isBefore(today)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_WORK_DATE",
-                    "Ngày tra cứu phải từ hôm nay trở đi và nằm trong khoảng thứ Hai đến thứ Bảy.");
+                    "Ngày tra cứu phải từ hôm nay trở đi.");
         }
         LocalDate effectiveFrom = date == null ? dateFrom : date;
         LocalDate effectiveTo = date == null ? dateTo : date;

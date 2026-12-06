@@ -44,21 +44,3 @@ data class DoctorWorkShiftDto(
     val roomCode: String? = null,
     val roomName: String? = null,
 )
-
-data class DoctorOnlineSlotDto(
-    val slotId: Long,
-    val startsAt: String? = null,
-    val endsAt: String? = null,
-    val open: Boolean = false,
-    val appointmentId: Long? = null,
-    val appointmentStatus: String? = null,
-    val patientName: String? = null,
-)
-
-data class DoctorSlotPatientDto(
-    val patientCode: String? = null,
-    val fullName: String? = null,
-    val birthDate: String? = null,
-    val sex: String? = null,
-    val phone: String? = null,
-)

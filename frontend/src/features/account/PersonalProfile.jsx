@@ -152,10 +152,10 @@ export default function PersonalProfile({ account, onSessionExpired }) {
             setSuccess('Đã lưu ảnh đại diện.')
           }} />
         <div className="mb-7 flex flex-wrap items-start justify-between gap-3 border-b border-clinical-border pb-5">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-clinical-muted">Mã hồ sơ</p>
-            <p className="mt-1 font-semibold">{profile.code}</p>
-            <p className="mt-2 text-sm text-clinical-muted">{isPatient ? 'Bệnh nhân' : 'Nhân viên'} · {account.loginName}</p>
+            <p className="mt-1 break-all font-semibold">{profile.code}</p>
+            <p className="mt-2 break-all text-sm text-clinical-muted">{isPatient ? 'Bệnh nhân' : 'Nhân viên'} · {account.loginName}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={reload} disabled={saving || savingAvatar} className="rounded-lg border border-clinical-border-strong px-4 py-2 text-sm font-semibold hover:bg-suncare-50 disabled:opacity-60">Tải lại</button>

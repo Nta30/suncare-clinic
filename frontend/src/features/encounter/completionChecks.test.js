@@ -79,9 +79,10 @@ test('current published version must have its own review for the correct Encount
   assert.equal(completionChecks(data)[4].status, 'fail')
 })
 
-test('cancelled orders need no result or review and pending refund does not block', () => {
+test('expired cancelled orders keep active paid lines and unallocated MoMo does not block', () => {
   const data = { ...eligible(), orders: [{ id: 10, status: 'CANCELLED' }], results: [] }
-  data.billing.invoices[0].invoice.lines.push({ lineType: 'CLS', status: 'CANCELLED' })
+  data.billing.invoices[0].invoice.lines.push({ lineType: 'CLS', status: 'ACTIVE' })
+  data.billing.unallocatedAmount = '50000'
   assert.ok(completionChecks(data).every(row => row.status === 'pass'))
 })
 

@@ -253,16 +253,10 @@ fun SignedInShell(
                         onSelectSection = doctorAppointmentsViewModel::selectSection,
                         onRefresh = doctorAppointmentsViewModel::refreshCurrentSection,
                         onSelectStatusFilter = doctorAppointmentsViewModel::selectStatusFilter,
-                        onSelectVisitModeFilter = doctorAppointmentsViewModel::selectVisitModeFilter,
                         onOpenAppointmentDetail = doctorAppointmentsViewModel::openAppointmentDetail,
                         onRetryAppointmentDetail = doctorAppointmentsViewModel::retryAppointmentDetail,
                         onCloseAppointmentDetail = doctorAppointmentsViewModel::closeAppointmentDetail,
                         onSelectTimetableRange = doctorAppointmentsViewModel::selectTimetableRange,
-                        onToggleShiftSlots = doctorAppointmentsViewModel::toggleShiftSlots,
-                        onRetryShiftSlots = doctorAppointmentsViewModel::loadShiftSlots,
-                        onOpenSlotPatient = doctorAppointmentsViewModel::openSlotPatient,
-                        onRetrySlotPatient = doctorAppointmentsViewModel::retrySlotPatient,
-                        onCloseSlotPatient = doctorAppointmentsViewModel::closeSlotPatient,
                     )
                 }
             }

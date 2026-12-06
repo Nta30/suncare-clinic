@@ -1,5 +1,33 @@
 # Tiến độ triển khai Android — Suncare Clinic
 
+## R06.b.1 — DONE: kiểm chứng Android/API thật, 2026-12-05
+
+- Hoàn tất phần kiểm chứng còn thiếu của R06.b trong phạm vi làm sạch Android trực tiếp; R06.b DONE cho phạm vi này. Không đánh dấu toàn bộ A04–A13 hoặc các tính năng chưa nghiệm thu là DONE. Không sửa mã runtime trong lượt này.
+- Thêm `app/src/androidTest/java/com/example/suncareclinic/OnsiteRealApiTest.kt`, `tests/backend/AndroidOnsiteFixture.java`, `tests/run-onsite-real-api.ps1` và `tests/README.md`. Runner chỉ dùng DB thử cố định, tái sử dụng setup/cleanup OnsiteAppointmentBookingIT đang có, không chạy các test lịch sử của superclass. Các spy repository gọi SQL thật; không stub nghiệp vụ hoặc MoMo. Backend classes/test-classes hiện có đều mới hơn source tương ứng (0 file thiếu/cũ khi kiểm).
+- Chạy từ android/: Java21, SDK cục bộ, `powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-onsite-real-api.ps1 -JdbcNativeDirectory D:/Nam_4/Project_1/jdbc-auth/13.4.0`, emulator Medium_Phone_API_36.1 Android16. Spring context thực ở host8081, explicit Flyway=false/sql.init=never/bootstrap/carryover/expiry=false; emulator8080 reverse tới host8081. Không truy cập DB chính/host8080 hoặc gọi provider.
+- Instrumentation 1/1 PASS, 0 skip (XML thời gian26.16s): health/401, login và role thật, options/availability, input ngày sai400; booking ONSITE/PLANNED kèm triệu chứng và retry cùng khóa giữ cùng Appointment; patient list/detail và bệnh nhân khác404; bệnh nhân gọi timetable403; bác sĩ khác detail/start404. Bác sĩ phụ trách xem list/detail/timetable/worklist, bắt đầu IN_PROGRESS và snapshot; thiếu FINAL bị chặn409, tạo FINAL bằng API; không đơn thuốc vẫn được tiếp tục; tạo/retry hóa đơn cùng ID, đúng một dòng phí khám500000, phát hành ISSUED; còn nợ chặn complete409. Bác sĩ không quyền thu CASH403, tài khoản thu ngân giả thu/retry200; complete COMPLETED/retry và Appointment cập nhật COMPLETED. Đọc lại hóa đơn bằng DTO Android thật.
+- Compose hiển thị triệu chứng tự khai trong bottom sheet và lịch công bố ONSITE bằng dữ liệu HTTP nhận được, không có nhãn khám trực tuyến. CASH trong test là chuẩn bị điều kiện qua HTTP thu ngân, không thêm chức năng thu tiền vào app. Các lỗi403/404 được kiểm ở Backend, không thay bằng ẩn nút.
+- Lượt đầu FAIL ở create invoice503 vì annotation bộ chạy chưa có tên/địa chỉ cơ sở; bổ sung cấu hình cơ sở giả, không sửa code Backend. Cleanup file đầu cũng gặp app đã bị Gradle uninstall; sửa runner chấp nhận trường hợp tệp/app không còn. Setup/cleanup SQL lần đầu đã dọn sạch: hash trước lần đầu và trước chạy lại trùng. Chạy lại exit0; hash toàn bộ64 bảng gồm Flyway history trước/sau trùng. Artifact ignored `build/r06b1-attempt1-*`, `r06b1-data-before.txt`, `r06b1-data-after.txt`, `r06b1-connected.log`, `r06b1-harness.log`.
+- Kiểm tra cuối `gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --console=plain` exit0, unit8/8, APK đạt, lint0 lỗi/24 cảnh báo (số lượng bằng lượt R06.b). `git diff --check` đạt. Không chạy lại hai test Compose R06.b vì các màn hình/runtime không đổi trong lượt này; kết quả2/2 trước đó giữ nguyên bằng chứng lịch sử. Đã bỏ reverse, context8081 đóng, emulator do lượt này mở đã dừng, không reseed/reset/migrate/commit/push/merge.
+- Giới hạn: đây là API integration từ Android và hiển thị component bằng dữ liệu thật, chưa bấm toàn bộ luồng qua navigation/login/form bằng tay, chưa nghiệm thu nhiều kích thước/máy thật, tạo/sửa đơn thuốc, toàn CLS hoặc toàn A04–A13. MoMo Sandbox vẫn DEFERRED. Các việc Backend/DB tiếp tục theo PROGRESS.md, không lặp roadmap đó tại đây.
+
+## R06.b — kết quả phiên trước, 2026-12-05 (đã bổ sung kiểm chứng ở R06.b.1)
+
+- Trạng thái: IN_PROGRESS — đã hoàn thiện mã nguồn; chưa nghiệm thu luồng API thật A04–A13 trong lượt này. Các kết quả A00–A13 bên dưới là lịch sử, không tự chuyển thành PASS cho phạm vi mới.
+- Giữ bản hiện hành, không restore P26: xóa hai endpoint timetable slots/slot patient trong SuncareApi; xóa DoctorOnlineSlotDto/DoctorSlotPatientDto và phương thức Repository tương ứng. DoctorAppointmentsViewModel/Screen và SignedInShell bỏ lọc hình thức, tải slot, sheet bệnh nhân slot, callback/state/job phụ thuộc. Giữ danh sách/chi tiết lịch hẹn, lịch công bố, lọc trạng thái, retry và xử lý phiên hết hạn.
+- PatientAppointmentsScreen bỏ nhãn ONLINE. OnsiteSearchScreen bỏ quảng bá khám trực tuyến sắp mở, giữ tìm/đặt trực tiếp và triệu chứng. Không xóa visitMode metadata hoặc tổng số ca trực tiếp; HealthStatus.Online/INTERNET là kết nối mạng. Không thay API khám, chẩn đoán, đơn, hóa đơn hoặc completion.
+- Điều chỉnh SuncareAndroidUnitTest cho dữ liệu ONSITE và trạng thái PLANNED, giữ kiểm tra JSON triệu chứng/snapshot/giá. Thêm OnsiteDoctorScheduleTest kiểm tra Compose rỗng/chuyển sang lịch công bố và lỗi/thử lại; dữ liệu UI cung cấp từ test, không phải nghiệm thu Backend.
+- Java21 và SDK cục bộ qua biến môi trường; không thêm dependency hoặc cấu hình local vào source. Skill mobile được tham chiếu không tìm thấy, giữ component/theme Compose hiện có.
+- Kiểm tra cuối tại android/: `gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.suncareclinic.OnsiteDoctorScheduleTest --console=plain` thành công, exit0. Unit 8/8, Compose 2/2 trên Medium_Phone_API_36.1 Android16; lint 0 lỗi, 24 cảnh báo (chưa kết luận là cảnh báo phát sinh vì không có báo cáo lint baseline cùng lượt). Log ignored `build/r06b-final-checks.log`; báo cáo lint/unit/instrumentation trong app/build. Emulator chạy read-only/headless, không wipe, đã dừng sau kiểm tra. `git diff --check` đạt.
+- Chưa chạy đăng nhập/đặt lịch/xem lịch/khám/hóa đơn/completion bằng API thật trên emulator; chưa nghiệm thu responsive nhiều kích thước hoặc máy thật. Không truy vấn/ghi database, chạy migration hoặc gọi MoMo. MoMo Sandbox vẫn tạm hoãn theo quyết định hiện hành.
+- Đúng một việc tiếp theo: **R06.b.1 — nghiệm thu Android với API thật trên database thử**, kiểm tra đặt trực tiếp kèm triệu chứng, lịch bệnh nhân/bác sĩ và hồi quy khám/hóa đơn/completion theo quyền, dữ liệu giả được dọn sau thử.
+
+## Phạm vi hiện hành R01 — 2026-12-04
+
+Chỉ khám trực tiếp; giữ đặt lịch trực tiếp trên Android. Online slot/hold/video/LiveKit và toàn bộ hoàn tiền là OUT_OF_SCOPE trên toàn hệ thống, không chuyển hoàn tiền sang Web. MoMo chỉ QR trên hóa đơn in tại phòng khám; không phát triển checkout đặt khám hoặc màn hình thu/hoàn tiền Android. Giữ tài khoản, lịch, bác sĩ/khám/đơn/hồ sơ theo quyền đã có; không coi HealthStatus.Online hay INTERNET là khám từ xa.
+
+Roadmap A00–A13 giữ mã và bằng chứng lịch sử. A04–A06 regression tìm/đặt/xem lịch trực tiếp; A07 MODIFY màn hình/ViewModel/Repository/DTO lịch bác sĩ bỏ slot remote; A09–A12 giữ API khám/hóa đơn/đơn với regression hợp đồng sau R02; A13 cần nghiệm thu lại completion khi backend đổi, ngoại lệ tài chính áp dụng F02–F04 đã chốt trong docs01. Các kế hoạch online/video/MoMo booking trước đây OUT_OF_SCOPE. Chưa sửa code hoặc chạy emulator trong R01. Phần lịch sử bên dưới không mở rộng scope mới; tiến độ Backend/DB chỉ theo PROGRESS.md.
+
 Cập nhật: 2026-11-27  
 Việc hiện tại: A13 — Hoàn tất lượt khám trên Android  
 Trạng thái: IN_PROGRESS — P23 đã sẵn sàng, đang kiểm tra tích hợp A13
@@ -16,6 +44,8 @@ Trạng thái: IN_PROGRESS — P23 đã sẵn sàng, đang kiểm tra tích hợ
 - **UI Stack**: Kotlin + Jetpack Compose + Material 3 (`buildFeatures.compose = true`)
 - **Networking**: Retrofit `2.11.0` + Gson + OkHttp `4.12.0`, `BuildConfig.API_BASE_URL = "http://127.0.0.1:8080/"` (dùng kèm `D:\Sdk\platform-tools\adb.exe reverse tcp:8080 tcp:8080` để xuyên qua Firewall/VPN trên cả Emulator và máy thật).
 - **Backend đích (local dev)**: Spring Boot (`http://127.0.0.1:8080` qua `adb reverse`; dùng profile `migrationtest` khi kiểm thử ghi dữ liệu, tuyệt đối không ghi dữ liệu thử lên DB chính).
+
+## Lịch sử phạm vi trước R01 (bị hợp đồng đầu tài liệu thay thế)
 
 ## Phạm vi kế hoạch Android (đã chốt loại bỏ các phần chỉ dành cho Web)
 

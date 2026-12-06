@@ -1,5 +1,25 @@
 # Repository Guidelines
 
+> **Quyết định SePay, 2026-12-06:** Chủ dự án yêu cầu VietQR + SePay cho hóa đơn ONSITE và xác nhận đổi nhánh này thành tự xếp queue sau trả đủ, không chờ xác nhận có mặt. SePay phân bổ đủ từng dòng CLS → READY; chỉ khi hết khoản phải thu của Encounter và còn hạn/đúng phòng hỗ trợ mới SYSTEM tạo WAITING queue, Order → QUEUED, chưa gán nhân viên. LAB tiếp nhận/bắt đầu vẫn phải đúng ca/phòng/quyền và kiểm lại tiền/hạn/version; không giả actor check-in hoặc xác nhận bệnh nhân có mặt. Quy tắc chọn phòng đã được chủ dự án xác nhận: ưu tiên requested room hợp lệ, sau đó phòng LAB active đúng khoa hỗ trợ dịch vụ theo mã phòng/id; không có phòng giữ READY và cảnh báo, không chặn lưu thực thu. CASH/MoMo giữ nhánh tiếp nhận hiện hữu. Thực thu thừa/sai nội dung giữ Payment/Event để đối soát ngoài hệ thống, không tạo hoàn tiền. TEST và LIVE tách endpoint/prefix/secret/database; chưa được phép bật/ghi DB chính trong task kiểm thử.
+
+> **Quyết định đặt khám cùng ngày, 2026-12-06:** Bệnh nhân được đặt ca ONSITE hôm nay trước khi chính ca đó kết thúc, kể cả ca đã bắt đầu. Điều kiện thời gian: now UTC < WorkAssignment.ends_at; đúng thời điểm kết thúc trở đi không tìm/đặt được. Ca sáng hết giờ không được đặt dù ca chiều còn mở. Ngày quá khứ vẫn bị chặn; giữ lịch công bố/ACTIVE, quyền, chuyên khoa/phòng/giá/sức chứa/chống trùng. Backend lọc lúc tìm, chọn ứng viên và kiểm lại tại INSERT; replay booking đã commit giữ nguyên kết quả, không tạo booking mới sau hạn. Không đổi giờ ca hoặc dữ liệu lịch đã công bố.
+
+
+> **Quyết định hiện hành 2026-12-05 — thay thế G1/G3 về giới hạn phòng:** Chủ dự án xác nhận CONSULTATION và LAB đều không giới hạn số nhân viên đồng thời; cho phép nhiều bác sĩ cùng phòng, cùng ca. Không yêu cầu cấu hình X, không kiểm đầy phòng hoặc giảm X khi phân lịch/công bố/điều chỉnh. Các mô tả X/CONSULTATION chỉ một bác sĩ bên dưới là chính sách cũ, không còn áp dụng. Vẫn chặn một nhân viên có phân công giao giờ; giữ quyền/nhiệm kỳ/phân khoa/chuyên khoa/phòng/ca/giá, G2, phụ thuộc, audit/version/idempotency và sức chứa bệnh nhân riêng theo từng assignment. Chung phòng không chia sẻ quyền bệnh án/CLS. Cột Room.max_concurrent_staff và CHECK V29 giữ nguyên như dữ liệu lịch sử, không dùng cho nghiệp vụ mới; API maxConcurrentStaff giữ tương thích nhưng không ghi cấu hình, phòng mới để NULL. Không sửa migration cũ hoặc tự thay dữ liệu phòng.
+
+
+## Phạm vi hiện hành — R01, 2026-12-04
+
+- P14.b, quyết định 2026-12-05: hợp đồng phân lịch đích tại `docs/implementation/STAFF_SCHEDULING_CONTRACT.md`. DRAFT CRUD/bỏ đợt → CANCELLED giữ lịch sử; công bố và điều chỉnh PUBLISHED không phụ thuộc được cho quá khứ/hiện tại/tương lai, không khóa chỉ vì ca đã bắt đầu/kết thúc; cảnh báo/xác nhận và audit bắt buộc. Quyền/nhiệm kỳ/phân khoa/giá/xung đột vẫn kiểm. X riêng từng phòng, CONSULTATION chỉ1 bác sĩ đồng thời, LAB nhiều staff theo X; không tự điền X phòng cũ/hủy lịch; chặn giảm X gây vượt sức chứa phần tương lai đã công bố. CRUD nháp/phân công P1, chưa code/migration, không TEST mode. Giới hạn thời gian P14.a cũ được thay bằng G2 mới; kết thúc chỉ là nhãn thời gian.
+
+- Quyết định 2026-12-05: ONSITE và LAB hỗ trợ cả thứ Bảy và Chủ nhật; phân lịch cho quá khứ/hiện tại/tương lai theo P14.b, vẫn kiểm quyền, giá, sức chứa, phòng/ca và xung đột. Không đồng nghĩa cho bệnh nhân đặt quá khứ hoặc LAB accept/start ngoài ca thực tế. Các mô tả cũ chỉ thứ Hai–thứ Bảy không còn là chính sách đích.
+
+- Chỉ khám trực tiếp; giữ đặt lịch Web/Android, lịch ONSITE/LAB, CASH và MoMo chỉ qua QR trên hóa đơn in cho phí khám/CLS; giữ account/quyền, Cloudinary avatar, ảnh CLS SQL, kê đơn, EMR và báo cáo không liên quan hoàn tiền.
+- **OUT_OF_SCOPE:** khám từ xa/slot/hold/reservation/video/LiveKit; toàn bộ quản lý/thực hiện hoàn tiền (request/duyệt/chi/xác nhận/bằng chứng/API/UI/job/permission/báo cáo hoàn/chờ hoàn). Không xây workflow thay thế.
+- **Quyết định CLS:** chỉ bác sĩ phụ trách được chủ động hủy chỉ định chưa thu tiền và chưa bắt đầu; giữ kiểm tra trước tiếp nhận hiện hành. Đã thu tiền (kể cả một phần lịch sử), không tài khoản nào được chủ động hủy. Hệ thống tự hủy sau10 ngày từ lúc trả đủ nếu chưa bắt đầu, không tạo hoàn tiền; đã bắt đầu trong hạn tiếp tục được sau hạn. Không tự đổi dữ liệu/hạn cũ.
+- **F02–F04 đã chốt:** giữ dòng CLS đã thanh toán khi hết hạn và hiển thị CLS hết hạn/hủy. MoMo muộn phân bổ nếu hóa đơn còn đủ điều kiện, không vượt phải thu; lưu đầy đủ thực thu xác minh, chống trùng. Phần thừa/không thể phân bổ giữ chứng cứ để đối soát và xử lý ngoài hệ thống, không module ngoại lệ/hoàn tiền. Complete cần FINAL, hết phải thu, CLS review hoặc hủy hợp lệ, không đơn DRAFT; tiền MoMo thừa chưa phân bổ không chặn.
+- Hiện code/schema P26/main còn online/refund; OUT_OF_SCOPE không có nghĩa đã xóa. SCOPE_REFACTORING_AUDIT và R00 là snapshot trước thay scope lần này. Bảo toàn Payment/Event/Allocation và lịch sử chi hoàn; R07 thiết kế lưu giữ trước DROP; không sửa migration V1–V28, không reset/repair.
+
 ## Phạm vi và thứ tự áp dụng chỉ dẫn
 
 - Yêu cầu hiện tại của người dùng quyết định phạm vi và ưu tiên. Quy tắc nghiệp vụ, bảo mật và dữ liệu của dự án vẫn theo hướng dẫn repo, tài liệu nghiệp vụ và API; nếu yêu cầu mới thay đổi một quyết định nghiệp vụ, làm rõ ảnh hưởng trước khi sửa phần phụ thuộc.
@@ -33,7 +53,7 @@ In `backend/`, use Java 21 and the Maven wrapper:
 Use two-space indentation, single-quoted JavaScript strings, and no semicolons in frontend code. Keep React components PascalCase and functions camelCase. Retain JavaScript, Tailwind CSS v4, and Font Awesome. For Java, follow surrounding formatting; use four spaces in new classes, PascalCase classes, and camelCase methods. Name new migrations `V<number>__<snake_case_description>.sql`; preserve applied migrations.
 
 ## Testing Guidelines
-Backend tests use JUnit Jupiter and Spring Boot testing. Use `*Tests` for default tests and `*IT` for explicitly invoked integration tests. The connectivity test requires configured SQL Server native authentication and asserts database `SuncareClinic` with 58 business tables. No coverage threshold or frontend test runner is configured. Run lint/build for UI changes and manually verify responsive layout and `/api/health` success/error states.
+Backend tests use JUnit Jupiter and Spring Boot testing. Use `*Tests` for default tests and `*IT` for explicitly invoked integration tests. The connectivity test requires configured SQL Server native authentication and asserts database `SuncareClinic` with 61 business tables in current code (older 58-table guidance is obsolete; R00 observed 63). No coverage threshold or frontend test runner is configured. Run lint/build for UI changes and manually verify responsive layout and `/api/health` success/error states.
 
 ## Commit & Pull Request Guidelines
 History uses short descriptive subjects, such as `Create initial website`, without a consistent prefix convention. Write focused, action-oriented commits. PRs should describe changes, link relevant issues, report validation and database prerequisites, and include screenshots for UI changes.
@@ -80,15 +100,15 @@ Code và SQL cho biết hiện trạng triển khai; tài liệu 01–06 cho bi�
 |---|---|---|
 | `account` | Patient, Staff, Account, Role, Permission, cấp/khóa tài khoản | V1–V2 |
 | `organization` | Khoa, chuyên khoa, phòng, phân khoa/chuyên khoa/trưởng khoa | V1–V2 |
-| `scheduling` | Ca, lịch làm việc, phân công, công bố, sinh OnlineSlot | V3, V5 |
-| `appointment` | Tìm lịch, BookingHold, SlotReservation, Appointment và event | V5 |
+| `scheduling` | Ca, lịch làm việc, phân công/công bố ONSITE/LAB | V3, V5 |
+| `appointment` | Tìm/đặt trực tiếp Web/Android, Appointment/event và triệu chứng PrevisitResponse | V5 |
 | `encounter` | Bắt đầu khám, tiền sử/dị ứng, snapshot, sinh hiệu, chẩn đoán, hoàn tất | V6 |
 | `clinical` | Danh mục Service/giá CLS/phòng phục vụ, chỉ định, queue, kết quả, review | V3, V7 |
 | `prescription` | Danh mục Drug, đơn và chi tiết đơn | V8 |
-| `billing` | Giá khám theo bác sĩ/hình thức, hóa đơn, thu/phân bổ/hoàn tiền | V3, V9 |
+| `billing` | Giá khám trực tiếp theo bác sĩ, hóa đơn, CASH/MoMo QR và phân bổ; hoàn tiền OUT_OF_SCOPE | V3, V9 |
 | `medicalrecord` | Truy vấn EMR từ hồ sơ đã có, không tạo bảng EMR sao chép | V5–V8 |
 | `media` | Ảnh CLS SQL VARBINARY(MAX), FileObject/quyền truy cập; avatar Cloudinary thuộc P39 riêng | V4, V7, V25 |
-| `video` | VideoSession và lịch sử tham gia | V10 |
+| `video` | OUT_OF_SCOPE: module/DDL hiện hữu cần loại sau xử lý caller/lịch sử | V10/V26 lịch sử |
 | `reporting` | Dashboard, CSV đúng phạm vi; tổng hợp không cộng trùng | V11 và các bảng nghiệp vụ |
 
 Service giá CLS và giá khám cần thống nhất kiểm tra hiệu lực, không viết hai cách tính tiền khác nhau. `SystemSetting`, `CommandReceipt`, `AuditEvent` ở V4 là phần hỗ trợ dùng chung; chỉ thêm mã hỗ trợ khi use case cần, không xây framework tổng quát.
@@ -99,14 +119,14 @@ Service giá CLS và giá khám cần thống nhất kiểm tra hiệu lực, kh
 - Một Account thuộc Patient **hoặc** Staff; chỉ bệnh nhân tự đăng ký. Role thực tế là `PATIENT`, `DOCTOR`, `LAB_STAFF`, `DEPARTMENT_HEAD`, `CASHIER`, `SYSTEM_ADMIN`; `STAFF` là account type, không phải role trong SQL. `DEPARTMENT_HEAD` là quyền bổ sung cho `DOCTOR`; phân công trưởng khoa mới xác định khoa và thời hạn.
 - Phân quyền ở backend theo hành động **và** chủ sở hữu/bác sĩ phụ trách/khoa/phòng trực. Ẩn nút frontend không thay kiểm tra quyền; admin không tự có quyền sửa bệnh án. Khóa tài khoản/thu hồi role phải có hiệu lực ở request tiếp theo.
 - Trực tiếp chọn chuyên khoa/ngày/ca và có thể chọn bác sĩ. Nếu không chọn, hệ thống phân theo tỷ lệ lượt đặt/sức chứa, hòa theo mã; bác sĩ được chọn phải thuộc lịch công bố đúng chuyên khoa/ngày/ca, còn chỗ và có giá hiệu lực. Không cho bệnh nhân hủy hoặc đổi lịch trực tiếp.
-- Online có slot 20 phút, giữ chỗ 5 phút. Chỉ tạo Appointment + Encounter sau khi xác minh MoMo hợp lệ trong hạn. Hủy online khi cách giờ hẹn ít nhất 24 giờ và chưa khám; không đổi lịch, không tự hồi sinh booking khi tiền đến muộn.
+- Khám từ xa OUT_OF_SCOPE. Đặt trực tiếp tạo Appointment+Encounter trước thanh toán, giữ triệu chứng lúc đặt; MoMo chỉ thanh toán invoice, không xác nhận booking.
 - Phí khám chỉ thu một lần; CLS phát sinh sau hóa đơn đã phát hành có hóa đơn bổ sung. Phân bổ tiền theo dòng; thu một phần chưa đồng nghĩa mọi chỉ định đã trả đủ. Chỉ CASHIER xác nhận tiền mặt, MoMo do hệ thống xác minh.
-- CLS đủ tiền mới READY; lab xác nhận có mặt mới vào queue. Hạn mặc định 10 ngày chốt lúc trả đủ; hoãn giữ Order/Encounter/tiền/hạn. Hết hạn khi chưa bắt đầu thì hủy dòng thu và yêu cầu hoàn đúng phần tiền. Đã bắt đầu trong hạn được tiếp tục.
-- Hoàn tất khám cần chẩn đoán FINAL, kết quả hiện hành đã review hoặc chỉ định đã hủy, không còn khoản phải thu/đơn DRAFT. Đơn thuốc không bắt buộc; chờ hoàn tiền không chặn hoàn tất.
+- CLS đủ tiền mới READY; lab xác nhận có mặt mới vào queue. Hạn mặc định 10 ngày chốt lúc trả đủ; hoãn giữ Order/Encounter/tiền/hạn. Hệ thống tự hủy Order hết10 ngày nếu chưa bắt đầu, không hoàn tiền; giữ nguyên InvoiceLine đã trả theo F02 và hiển thị CLS hết hạn/hủy, không tự sửa dòng thu. Đã bắt đầu trong hạn được tiếp tục.
+- Hoàn tất khám cần chẩn đoán FINAL, kết quả hiện hành đã review hoặc chỉ định đã hủy, không còn khoản phải thu/đơn DRAFT. Đơn thuốc không bắt buộc. Không có điều kiện chờ hoàn ở đích; CLS hết hạn đã hủy hợp lệ được Complete; tiền MoMo thừa chưa phân bổ không chặn nếu mọi điều kiện trên đạt.
 - Không sửa đè kết quả/đơn/chứng từ đã phát hành hoặc xóa lịch sử thu/hoàn/event. Đính chính kết quả bằng phiên bản mới; giữ snapshot tên/giá/liều, truy mã định danh qua FK.
 - Dùng `BigDecimal` cho tiền, UTC cho thời điểm và `Asia/Saigon` cho ngày hiển thị/lọc; `rowversion` là dữ liệu nhị phân chống mất cập nhật. Không dùng `double` tính tiền hay coi `rowversion` là ngày giờ.
-- Các thao tác nhiều bảng có transaction, event/audit theo tài liệu 04–05; chống đặt trùng, thu trùng và hoàn trùng bằng khóa SQL/idempotency. Không chỉ “SELECT rồi INSERT” hoặc chặn double-click. Không giữ transaction khi gọi MoMo, upload hay tạo bản in.
-- Không sửa V1–V11 đã áp dụng; thay schema bằng phiên bản tiếp theo còn trống sau khi đối chiếu. Không tự reset database hoặc chạy lại migration chính để bắt đầu phiên. Kiểm thử ghi dữ liệu trên database thử với dữ liệu giả.
+- Các thao tác nhiều bảng có transaction, event/audit theo tài liệu 04–05; chống đặt trùng và thu trùng bằng khóa SQL/idempotency; bảo toàn dấu vết chi hoàn lịch sử. Không chỉ “SELECT rồi INSERT” hoặc chặn double-click. Không giữ transaction khi gọi MoMo, upload hay tạo bản in.
+- Không sửa migration V1–V28 hiện có hoặc các migration đã áp dụng khác; thay schema bằng phiên bản tiếp theo còn trống sau khi đối chiếu. Không tự reset database hoặc chạy lại migration chính để bắt đầu phiên. Kiểm thử ghi dữ liệu trên database thử với dữ liệu giả.
 
 ## Lộ trình công việc nhỏ
 
@@ -130,15 +150,15 @@ Thực hiện theo thứ tự phụ thuộc dưới đây. Mỗi hàng là một
 | Mã | Việc và điều kiện nghiệm thu |
 |---|---|
 | P08 | Quản lý Department/Specialty và liên kết; API + UI danh sách/form, mã duy nhất và ngừng hoạt động thay xóa lịch sử. |
-| P09 | Quản lý Room; kiểm tra loại phòng/khoa, hiển thị và lọc đúng dữ liệu liên quan. |
+| P09 | Quản lý Room CONSULTATION/LAB; loại ONLINE khỏi hợp đồng đích, giữ lịch sử và quyền khoa/phòng. |
 | P10 | Phân khoa/chuyên khoa/trưởng khoa cho Staff; chặn khoảng hiệu lực chồng nhau, giữ lịch sử và giới hạn quyền trưởng khoa. |
 | P11 | Danh mục Service, RoomService và giá CLS; kiểm tra loại dịch vụ, phòng hỗ trợ, giá dương và khoảng hiệu lực. |
-| P12 | Giá khám theo bác sĩ/hình thức và ShiftDefinition; có UI cấu hình, không tự coi giờ ca/giá mẫu là chính sách thật. |
-| P13 | Lịch DRAFT và WorkAssignment; UI phân công tối thiểu, kiểm tra vai trò/khoa/phòng/thời gian/sức chứa. |
-| P14 | Công bố lịch bằng transaction, chống giao lịch và sinh slot online 20 phút; chặn sửa phân công đã có booking/hold (TX02, AT08). |
+| P12 | Giá khám trực tiếp theo bác sĩ và ShiftDefinition; giá CLS không doctor/mode; không tự đặt giờ/giá thật. |
+| P13 | Lịch DRAFT/WorkAssignment ONSITE/LAB; CRUD đợt/phân công ưu tiên P1 theo P14.c/e, batch nguyên tử và kiểm quyền/khoa/phòng; không remote. Bỏ đợt giữ CANCELLED/audit. |
+| P14 | P14.a/b/c.1/c.2/d DONE theo bằng chứng PROGRESS: G1–G3, V29, Backend nháp/Room X/consumer ACTIVE/bảo vệ danh mục. Còn P14.e P1 gộp workspace + read API + UI CRUD/công bố/X + browser; P14.f/g P2 gộp điều chỉnh PUBLISHED + UI + race booking/LAB + hồi quy/bàn giao, chờ phê duyệt từng gói. Thời gian chỉ cảnh báo/xác nhận, giữ quyền/nhiệm kỳ/lịch sử/tiền/concurrency/version/idempotency (TX02, AT08); chưa coi cả module hoàn thành. |
 | P15 | API + UI tra cứu bác sĩ/lịch trực tiếp còn chỗ; tìm theo bác sĩ/chuyên khoa/ngày/ca, mở lịch ca theo từng bác sĩ; dùng lịch công bố và giá còn hiệu lực. |
 | P16 | Đặt trực tiếp tạo Appointment + Encounter/event nguyên tử; nếu có doctorId thì kiểm tra bác sĩ/phân công/sức chứa/giá, nếu không thì tự phân cân bằng; kiểm tra retry và hai request giành chỗ cuối (TX03, AT04–06, AT17, AT45). |
-| P17 | UI bệnh nhân xem lịch của mình, bác sĩ xem lịch được giao; không lộ lịch người khác, không có thao tác đổi/hủy trực tiếp. |
+| P17 | Lịch trực tiếp của bệnh nhân/bác sĩ đúng quyền Web/Android; không slot remote, không đổi/hủy trực tiếp. |
 
 ### Giai đoạn C — Khám trực tiếp và thu tiền cơ bản
 
@@ -149,7 +169,7 @@ Thực hiện theo thứ tự phụ thuộc dưới đây. Mỗi hàng là một
 | P20 | Bác sĩ lập/phát hành hóa đơn phí khám trực tiếp, chốt snapshot; chặn phí khám lần hai, không cần CLS mới lập hóa đơn. |
 | P21 | Thu ngân thu tiền mặt và phân bổ theo dòng; UI số dư, chống thu vượt/retry; chuẩn bị test thu một phần (TX05, AT21, AT45). |
 | P22 | Danh mục thuốc rồi đơn DRAFT/ISSUED: tách thành hai việc con; validate liều/số lượng, snapshot, bản phát hành bất biến. |
-| P23 | Hoàn tất lượt khám không CLS, cập nhật Appointment cùng transaction; thử còn nợ/thiếu FINAL/đơn DRAFT bị chặn, không có đơn vẫn được hoàn tất (AT18, AT34). |
+| P23 | Hoàn tất trực tiếp không CLS với FINAL/hết nợ/không đơn DRAFT; đơn không bắt buộc (AT18/34). Tiền thừa chưa phân bổ không chặn khi đã hết khoản phải thu; CLS hết hạn hủy hợp lệ được chấp nhận. |
 
 ### Giai đoạn D — Chỉ định, kết quả và hoàn tiền
 
@@ -159,22 +179,23 @@ Thực hiện theo thứ tự phụ thuộc dưới đây. Mỗi hàng là một
 | P25 | Lab check-in → queue → tiếp nhận → bắt đầu; API + UI đúng phòng/lịch trực, kiểm tra hạn dưới khóa và một queue active/order (TX08, AT24, AT27–28). |
 | P26 | Hoãn/quay lại CLS và Encounter WAITING_CLS; giữ cùng chỉ định, không thu lại hoặc gia hạn (AT25). |
 j
+| P27 | Kết quả CLS DRAFT/CONFIRMED/PUBLISHED, phiên bản/ảnh/quyền và bất biến; giữ kiểm chứng AT35/47, đính chính theo quyết định riêng. |
 | P28 | Bác sĩ review đúng phiên bản và hoàn tất Encounter có CLS; không review chéo lượt khám, kết quả mới cần review mới (TX10, AT34–36). |
-| P29 | Hủy chỉ định trước tiếp nhận/hết hạn, hủy InvoiceLine và tạo RefundRequest; thử job lặp, đua với START và rollback toàn bộ (TX09, AT29–32, AT49). |
-| P30 | Thu ngân xử lý hoàn thủ công với bằng chứng sau khi chốt quyền vận hành; chống chi vượt/trùng, không ghi Refund giả khi thất bại (TX11, AT33). |
+| P29 | Chỉ bác sĩ phụ trách chủ động hủy CLS chưa thu/chưa bắt đầu và trước tiếp nhận. Sau thu không tài khoản nào chủ động hủy; SYSTEM tự hủy sau10 ngày từ trả đủ nếu chưa bắt đầu, không RefundRequest. InvoiceLine đã trả chờ quyết định (TX09/AT28–32/49). |
+| P30 | OUT_OF_SCOPE — toàn bộ quản lý/thực hiện hoàn tiền, mọi hình thức và API/UI/job/permission/báo cáo; bảo toàn lịch sử, không workflow thay thế. |
 
 ### Giai đoạn E — MoMo và khám online
 
 | Mã | Việc và điều kiện nghiệm thu |
 |---|---|
-| P31 | Cấu hình MoMo sandbox và PaymentRequest/QR cho hóa đơn; đọc tài liệu nhà cung cấp tại thời điểm tích hợp, chưa coi redirect là đã thu. |
-| P32 | Callback/đối soát: xác minh, PaymentEvent, Payment/Allocation, hoàn tiền thừa; thử callback giả/lặp, tiền mặt và MoMo đồng thời (TX05, AT12–13, AT22). |
-| P33 | API + UI tìm slot/chọn hoặc tự phân bác sĩ online; giữ chỗ + reservation + hóa đơn phí khám trong transaction, chưa tạo Appointment (TX04, AT07, AT09–10). |
-| P34 | Xác nhận booking sau MoMo, xử lý hết hạn/tiền muộn; thử biên 5 phút, slot tái cấp và rollback (AT11, AT14–15). |
-| P35 | Hủy online hợp lệ, giải phóng reservation, hủy dòng phí và yêu cầu hoàn; thử đúng/sát mốc 24 giờ và chặn đổi lịch (TX06, AT16–17). |
-| P36 | Bảng khai trước khám và màn hình khám online; tái sử dụng Encounter/CLS, hóa đơn bổ sung không thu lại phí khám (AT19). |
-| P37 | Tích hợp video sau khi chốt nhà cung cấp; quyền tham gia, lịch sử kết nối lại, không ghi hình/không tự hoàn tất khi ngắt kết nối (AT44). |
-| P38 | Bác sĩ ghi nhận NO_SHOW theo điều kiện tài liệu; hỏi chính sách trực tiếp còn mở trước khi bật nhánh đó, không tự hủy/hoàn tiền. |
+| P31 | MoMo Sandbox chỉ tạo PaymentRequest/QR trên hóa đơn in trực tiếp/CLS đã phát hành; snapshot/amount/request cố định, merchant/IPN local; không xác nhận booking. |
+| P32 | Xác minh callback/đối soát QR invoice, PaymentEvent/Payment/Allocation, retry/CASH race; tiền muộn phân bổ khi invoice còn đủ điều kiện; thừa/không phân bổ giữ thực thu để đối soát ngoài hệ thống, không tạo hoàn hoặc booking (TX05, AT12/13/22). |
+| P33 | OUT_OF_SCOPE — tìm/chọn slot khám từ xa, hold/reservation/invoice hold. |
+| P34 | OUT_OF_SCOPE — xác nhận booking online sau MoMo và xử lý hold hết hạn. |
+| P35 | OUT_OF_SCOPE — hủy online24h/giải phóng slot/hoàn phí. |
+| P36 | OUT_OF_SCOPE — bảng khai/khám từ xa; giữ triệu chứng đặt trực tiếp và Encounter/CLS dùng chung. |
+| P37 | OUT_OF_SCOPE — video/LiveKit/token/phòng/participation/SDK/config. |
+| P38 | OUT_OF_SCOPE — no-show online hiện có; vắng trực tiếp chưa chốt, không đổi guard để tự bật. |
 
 ### Giai đoạn F — Tệp, hồ sơ, báo cáo và bàn giao
 
@@ -183,20 +204,20 @@ j
 | P39 | Upload avatar qua Cloudinary, thay ảnh đúng quyền/version; DB lỗi không xóa ảnh cũ, DB chỉ lưu URL/public_id (AT46). |
 | P40 | Ảnh CLS SQL VARBINARY(MAX) gắn ResultVersion,5 ảnh/kết quả,5 MiB/ảnh JPG/JPEG/PNG; API bytes có kiểm tra quyền, chỉ upload/xóa DRAFT, khóa CONFIRMED/PUBLISHED. P40.a làm sớm theo quyết định2026-11-29; đính chính dùng successor ở bước riêng sau khi chốt quy trình (AT35, AT47). |
 | P41 | EMR cho bệnh nhân/bác sĩ đúng phạm vi, chỉ trả nội dung được công bố; không tạo bản sao bệnh án, không lộ draft/file người khác (AT37–38, AT48). |
-| P42 | Bản in/HTML/PDF hóa đơn nội bộ có snapshot và trạng thái QR hiện hành; không lấy giá/tên mới thay nội dung đã chốt (AT43). |
-| P43 | Dashboard và truy vấn thống kê theo vai trò; tách việc con theo lượt khám/lịch/CLS/thu-hoàn/workload, kiểm tra tổng không nhân do JOIN và ngày Việt Nam (AT39–41). |
+| P42 | In HTML/PDF hóa đơn nội bộ snapshot và QR MoMo PaymentRequest hiện hành; hết hạn/đã trả không trình bày như còn thu được (AT43). |
+| P43 | Báo cáo lượt khám/lịch/CLS/thu tiền/workload theo quyền, ngày VN, không nhân JOIN; báo cáo hoàn/chờ hoàn OUT_OF_SCOPE. |
 | P44 | CSV từ các truy vấn đã kiểm tra; UTF-8 BOM, quoting, chống công thức, lọc quyền phía server và audit xuất (AT42). |
-| P45 | Tạo bộ dữ liệu demo giả và checklist AT01–AT49; hoàn thiện từng nhóm còn thiếu, chạy cạnh tranh bằng hai kết nối SQL Server độc lập. |
-| P46 | Chạy kịch bản demo đầu-cuối theo từng vai trò, sửa lỗi cản luồng, kiểm tra responsive và cấu hình local; ghi lệnh cài/chạy cùng tài khoản demo an toàn. |
-| P47 | Hoàn thiện tài liệu kiến trúc/API/ERD, kết quả kiểm thử, giới hạn và kịch bản bảo vệ đồ án; chỉ tuyên bố hoàn thành phần có bằng chứng, tách triển khai Internet nếu được yêu cầu. |
+| P45 | Dữ liệu giả/checklist giữ mã AT; OUT_OF_SCOPE remote/refund, ca tiền theo F03/F04 đã chốt; SQL Server thật, hai kết nối cạnh tranh. |
+| P46 | Demo đầu-cuối trực tiếp Web/Android, CASH và MoMo QR hóa đơn, responsive/role/local; không video/hoàn tiền. |
+| P47 | Tài liệu kiến trúc/API/ERD/test/giới hạn theo R01; chỉ tuyên bố phần có bằng chứng, không DONE tính năng loại bỏ. |
 
-P24 dùng nền hóa đơn/thu tiền P20–P21; P29 phải có cơ chế tạo yêu cầu hoàn trước khi bật job. P33–P35 cần P31–P32 để nghiệm thu luồng online đầy đủ. Có thể làm P39 sau P06 và P41 từng phần sau P23/P28; ghi rõ đổi thứ tự trong tiến độ. Không dùng mock thanh toán/video để đánh dấu tích hợp thật hoàn thành.
+P24 dùng P20–P21. P29 giữ hủy/hết hạn theo quyết định mới, bỏ hoàn; phần InvoiceLine đã trả chờ quyết định. P30/P33–P38 online OUT_OF_SCOPE; P31–P32 chỉ QR hóa đơn in, không mock thành tích hợp thật.
 
 ## Kiểm tra và mẫu bàn giao bắt buộc
 
 Một việc chỉ `DONE` khi đầu ra đúng phạm vi, kiểm tra liên quan đạt và tiến độ được cập nhật. API ghi dữ liệu cần thử thành công, input sai, sai quyền/chủ sở hữu và rollback khi có nhiều bước. Tính năng tranh chấp cần kiểm thử SQL Server thật; unit test không thay được kiểm tra khóa/ràng buộc. UI cần lint/build và thử luồng thực tế; không chạy toàn bộ AT01–AT49 sau mỗi thay đổi nhỏ.
 
-`SqlServerConnectivityIT` hiện hardcode tên `SuncareClinic` và 58 bảng. Không chỉ đổi sang profile `migrationtest` rồi kỳ vọng test này qua; chuẩn bị cấu hình/assertion phù hợp cho test nghiệp vụ trên DB thử. `.\mvnw.cmd test` không tự chạy tên `*IT`; ghi lệnh chạy đích danh. Không điều chỉnh assertion chỉ để che lỗi schema.
+`SqlServerConnectivityIT` hiện hardcode tên `SuncareClinic` và 61 bảng trong code hiện tại (R00 thấy63, hướng dẫn58 cũ). Không chỉ đổi sang profile `migrationtest` rồi kỳ vọng test này qua; chuẩn bị cấu hình/assertion phù hợp cho test nghiệp vụ trên DB thử. `.\mvnw.cmd test` không tự chạy tên `*IT`; ghi lệnh chạy đích danh. Không điều chỉnh assertion chỉ để che lỗi schema.
 
 Mẫu ghi trong `docs/implementation/PROGRESS.md` (tạo từ P00, cập nhật cùng thay đổi):
 
@@ -204,7 +225,7 @@ Mẫu ghi trong `docs/implementation/PROGRESS.md` (tạo từ P00, cập nhật 
 # Tiến độ triển khai Suncare Clinic
 Cập nhật: YYYY-MM-DD
 Việc hiện tại: Pxx — tên việc
-Trạng thái: TODO | IN_PROGRESS | BLOCKED | DONE
+Trạng thái: TODO | IN_PROGRESS | BLOCKED | DONE | OUT_OF_SCOPE
 
 ## Kết quả phiên này
 - Phạm vi và file đã thay đổi:
@@ -230,5 +251,5 @@ Trạng thái: TODO | IN_PROGRESS | BLOCKED | DONE
 - Quyết định 2026-11-02 của chủ dự án: bệnh nhân tự đăng ký được để `AccountRole.granted_by = NULL`; bootstrap admin cũng để NULL vì chưa có tài khoản cấp quyền. Admin gán role nhân viên phải ghi ID tài khoản admin. V12 đã đổi cột thành nullable và seed role/permission trên DB thử rồi DB chính; V1–V11 giữ nguyên. Tài khoản admin trên DB chính chỉ tạo khi chủ dự án nhập mật khẩu qua biến môi trường.
 - Trước P04: nếu môn học có yêu cầu bắt buộc về JWT/session hoặc thư viện, hỏi một lần và ghi quyết định; nếu không có thì chọn giải pháp đơn giản, nhất quán với yêu cầu thu hồi quyền.
 - Trước cấu hình lịch/giá: giờ ca, sức chứa, giá thật; dữ liệu demo phải ghi rõ là giả. Không tự đặt chính sách bác sĩ nghỉ đột xuất, đổi phân công đã có bệnh nhân.
-- Trước P30–P32/P37/P39: xác nhận người chi/duyệt hoàn, cấu hình MoMo sandbox, nhà cung cấp video, Cloudinary và giới hạn tệp. Hướng dẫn đặt secret trong cấu hình local, không yêu cầu ghi secret vào tài liệu bàn giao.
+- Trước P31–P32/P39: merchant/IPN/QR hóa đơn in, Cloudinary và giới hạn tệp; secret chỉ local/env. P30/P37 OUT_OF_SCOPE. Chốt ngoại lệ tiền đã thu ở docs01 trước phần phụ thuộc; không hỏi lại phạm vi đã quyết định.
 - Trước P38/P40: chính sách vắng mặt trực tiếp và thông báo/xử lý đính chính kết quả sau hoàn tất khám còn mở trong tài liệu 01. Chỉ dừng phần phụ thuộc câu trả lời; tiếp tục phần độc lập nếu có.

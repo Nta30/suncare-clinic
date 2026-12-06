@@ -7,6 +7,7 @@ import Button from '../../components/ui/Button'
 import DiagnosisLookup from './DiagnosisLookup'
 import SymptomMultiSelect from './SymptomMultiSelect'
 import EncounterFooter from './EncounterFooter'
+import EncounterDocumentPrint from './EncounterDocumentPrint'
 import { getEncounterClinical, saveEncounterNotes, recordVitalSign, saveDiagnosis } from '../../services/encounterApi'
 
 const inputClass = 'mt-2 min-h-11 w-full min-w-0 rounded-lg border border-clinical-border-strong bg-white px-3 py-2 text-sm disabled:bg-clinical-canvas'
@@ -111,7 +112,7 @@ function DiagnosisEditor({ type, data, disabled, encounterId, perform, errors, o
   </section>
 }
 
-function ClinicalWorkspace({ data, encounterId, section, footerProps, locked, sidebar, invoices, prescriptions, orders, onActivateOrders, onSessionExpired, perform, busy, errors, onGuardChange }) {
+function ClinicalWorkspace({ data, encounterId, section, footerProps, locked, sidebar, invoices, prescriptions, orders, onActivateOrders, treatmentAllowed, onSessionExpired, perform, busy, errors, onGuardChange }) {
   const [notes, setNotes] = useState(() => Object.fromEntries(noteFields.map(([name]) => [name, data.notes[name] || ''])))
   const [savedNotes, setSavedNotes] = useState(data.notes)
   const [symptoms, setSymptoms] = useState(data.notes.symptoms || [])
@@ -157,8 +158,9 @@ function ClinicalWorkspace({ data, encounterId, section, footerProps, locked, si
           {onActivateOrders && <section className={box} aria-label='Chỉ định cận lâm sàng'><h3 className='flex items-center gap-2 font-bold'><FlaskConical size={18} className='text-clinical-leaf' />Cận lâm sàng</h3><p className='text-sm text-clinical-muted'>Chỉ định xét nghiệm và chẩn đoán hình ảnh khi cần bổ sung thông tin cho lượt khám.</p><Button variant='primary' disabled={locked} onClick={onActivateOrders}>+ Thêm chỉ định CLS</Button></section>}
         </div>
         <div id='encounter-panel-orders' role='tabpanel' aria-labelledby='encounter-tab-orders' hidden={section !== 'orders'}>{orders}</div>
-        <div id='encounter-panel-treatment' role='tabpanel' aria-labelledby='encounter-tab-treatment' hidden={section !== 'treatment'} className='space-y-4'>
+        <div id='encounter-panel-treatment' role='tabpanel' aria-labelledby='encounter-tab-treatment' hidden={section !== 'treatment' || !treatmentAllowed} className='space-y-4'>
           <DiagnosisEditor type='FINAL' {...{ data, encounterId, disabled, perform, onSessionExpired, onGuardChange }} errors={fields('diagnosis')} />
+          {data.diagnoses.some(item => item.diagnosisType === 'FINAL') && <EncounterDocumentPrint encounterId={encounterId} disabled={dirty || Boolean(busy) || footerProps?.navigationLocked} onSessionExpired={onSessionExpired} />}
           <section className={box}><h3 className='border-b border-clinical-border pb-3 font-bold'>Hướng xử trí và điều trị</h3>{noteField('treatmentPlan')}</section>
           {prescriptions}
           <section className={box}><h3 className='border-b border-clinical-border pb-3 font-bold'>Tư vấn và hẹn tái khám</h3>{noteField('followupNote')}<p className='text-xs text-clinical-muted'>Ghi dặn dò và đề nghị tái khám; không tạo lịch hẹn mới.</p></section>
@@ -173,7 +175,7 @@ function ClinicalWorkspace({ data, encounterId, section, footerProps, locked, si
   </>
 }
 
-export default function EncounterClinical({ encounterId, onSessionExpired, section = 'clinical', footerProps, locked, sidebar, invoices, prescriptions, orders, onActivateOrders, onGuardChange }) {
+export default function EncounterClinical({ encounterId, onSessionExpired, section = 'clinical', footerProps, locked, sidebar, invoices, prescriptions, orders, onActivateOrders, treatmentAllowed = true, onWorkflowChange, onGuardChange }) {
   const [state, setState] = useState({ loading: true })
   const [reload, setReload] = useState(0)
   const [busy, setBusy] = useState('')
@@ -204,7 +206,7 @@ export default function EncounterClinical({ encounterId, onSessionExpired, secti
     if (commandBusy.current) return false
     commandBusy.current = true
     setBusy(kind); setError(''); setErrors({}); setMessage('')
-    try { const data = await operation(); setState({ data }); setMessage(data.replayed ? 'Yêu cầu đã được lưu trước đó; không tạo bản ghi trùng.' : success); return true }
+    try { const data = await operation(); setState({ data }); onWorkflowChange?.(); setMessage(data.replayed ? 'Yêu cầu đã được lưu trước đó; không tạo bản ghi trùng.' : success); return true }
     catch (failure) {
       if (failure.status === 401) onSessionExpired(failure.message)
       else { setError(failure.status === 409 ? `${failure.message} Nội dung nhập được giữ lại; đọc lại bản mới nếu cần.` : failure.message); setErrors({ kind, fields: failure.fieldErrors || {}, conflict: failure.status === 409 }) }
@@ -220,6 +222,6 @@ export default function EncounterClinical({ encounterId, onSessionExpired, secti
       <Button onClick={() => setMessage('')} aria-label='Đóng thông báo lưu thành công' className='shrink-0 border-transparent px-3'><FontAwesomeIcon icon={faXmark} aria-hidden='true' /></Button>
     </div>, document.body)}
     {!state.data.editable && <p className='text-sm text-clinical-muted'>Phần ghi nhận khám lâm sàng đang chỉ đọc.</p>}
-    <ClinicalWorkspace key={reload} data={state.data} {...{ encounterId, section, footerProps, locked, sidebar, invoices, prescriptions, orders, onActivateOrders, onSessionExpired, perform, busy, errors, onGuardChange }} />
+    <ClinicalWorkspace key={reload} data={state.data} {...{ encounterId, section, footerProps, locked, sidebar, invoices, prescriptions, orders, onActivateOrders, treatmentAllowed, onSessionExpired, perform, busy, errors, onGuardChange }} />
   </div>
 }

@@ -25,7 +25,7 @@ export default function StaffTimetableCalendar({ week, onWeekChange, onRefresh, 
             <tbody>{shifts.map(([code, name]) => <tr key={code}><th scope='row' className='p-3 text-left align-top'>{name}</th>{days.map((day) => <td key={day} className='border-l border-t border-clinical-border p-2 align-top'>
               <div className='min-h-28 space-y-2'>{state.data.filter((item) => item.workDate === day && (item.shiftCode || item.shiftName) === code).map((item) => <button type='button' key={item.assignmentId} onClick={() => onSelect(item)} aria-pressed={selectedId === item.assignmentId}
                 className={`w-full rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suncare-700 ${selectedId === item.assignmentId ? 'border-suncare-700 bg-suncare-100' : 'border-clinical-border-strong bg-clinical-canvas hover:bg-suncare-50'}`}>
-                <span className={`block font-bold ${item.visitMode === 'ONLINE' ? 'text-clinical-info' : 'text-clinical-leaf'}`}>{item.visitMode === 'LAB' ? 'Cận lâm sàng' : item.visitMode === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'}</span>
+                <span className={`block font-bold text-clinical-leaf`}>{item.visitMode === 'LAB' ? 'Cận lâm sàng' : 'Trực tiếp'}</span>
                 <span className='mt-1 block'>{time(item.startsAt)} – {time(item.endsAt)}</span>
                 <span className='mt-1 block break-words'>{item.roomCode || item.roomName || 'Chưa có phòng'}</span><span className='mt-1 block break-words text-xs'>{item.departmentName}</span>
               </button>)}</div>

@@ -1,0 +1,18 @@
+﻿@keyframes schedule-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.schedule-dialog { transition: opacity 120ms ease, transform 120ms ease; }
+.schedule-dialog[data-closing='true'] { opacity: 0; transform: translateY(4px); }
+@media (prefers-reduced-motion: reduce) {
+  .schedule-dialog { transition: none; animation: none; }
+}
+@media (min-width: 1280px) {
+  .schedule-workspace { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+  .schedule-workspace > * { flex-shrink: 0; }
+  .schedule-workspace > .schedule-body { flex: 1; min-height: 0; align-items: stretch; }
+  .schedule-calendar { display: flex; min-height: 0; flex-direction: column; }
+  .schedule-calendar > :not(.schedule-scroll) { flex-shrink: 0; }
+  .schedule-calendar > .schedule-scroll { flex: 1; min-height: 0; max-height: none; }
+  .schedule-detail { position: static; min-height: 0; overflow-y: auto; }
+}

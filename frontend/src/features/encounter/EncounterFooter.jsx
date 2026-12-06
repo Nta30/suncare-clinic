@@ -30,11 +30,11 @@ export default function EncounterFooter({ sections, section, onMove, locked, nav
       <div className='min-w-0 justify-self-start'><Button disabled={index === 0 || locked || navigationLocked} onClick={() => onMove(-1)} aria-label='Quay lại phần trước' className='px-2! sm:px-4!'>
         <FontAwesomeIcon icon={faChevronLeft} aria-hidden='true' /><span className='hidden sm:inline'>Quay lại</span>
       </Button></div>
-      <p role='status' className='min-w-0 text-center text-[11px] leading-4 text-clinical-muted sm:text-sm'><span className='font-semibold tabular-nums text-clinical-ink'>{index + 1}/{sections.length}</span><span className='block sm:ml-2 sm:inline'>– {sections[index][1]}</span></p>
+      <p role='status' className='min-w-0 text-center text-[11px] leading-4 text-clinical-muted sm:text-sm'><span className='font-semibold tabular-nums text-clinical-ink'>{index + 1}/{sections.length}</span><span className='block sm:ml-2 sm:inline'>– {(sections[index] || sections[0])[1]}</span></p>
       <div className='flex min-w-0 items-center justify-self-end gap-1 sm:gap-2'>
-        {last ? <><Button key='save' type='submit' form='encounter-notes-form' variant='outline' disabled={saveDisabled || locked} aria-label='Lưu hồ sơ khám' aria-description={saveReason} title={saveReason} aria-busy={saving} className='px-2! sm:px-3! xl:px-4!'>
+        {<Button key='save' type='submit' form='encounter-notes-form' variant='outline' disabled={saveDisabled || locked} aria-label='Lưu hồ sơ khám' aria-description={saveReason} title={saveReason} aria-busy={saving} className='px-2! sm:px-3! xl:px-4!'>
           <FontAwesomeIcon icon={faFloppyDisk} aria-hidden='true' /><span className='hidden xl:inline'>{saving ? 'Đang lưu…' : 'Lưu hồ sơ khám'}</span>
-        </Button>{completion}</> : <Button key='next' variant='primary' disabled={locked || navigationLocked} onClick={(event) => { event.preventDefault(); onMove(1) }} aria-label='Tiếp theo phần sau' className='px-2! sm:px-4!'><span className='hidden sm:inline'>Tiếp theo</span><FontAwesomeIcon icon={faChevronRight} aria-hidden='true' /></Button>}
+        </Button>}{last ? completion : <Button key='next' variant='primary' disabled={locked || navigationLocked} onClick={(event) => { event.preventDefault(); onMove(1) }} aria-label='Tiếp theo phần sau' className='px-2! sm:px-4!'><span className='hidden sm:inline'>Tiếp theo</span><FontAwesomeIcon icon={faChevronRight} aria-hidden='true' /></Button>}
       </div>
     </footer>
   </div>

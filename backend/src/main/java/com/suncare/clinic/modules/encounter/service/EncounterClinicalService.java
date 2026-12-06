@@ -95,11 +95,21 @@ public class EncounterClinicalService {
     @Transactional
     public EncounterClinicalResponse notes(CurrentAccountResponse account, long encounterId, EncounterNotesRequest request) {
         requireWritable(owned(account, encounterId));
+        var saved = clinical.detail(encounterId, true, false).notes();
+        // Clinical examination remains writable before CLS; treatment changes require all current reviews.
+        if (!noteText(saved.treatmentPlan()).equals(noteText(request.treatmentPlan()))
+                || !noteText(saved.followupNote()).equals(noteText(request.followupNote()))) {
+            encounters.requireTreatmentReady(encounterId);
+        }
         var selections = resolveSymptoms(encounterId, request);
         if (clinical.updateNotes(encounterId, request, version(request.version())) != 1) throw changed();
         if (selections != null) symptoms.replace(encounterId, selections);
         clinical.audit(account.accountId(), encounterId, "ENCOUNTER_NOTES_UPDATED", encounterId);
         return clinical.detail(encounterId, true, false);
+    }
+
+    private String noteText(String value) {
+        return value == null ? "" : value.strip();
     }
 
     @Transactional
@@ -129,6 +139,7 @@ public class EncounterClinicalService {
         String hash = hash(encounterId, request);
         if (diagnosisId == null && replayed(account, type, key, hash)) return clinical.detail(encounterId, "IN_PROGRESS".equals(state), true);
         requireWritable(state);
+        if ("FINAL".equals(request.diagnosisType())) encounters.requireTreatmentReady(encounterId);
         DiagnosisConceptResponse concept = request.diagnosisConceptId() == null ? null : concepts.findSelectable(request.diagnosisConceptId());
         if (request.diagnosisConceptId() != null && concept == null) throw new ApiException(HttpStatus.BAD_REQUEST, "DIAGNOSIS_CONCEPT_UNAVAILABLE", "Mã bệnh không tồn tại, đã hủy hoặc không dùng cho chẩn đoán.");
         if ("FINAL".equals(request.diagnosisType()) && concept == null) throw new ApiException(HttpStatus.BAD_REQUEST, "FINAL_CODE_REQUIRED", "Chẩn đoán FINAL phải chọn mã hợp lệ từ danh mục.");
@@ -152,7 +163,7 @@ public class EncounterClinicalService {
         Long appointmentId = encounters.appointmentId(encounterId);
         if (account.staffId() == null || appointmentId == null) throw notFound();
         var appointment = encounters.lockAppointment(appointmentId, account.staffId());
-        if (appointment == null) throw notFound();
+        if (appointment == null || !"ONSITE".equals(appointment.visitMode())) throw notFound();
         String state = encounters.lockStatus(encounterId);
         return "BOOKED".equals(appointment.status()) ? state : "READ_ONLY";
     }

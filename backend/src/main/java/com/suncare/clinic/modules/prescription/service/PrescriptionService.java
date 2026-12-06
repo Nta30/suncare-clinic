@@ -47,6 +47,7 @@ public class PrescriptionService {
         var replay=replay(account,type,key,hash);
         if(replay!=null) return result(encounterId,replay.id(),true);
         writable(state);
+        encounters.requireTreatmentReady(encounterId);
         // Một bản làm việc/Encounter; sửa bản nháp hiện có hoặc bỏ nháp trước khi tạo lại.
         if(!prescriptions.ids(encounterId).isEmpty())
             throw conflict("PRESCRIPTION_EXISTS","Lượt khám đã có đơn thuốc. Hãy mở đơn hiện có.");
@@ -68,6 +69,7 @@ public class PrescriptionService {
         var replay=replay(account,type,key,hash);
         if(replay!=null) return result(encounterId,replay.id(),true);
         writable(state);
+        encounters.requireTreatmentReady(encounterId);
         draft(encounterId,id);
         byte[] version=version(request.version());
         var catalog=lockActiveDrugs(request.items().stream().map(PrescriptionSaveRequest.Item::drugId).toList());
@@ -87,6 +89,7 @@ public class PrescriptionService {
         var replay=replay(account,type,key,hash);
         if(replay!=null) return result(encounterId,replay.id(),true);
         writable(state);
+        encounters.requireTreatmentReady(encounterId);
         var draft=draft(encounterId,id);
         boolean alreadyIssued=prescriptions.ids(encounterId).stream()
                 .filter(otherId->otherId!=id)

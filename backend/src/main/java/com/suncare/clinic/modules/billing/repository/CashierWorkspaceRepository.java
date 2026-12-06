@@ -30,7 +30,7 @@ public class CashierWorkspaceRepository {
                     WHERE pa.invoice_line_id=l.id) r
                 WHERE l.invoice_id=i.id AND l.status='ACTIVE'
             ) b
-            WHERE i.status='ISSUED' AND i.hold_id IS NULL
+            WHERE i.status='ISSUED' AND ap.visit_mode='ONSITE'
             """;
 
     public CashierWorkspaceResponse search(String term, String status, int page, int pageSize) {

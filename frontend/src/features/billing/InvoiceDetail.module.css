@@ -1,272 +1,163 @@
 .dialog {
   margin: auto;
   padding: 0;
-  width: min(64rem, calc(100% - 1.5rem));
+  width: min(72rem, calc(100% - 1.5rem));
   max-width: none;
   max-height: calc(100dvh - 1.5rem);
   border: 1px solid var(--color-clinical-border);
   border-radius: 1rem;
-  background: white;
+  background: var(--color-clinical-surface);
   color: var(--color-clinical-ink);
   box-shadow: 0 20px 70px #0003;
 }
-.dialog[open] {
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: #16231cb3; }
+.modalHeader, .modalFooter {
   display: flex;
-  flex-direction: column;
-}
-.dialog::backdrop {
-  background: #16231cb3;
-}
-.modalHeader,
-.modalFooter {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: .75rem;
   flex-shrink: 0;
-  padding: 1rem 1.25rem;
+  padding: 1rem 1.5rem;
 }
-.modalHeader {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--color-clinical-border);
-}
-.modalFooter {
-  justify-content: flex-end;
-  border-top: 1px solid var(--color-clinical-border);
-}
-.scroll {
-  overflow: auto;
-  min-height: 0;
-  padding: 1.25rem;
-  overscroll-behavior: contain;
-}
+.modalHeader { justify-content: space-between; border-bottom: 1px solid var(--color-clinical-border); }
+.modalFooter { justify-content: flex-end; border-top: 1px solid var(--color-clinical-border); }
+.scroll { overflow: auto; min-height: 0; padding: 1.5rem; overscroll-behavior: contain; background: var(--color-clinical-canvas); }
 .paper {
-  padding: 1.5rem;
+  padding: 2rem 2.25rem 1.5rem;
   border: 1px solid var(--color-clinical-border);
-  border-radius: 0.75rem;
-  background: white;
-  color: #16231c;
+  border-radius: 1rem;
+  background: var(--color-clinical-surface);
+  color: var(--color-clinical-ink);
+  box-shadow: 0 4px 20px #26342c08;
   font-size: 13px;
   line-height: 1.6;
 }
-.brandHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 1.2rem;
-  border-bottom: 1px solid #d5dad6;
-}
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.logo > span {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 0.75rem;
-  background: var(--color-suncare-400);
-  color: #26342c;
-  font-size: 1.4rem;
-}
-.logo strong,
-.logo small {
-  display: block;
-}
-.logo strong {
-  font-size: 1.05rem;
-}
-.logo small {
-  color: #536158;
-}
-.facility {
-  flex: 1;
-  min-width: 12rem;
-  text-align: right;
-}
-.facility h3 {
-  font-size: 1rem;
-  font-weight: 750;
-}
-.facility p {
-  overflow-wrap: anywhere;
-  color: #536158;
-}
-.title {
-  margin: 1.5rem 0 1rem;
-  text-align: center;
-  font-size: 1.7rem;
-  font-weight: 800;
-}
-.identifiers,
-.patient {
-  margin: 0.5rem 0 1.25rem;
-}
-.identifiers div,
-.patient div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.6rem;
-  padding: 0.1rem 0;
-}
-.identifiers dt,
-.patient dt {
-  color: #536158;
-}
-.patient {
-  border-top: 1px solid #d5dad6;
-  padding-top: 1rem;
-}
-.code {
-  overflow-wrap: anywhere;
-}
-.tableViewport {
-  min-width: 0;
-  overflow-x: auto;
-}
-.services {
-  border-collapse: collapse;
-  width: 100%;
-  min-width: 560px;
-  table-layout: fixed;
-}
-.services th {
-  background: #f6f5f1;
-  font-weight: 700;
-}
-.services th,
-.services td {
-  border-bottom: 1px solid #d5dad6;
-  padding: 0.65rem 0.4rem;
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.services .sequence {
-  width: 6%;
-}
-.services .quantity {
-  width: 12%;
-}
-.services .amount {
-  text-align: right;
-  width: 17%;
-  font-variant-numeric: tabular-nums;
-}
-.services .totalRow th,
-.services .totalRow td {
-  padding-top: 1.2rem;
-  border-bottom: none;
-  font-size: 1.1rem;
-  font-weight: 750;
-  background: white;
-}
-.printRoot {
-  display: none;
-}
-@media (max-width: 600px) {
-  .scroll {
-    padding: 0.65rem;
-  }
-  .paper {
-    padding: 0.75rem;
-    font-size: 11px;
-  }
-  .facility {
-    text-align: left;
-  }
-  .title {
-    font-size: 1.3rem;
-  }
-  .services th,
-  .services td {
-    padding: 0.5rem 0.2rem;
-  }
-  .modalHeader,
-  .modalFooter {
-    padding: 0.75rem;
-  }
+.brandHeader { display: grid; grid-template-columns: 1.1fr 1fr; align-items: start; gap: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-clinical-border); }
+.logo { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+.logo > span { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: .9rem; background: var(--color-suncare-400); color: var(--color-clinical-ink); font-size: 1.6rem; }
+.logo strong, .logo small { display: block; }
+.logo strong { font-size: 1.15rem; font-weight: 850; }
+.logo small { color: var(--color-clinical-muted); font-size: 11px; }
+.facility { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.facility h3 { font-size: .95rem; font-weight: 750; }
+.facility p { margin-top: .3rem; color: var(--color-clinical-muted); font-size: 12px; }
+.documentHeading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.4rem 0 1.1rem; }
+.title { font-size: 1.65rem; font-weight: 850; letter-spacing: .025em; color: var(--color-clinical-ink); }
+.documentHeading p { color: var(--color-clinical-muted); font-size: 12px; margin-top: .25rem; }
+.status { display: inline-flex; align-items: center; gap: .45rem; border-radius: 999px; padding: .4rem .7rem; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pending { color: var(--color-clinical-warning); background: var(--color-suncare-100); }
+.partial { color: var(--color-clinical-info); background: var(--color-clinical-canvas); border: 1px solid var(--color-clinical-border); }
+.paid { color: var(--color-clinical-success); background: var(--color-clinical-canvas); border: 1px solid var(--color-clinical-success); }
+.draft, .unknown { color: var(--color-clinical-muted); background: var(--color-clinical-canvas); }
+.metaGrid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-bottom: 1.35rem; }
+.metaCard { min-width: 0; padding: .9rem 1rem; border: 1px solid var(--color-clinical-border); border-radius: .75rem; }
+.metaCard h3 { color: var(--color-clinical-muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .6rem; }
+.metadata div, .bankDetails div { display: flex; justify-content: space-between; gap: .75rem; padding: .25rem 0; }
+.metadata dt, .bankDetails dt { color: var(--color-clinical-muted); flex-shrink: 0; }
+.metadata dd, .bankDetails dd { text-align: right; overflow-wrap: anywhere; min-width: 0; font-weight: 650; }
+.code { overflow-wrap: anywhere; }
+.patientName { color: var(--color-suncare-900); font-size: 1rem; font-weight: 800; margin-bottom: .25rem; overflow-wrap: anywhere; }
+.tableViewport { min-width: 0; overflow-x: auto; border: 1px solid var(--color-clinical-border); border-radius: .75rem; }
+.tableViewport:focus-visible { outline: 2px solid var(--color-suncare-700); outline-offset: 3px; }
+.services { width: 100%; min-width: 630px; border-collapse: collapse; table-layout: fixed; }
+.services th { background: var(--color-clinical-canvas); color: var(--color-clinical-muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+.services th, .services td { padding: .85rem .7rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.services td { border-top: 1px solid var(--color-clinical-border); }
+.services .sequence { width: 6%; padding-left: .35rem; padding-right: .35rem; text-align: center; color: var(--color-clinical-muted); }
+.services .quantity { width: 11%; text-align: center; }
+.services .amount { width: 17%; text-align: right; font-variant-numeric: tabular-nums; }
+.serviceName { font-weight: 700; }
+.room { color: var(--color-clinical-muted); }
+.bottomGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 350px); gap: 1.1rem; margin-top: 1.25rem; align-items: start; }
+.noteCard, .payment { min-width: 0; border: 1px solid var(--color-clinical-border); border-radius: .8rem; padding: 1.1rem; }
+.noteCard { background: var(--color-clinical-canvas); }
+.noteCard h3, .payment h3 { font-size: 14px; font-weight: 800; margin-bottom: .8rem; }
+.noteCard ul { list-style: disc; padding-left: 1rem; color: var(--color-clinical-muted); font-size: 12px; display: grid; gap: .55rem; }
+.payment h3 small { display: block; color: var(--color-clinical-muted); font-size: 11px; font-weight: 500; margin-top: .1rem; }
+.payment p { font-size: 12px; overflow-wrap: anywhere; }
+.testNotice { color: var(--color-clinical-warning); font-weight: 750; margin-bottom: .5rem; }
+.qrArea { display: flex; align-items: center; gap: .85rem; margin: .8rem 0; }
+.qrArea img { width: 112px; height: 112px; flex: none; object-fit: contain; }
+.qrArea > div { min-width: 0; }
+.qrArea small { display: block; color: var(--color-clinical-muted); font-size: 11px; }
+.qrAmount { display: block; color: var(--color-suncare-900); font-size: 1.3rem; font-weight: 850; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin: .2rem 0; }
+.bankDetails { font-size: 12px; }
+.bankDetails div { padding: .5rem 0; border-top: 1px solid var(--color-clinical-border); }
+.copyButton { color: var(--color-suncare-700); font-size: 12px; font-weight: 750; text-align: left; padding: .6rem 0; cursor: pointer; }
+.copyButton:focus-visible { outline: 2px solid var(--color-suncare-700); outline-offset: 3px; border-radius: .2rem; }
+.copyFeedback:empty { display: none; }
+.copyFeedback { color: var(--color-clinical-info); }
+.paymentNote { color: var(--color-clinical-muted); margin-top: .4rem; }
+.paidPanel { color: var(--color-clinical-success); background: var(--color-clinical-canvas); border: 1px solid var(--color-clinical-border); border-radius: .6rem; padding: .8rem; }
+.paidPanel strong { font-size: 13px; }
+.paidPanel p { margin-top: .2rem; }
+.totalSection { display: flex; justify-content: flex-end; margin-top: 1.25rem; border-top: 1px solid var(--color-clinical-border); padding-top: 1rem; }
+.totalBox { width: min(100%, 390px); }
+.totalBox > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .35rem 0; }
+.totalBox dt { color: var(--color-clinical-muted); }
+.totalBox dd { font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
+.dueRow dd { color: var(--color-clinical-warning); }
+.totalBox .grandRow { border-top: 1px dashed var(--color-clinical-border); margin-top: .45rem; padding-top: .7rem; font-size: 1rem; }
+.grandRow dd { color: var(--color-suncare-900); font-size: 1.35rem; font-weight: 850; }
+.invoiceFooter { display: flex; justify-content: space-between; align-items: end; gap: 1.25rem; margin-top: 1.4rem; border-top: 1px solid var(--color-clinical-border); padding-top: 1rem; }
+.invoiceFooter > p { max-width: 33rem; color: var(--color-clinical-muted); font-size: 11px; }
+.signature { flex: none; text-align: center; font-size: 12px; }
+.signature span { display: block; color: var(--color-clinical-muted); font-size: 10px; margin-top: 2.5rem; }
+.printRoot { display: none; }
+.tableHint { display: none; }
+@media screen and (max-width: 760px) {
+  .tableHint { display: block; margin-top: .35rem; color: var(--color-clinical-muted); font-size: 11px; }
+  .scroll { padding: .75rem; }
+  .paper { padding: 1.25rem 1rem; }
+  .brandHeader, .metaGrid, .bottomGrid { grid-template-columns: minmax(0, 1fr); }
+  .facility { text-align: left; padding-left: 3.8rem; }
+  .documentHeading { align-items: start; flex-direction: column; gap: .75rem; }
+  .title { font-size: 1.35rem; }
+  .metadata div { flex-wrap: wrap; gap: .15rem .65rem; }
+  .metadata dd { text-align: left; }
+  .totalSection { justify-content: stretch; }
+  .totalBox { width: 100%; }
+  .invoiceFooter { align-items: start; flex-direction: column; }
+  .signature { align-self: end; }
+  .modalHeader, .modalFooter { padding: .8rem; }
+  .bankDetails div { flex-wrap: wrap; gap: .15rem .65rem; }
+  .bankDetails dd { text-align: left; }
 }
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 14mm 12mm;
-  }
-  :global(html:has(body[data-suncare-invoice-print])) {
-    background: white !important;
-    color-scheme: light;
-  }
-  :global(body[data-suncare-invoice-print]) {
-    margin: 0 !important;
-    overflow: visible !important;
-    background: white !important;
-  }
-  :global(body[data-suncare-invoice-print])
-    > :global(:not([data-suncare-invoice-paper])) {
-    display: none !important;
-  }
-  .dialog::backdrop {
-    display: none !important;
-  }
-  .printRoot {
-    display: block !important;
-    width: auto !important;
-    position: static !important;
-  }
-  .paper {
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    width: auto;
-    font:
-      10pt/1.5 Arial,
-      sans-serif;
-    box-shadow: none;
-  }
-  .brandHeader {
-    flex-wrap: nowrap;
-    break-inside: avoid;
-  }
-  .facility {
-    text-align: right;
-  }
-  .title {
-    font-size: 19pt;
-  }
-  .services {
-    min-width: 0;
-    table-layout: fixed;
-  }
-  .tableViewport {
-    overflow: visible;
-  }
-  .invoiceTail {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  .services thead {
-    display: table-header-group;
-  }
-  .services tr {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  .services th,
-  .services td {
-    font-size: 9pt;
-    padding: 2.5mm 1.5mm;
-  }
-  .identifiers,
-  .patient {
-    break-inside: avoid;
-  }
-  .services .totalRow th,
-  .services .totalRow td {
-    font-size: 13pt;
-    break-inside: avoid;
-  }
+  @page { size: A4 portrait; margin: 12mm; }
+  :global(html:has(body[data-suncare-invoice-print])) { background: white !important; color-scheme: light; }
+  :global(body[data-suncare-invoice-print]) { margin: 0 !important; overflow: visible !important; background: white !important; }
+  :global(body[data-suncare-invoice-print]) > :global(:not([data-suncare-invoice-paper])) { display: none !important; }
+  .dialog::backdrop { display: none !important; }
+  .printRoot { display: block !important; width: auto !important; position: static !important; }
+  .paper { border: 0; border-radius: 0; padding: 0; width: auto; box-shadow: none; font: 9pt/1.45 Arial, sans-serif; }
+  .brandHeader { padding-bottom: 3.5mm; }
+  .documentHeading { padding: 3.5mm 0; }
+  .title { font-size: 17pt; }
+  .metaGrid { margin-bottom: 3.5mm; gap: 3mm; }
+  .metaCard { padding: 2.5mm 3mm; }
+  .tableViewport { overflow: visible; }
+  .services { min-width: 0; }
+  .services th, .services td { font-size: 8pt; padding: 2.5mm 2mm; }
+  .services thead { display: table-header-group; }
+  .services tr { break-inside: avoid; }
+  .bottomGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 3mm; margin-top: 3.5mm; }
+  .noteCard, .payment { padding: 3mm; }
+  .noteCard h3, .payment h3 { font-size: 10pt; margin-bottom: 2mm; }
+  .noteCard ul, .payment p { font-size: 8pt; }
+  .qrArea { margin: 2mm 0; }
+  .qrArea img { width: 28mm; height: 28mm; }
+  .bankDetails { font-size: 8pt; }
+  .bankDetails div { display: grid; grid-template-columns: 30mm minmax(0, 1fr); gap: 2mm; padding: 1.5mm 0; }
+  .paymentNote { margin-top: 2mm; }
+  .copyButton, .copyFeedback { display: none; }
+  .totalSection { margin-top: 3.5mm; padding-top: 3mm; }
+  .totalBox > div { padding: 1mm 0; }
+  .totalBox .grandRow { font-size: 10pt; margin-top: 1mm; padding-top: 2mm; }
+  .grandRow dd { font-size: 14pt; }
+  .invoiceFooter { margin-top: 3.5mm; padding-top: 3mm; }
+  .brandHeader, .documentHeading, .metaCard, .payment, .totalSection, .invoiceFooter { break-inside: avoid; }
+  .signature span { margin-top: 6mm; }
 }

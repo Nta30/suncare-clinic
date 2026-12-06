@@ -42,8 +42,7 @@ function hasSearchCriteria(filters) {
   return Boolean(filters.specialtyId || filters.dateFrom || filters.dateTo || filters.shiftId || filters.doctorName.trim())
 }
 
-export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline }) {
-  const [visitMode, setVisitMode] = useState('')
+export default function OnsiteAppointmentSearch({ onSessionExpired }) {
   const [options, setOptions] = useState(null)
   const [optionsState, setOptionsState] = useState('loading')
   const [optionsError, setOptionsError] = useState('')
@@ -293,15 +292,10 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
             <div className='mt-4 space-y-5'>
               <div>
                 <p className='text-sm font-semibold'>1. Phương thức khám</p>
-                <div className='mt-2 grid grid-cols-2 gap-2'>
-                  <Button variant={visitMode === 'ONSITE' ? 'primary' : 'outline'} aria-pressed={visitMode === 'ONSITE'} className='w-full px-2' onClick={() => setVisitMode('ONSITE')}>
-                    Trực tiếp
-                  </Button>
-                  <Button variant='outline' className='w-full px-2' onClick={onOpenOnline}>Trực tuyến</Button>
-                </div>
+                <p className='mt-2 font-semibold text-suncare-800'>Khám trực tiếp tại phòng khám</p>
               </div>
 
-              {visitMode === 'ONSITE' && optionsState === 'ready' && !optionsEmpty && <div className='space-y-4 border-t border-clinical-border pt-4'>
+              {optionsState === 'ready' && !optionsEmpty && <div className='space-y-4 border-t border-clinical-border pt-4'>
                 <label htmlFor='onsite-specialty' className='block text-sm font-semibold'><span className='text-suncare-800'>2.</span> Chuyên khoa
                   <select id='onsite-specialty' name='specialtyId' value={filters.specialtyId} onChange={changeFilter} disabled={filtersDisabled} className={inputClass}>
                     <option value=''>Tất cả chuyên khoa</option>
@@ -333,7 +327,7 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
                 <p role='alert' className='text-sm text-clinical-danger'>{optionsError}</p>
                 <Button className='mt-3 w-full' onClick={() => void reloadOptions()}><FontAwesomeIcon icon={faRotateRight} aria-hidden='true' /> Tải lại</Button>
               </div>}
-              {visitMode === 'ONSITE' && optionsEmpty && <p role='status' className='border-t border-clinical-border pt-4 text-sm text-clinical-muted'>Hiện chưa có chuyên khoa hoặc ca khám trực tiếp đang hoạt động.</p>}
+              {optionsEmpty && <p role='status' className='border-t border-clinical-border pt-4 text-sm text-clinical-muted'>Hiện chưa có chuyên khoa hoặc ca khám trực tiếp đang hoạt động.</p>}
             </div>
           </section>
         </aside>
@@ -344,21 +338,20 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
             {searchState === 'success' && <p className='text-sm text-clinical-muted'>{doctors.length} bác sĩ · {results.length} ca</p>}
           </div>
 
-          {!visitMode && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chọn phương thức khám để tiếp tục.</p>}
-          {visitMode === 'ONSITE' && optionsState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang tải tiêu chí tìm lịch...</p>}
-          {visitMode === 'ONSITE' && optionsState === 'error' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa thể tìm lịch vì bộ lọc chưa tải được.</p>}
-          {visitMode === 'ONSITE' && optionsEmpty && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa có lịch phù hợp.</p>}
-          {visitMode === 'ONSITE' && optionsState === 'ready' && !optionsEmpty && <label htmlFor='onsite-doctor-search' className='block text-sm font-semibold'>Tìm theo bác sĩ
+          {optionsState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang tải tiêu chí tìm lịch...</p>}
+          {optionsState === 'error' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa thể tìm lịch vì bộ lọc chưa tải được.</p>}
+          {optionsEmpty && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa có lịch phù hợp.</p>}
+          {optionsState === 'ready' && !optionsEmpty && <label htmlFor='onsite-doctor-search' className='block text-sm font-semibold'>Tìm theo bác sĩ
             <span className='relative mt-1.5 block'>
               <FontAwesomeIcon icon={faMagnifyingGlass} className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-clinical-muted' aria-hidden='true' />
               <input id='onsite-doctor-search' name='doctorName' type='search' value={filters.doctorName} onChange={changeFilter} placeholder='Nhập tên bác sĩ' disabled={filtersDisabled} className={`${inputClass} pl-10`} />
             </span>
           </label>}
-          {visitMode === 'ONSITE' && optionsState === 'ready' && !optionsEmpty && searchState === 'idle' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chọn ít nhất một tiêu chí hoặc tìm theo tên bác sĩ. Các trường chưa chọn sẽ để mở.</p>}
-          {visitMode === 'ONSITE' && searchState === 'error' && <p role='alert' className='rounded-xl border border-clinical-danger/40 bg-white p-4 text-sm text-clinical-danger'>{searchError}</p>}
-          {visitMode === 'ONSITE' && searchState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang cập nhật lịch theo bộ lọc...</p>}
-          {visitMode === 'ONSITE' && searchState === 'success' && results.length === 0 && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Không tìm thấy lịch còn chỗ phù hợp với các tiêu chí đã chọn.</p>}
-          {visitMode === 'ONSITE' && searchState === 'success' && doctors.length > 0 && <div className='space-y-4'>
+          {optionsState === 'ready' && !optionsEmpty && searchState === 'idle' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chọn ít nhất một tiêu chí hoặc tìm theo tên bác sĩ. Các trường chưa chọn sẽ để mở.</p>}
+          {searchState === 'error' && <p role='alert' className='rounded-xl border border-clinical-danger/40 bg-white p-4 text-sm text-clinical-danger'>{searchError}</p>}
+          {searchState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang cập nhật lịch theo bộ lọc...</p>}
+          {searchState === 'success' && results.length === 0 && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Không tìm thấy lịch còn chỗ phù hợp với các tiêu chí đã chọn.</p>}
+          {searchState === 'success' && doctors.length > 0 && <div className='space-y-4'>
             {doctors.map((doctor) => {
               const isExpanded = expandedDoctorId === doctor.doctorId
               const isSelected = selectedDoctorId === doctor.doctorId

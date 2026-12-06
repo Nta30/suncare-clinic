@@ -11,7 +11,6 @@ import {
   faRotateRight,
   faStethoscope,
   faUserDoctor,
-  faVideo,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import Badge from '../../components/ui/Badge'
@@ -314,7 +313,7 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-clinical-border pb-4">
         <div>
@@ -322,7 +321,7 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
             Ca khám & Bảng giá khám bệnh
           </h1>
           <p className="mt-1 text-sm text-clinical-ink-muted">
-            Quản lý khung giờ ca sáng/chiều và chính sách giá khám theo từng bác sĩ & hình thức khám (P12).
+            Quản lý ca sáng/chiều và giá khám trực tiếp theo bác sĩ.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -355,7 +354,7 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
       )}
 
       {/* Tabs */}
-      <div className="mb-6 flex border-b border-clinical-border">
+      <div className="mb-6 flex flex-wrap border-b border-clinical-border">
         <button
           onClick={() => setActiveTab('shifts')}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
@@ -518,7 +517,6 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
                 >
                   <option value="">Tất cả hình thức</option>
                   <option value="ONSITE">Trực tiếp (ONSITE)</option>
-                  <option value="ONLINE">Trực tuyến (ONLINE)</option>
                 </select>
               </div>
 
@@ -603,17 +601,10 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
                           <div className="font-mono text-xs text-clinical-ink-muted">{p.doctorCode}</div>
                         </td>
                         <td className="px-4 py-3">
-                          {p.visitMode === 'ONLINE' ? (
-                            <Badge variant="info">
-                              <FontAwesomeIcon icon={faVideo} className="mr-1" />
-                              Trực tuyến
-                            </Badge>
-                          ) : (
                             <Badge variant="neutral">
                               <FontAwesomeIcon icon={faStethoscope} className="mr-1" />
                               Trực tiếp
                             </Badge>
-                          )}
                         </td>
                         <td className="px-4 py-3 font-semibold text-clinical-ink">
                           {formatCurrency(p.amount)}
@@ -819,7 +810,6 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
                     className={field}
                   >
                     <option value="ONSITE">Trực tiếp (ONSITE)</option>
-                    <option value="ONLINE">Trực tuyến (ONLINE)</option>
                   </select>
                 </div>
 

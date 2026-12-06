@@ -49,34 +49,10 @@ export function getPatientAppointment(token, appointmentId) {
   return requestAppointments(`/api/patient/appointments/${appointmentId}`, token)
 }
 
-export function cancelOnlineAppointment(token, appointmentId) {
-  return requestAppointments(`/api/patient/appointments/${appointmentId}/cancel`, token, 'POST')
-}
-
-export function getOnlineCancellation(token, appointmentId) {
-  return requestAppointments(`/api/patient/appointments/${appointmentId}/cancel`, token)
-}
-
-export function getOnlinePrevisit(token, appointmentId, isDoctor = false) {
-  return requestAppointments(`/api/${isDoctor ? 'doctor' : 'patient'}/appointments/${appointmentId}/previsit`, token)
-}
-
-export function submitOnlinePrevisit(token, appointmentId, declaration) {
-  return requestAppointments(`/api/patient/appointments/${appointmentId}/previsit`, token, 'POST', declaration)
-}
-
 export function getDoctorAppointment(token, appointmentId) {
   return requestAppointments(`/api/doctor/appointments/${appointmentId}`, token)
 }
 
 export function getDoctorTimetable(token, from, to) {
   return appointmentList(`/api/doctor/appointments/timetable?${new URLSearchParams({ from, to })}`, token)
-}
-
-export function getDoctorShiftSlots(token, assignmentId) {
-  return appointmentList(`/api/doctor/appointments/timetable/${assignmentId}/slots`, token)
-}
-
-export function getDoctorSlotPatient(token, slotId) {
-  return requestAppointments(`/api/doctor/appointments/timetable/slots/${slotId}/patient`, token)
 }

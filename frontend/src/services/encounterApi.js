@@ -24,7 +24,7 @@ async function request(path = '', method = 'GET', data, idempotencyKey, signal) 
   try {
     body = (path.includes('/invoices') || path.includes('/clinical-orders') || path.includes('/clinical-results') || path.endsWith('/billing-summary'))
       ? JSON.parse(await response.text(), (key, value, context) => {
-        if (!['amount', 'totalAmount', 'unitPrice', 'numericValue'].includes(key) || typeof value !== 'number') return value
+        if (!['amount', 'totalAmount', 'unitPrice', 'outstandingAmount', 'numericValue'].includes(key) || typeof value !== 'number') return value
         if (context?.source) return context.source
         if (Number.isSafeInteger(value)) return String(value)
         throw new Error(key === 'numericValue' ? 'Trình duyệt không đọc chính xác kết quả số. Hãy cập nhật trình duyệt.' : 'Trình duyệt không đọc chính xác số tiền này. Hãy cập nhật trình duyệt.')
@@ -64,10 +64,6 @@ export function completeEncounter(id) {
   return request(`/${id}/complete`, 'POST', { completionConfirmed: true }, undefined, AbortSignal.timeout(20000))
 }
 
-export function markEncounterNoShow(id, reason) {
-  return request(`/${id}/no-show`, 'POST', { reason }, undefined, AbortSignal.timeout(20000))
-}
-
 export function savePatientHistory(encounterId, itemId, data) {
   return request(`/${encounterId}/histories${itemId == null ? '' : `/${itemId}`}`, itemId == null ? 'POST' : 'PUT', data)
 }
@@ -77,6 +73,7 @@ export function savePatientAllergy(encounterId, itemId, data) {
 }
 
 export const getEncounterClinical = (id) => request(`/${id}/clinical`)
+export const getEncounterDocument = (id, prescriptionId) => request(`/${id}/clinical/print-detail${prescriptionId == null ? '' : `?prescriptionId=${prescriptionId}`}`)
 export const getClinicalOrders = (id, signal) => request(`/${id}/clinical-orders`, 'GET', undefined, undefined, signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000))
 export const getClinicalOrderOptions = (id, search, signal) => request(`/${id}/clinical-orders/options?${new URLSearchParams({ search })}`, 'GET', undefined, undefined, signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000))
 export const createClinicalOrder = (id, data, key) => request(`/${id}/clinical-orders`, 'POST', data, key, AbortSignal.timeout(20000))
@@ -122,3 +119,5 @@ export async function readDoctorClinicalImage(id, resultId, fileId, signal) {
   }
   return response.blob()
 }
+
+export const prepareInvoiceMomo = (encounterId, invoiceId) => request(`/${encounterId}/invoices/${invoiceId}/momo-checkout`, 'POST', undefined, undefined, AbortSignal.timeout(45000))

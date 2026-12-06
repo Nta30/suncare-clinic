@@ -17,7 +17,7 @@ export function completionChecks({ encounterId, clinical, billing, prescriptions
     else if (results) {
       const missing = orders.filter((order) => order.status !== 'CANCELLED' && !results.some((result) => result.orderId === order.id && result.current && result.review && result.review.encounterId === encounterId && result.review.resultVersionId === result.resultId)).length
       cls = missing ? row('Chỉ định cận lâm sàng', 'fail', `${missing} chỉ định chưa có kết quả phát hành hiện hành được review. Kiểm tra mục Cận lâm sàng.`)
-        : row('Chỉ định cận lâm sàng', 'pass', 'Các chỉ định đã hủy hoặc đã hoàn tất và được review đúng bản kết quả hiện hành. Chờ hoàn tiền không chặn hoàn tất.')
+        : row('Chỉ định cận lâm sàng', 'pass', 'Các chỉ định đã hủy hợp lệ (kể cả hết hạn) hoặc đã hoàn tất và được review đúng bản kết quả hiện hành.')
     } else cls = row('Chỉ định cận lâm sàng', 'warning', 'Chưa đọc được kết quả và review hiện hành.')
   }
   let prescription = row('Đơn thuốc', 'warning', 'Chưa đọc được dữ liệu đơn thuốc.')

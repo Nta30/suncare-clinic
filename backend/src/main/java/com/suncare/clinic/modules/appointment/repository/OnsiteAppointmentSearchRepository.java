@@ -113,10 +113,11 @@ public class OnsiteAppointmentSearchRepository {
                       AND service.service_type = 'EXAMINATION' AND service.is_active = 1
                       AND (service.specialty_id IS NULL OR service.specialty_id = specialty.id)
                 ) fees
-                WHERE assignment.mode = 'ONSITE' AND assignment.capacity > 0
+                WHERE assignment.status = 'ACTIVE' AND assignment.mode = 'ONSITE' AND assignment.capacity > 0
                   AND schedule.status = 'PUBLISHED'
                   AND assignment.work_date BETWEEN schedule.period_start AND schedule.period_end
                   AND assignment.work_date >= ?
+                  AND assignment.ends_at > SYSUTCDATETIME()
                   AND department.is_active = 1 AND department.department_type = 'CLINICAL'
                   AND specialty.is_active = 1
                   AND room.is_active = 1 AND room.room_type = 'CONSULTATION'

@@ -51,8 +51,8 @@ class StaffAssignmentIT {
         jdbc.update("INSERT INTO dbo.DepartmentSpecialty(department_id, specialty_id, is_active) VALUES (?, ?, 1)", departmentId, specialtyId);
         CurrentAccountResponse admin = new CurrentAccountResponse(accountId, code, "STAFF", null, staffId,
                 List.of("SYSTEM_ADMIN"), List.of("ACCOUNT_MANAGE"));
-        LocalDateTime from = LocalDateTime.of(2026, 11, 1, 0, 0);
-        LocalDateTime end = LocalDateTime.of(2026, 12, 1, 0, 0);
+        LocalDateTime from = java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(2).atStartOfDay();
+        LocalDateTime end = from.plusDays(30);
         try {
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
             mvc.perform(get("/api/admin/staff-assignments")).andExpect(status().isUnauthorized());
@@ -75,7 +75,7 @@ class StaffAssignmentIT {
             for (var row : json.readTree(assignmentBody).get("departments")) {
                 if (row.get("staffId").asLong() == staffId) actualFrom = row.get("validFrom").asText();
             }
-            assertEquals("2026-11-01T00:00:00", actualFrom);
+            assertEquals(from.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")), actualFrom);
             assertThrows(ApiException.class, () -> service.assignDepartment(admin,
                     new StaffAssignmentRequest(staffId, departmentId, from.plusDays(1), end.plusDays(1), true)));
             assertThrows(ApiException.class, () -> service.assignHead(admin,
@@ -94,11 +94,11 @@ class StaffAssignmentIT {
             long headAssignmentId = jdbc.queryForObject("SELECT id FROM dbo.DepartmentHeadAssignment WHERE staff_id = ?", Long.class, staffId);
             ApiException departmentEndBlocked = assertThrows(ApiException.class,
                     () -> service.endDepartment(admin, departmentAssignmentId, from.plusDays(10)));
-            assertTrue(departmentEndBlocked.getMessage().contains("01/11/2026 07:00"));
-            assertTrue(departmentEndBlocked.getMessage().contains("01/12/2026 07:00"));
+            assertTrue(departmentEndBlocked.getMessage().contains(from.plusHours(7).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
+            assertTrue(departmentEndBlocked.getMessage().contains(end.plusHours(7).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
             ApiException headEndBeforeStart = assertThrows(ApiException.class,
                     () -> service.endHead(admin, headAssignmentId, from));
-            assertTrue(headEndBeforeStart.getMessage().contains("01/11/2026 07:00"));
+            assertTrue(headEndBeforeStart.getMessage().contains(from.plusHours(7).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))));
             service.endHead(admin, headAssignmentId, from.plusDays(10));
             jdbc.update("UPDATE dbo.Staff SET is_active = 0 WHERE id = ?", staffId);
             service.endDepartment(admin, departmentAssignmentId, from.plusDays(10));

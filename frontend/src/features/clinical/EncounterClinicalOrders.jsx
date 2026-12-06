@@ -19,10 +19,12 @@ import ClinicalOrderCancellation from './ClinicalOrderCancellation'
 import {
   createClinicalOrder,
   getClinicalOrderOptions,
+  getClinicalOrderCancellation,
   getClinicalOrders
 } from '../../services/encounterApi'
 import {
   clinicalTotals,
+  canCancelClinicalOrder,
   money,
   performingDepartment
 } from './clinicalOrderState'
@@ -137,11 +139,19 @@ export default function EncounterClinicalOrders({
     // Read even while hidden, to restore the step when reopening an existing Encounter.
     const controller = new AbortController()
     getClinicalOrders(encounterId, controller.signal)
-      .then((items) => {
+      .then(async (items) => {
         if (controller.signal.aborted) return
         if (!Array.isArray(items))
           throw new Error('Danh sách chỉ định không hợp lệ.')
-        setList({ items })
+        const rows = await Promise.all(items.map(async (item) => {
+          if (item.status !== 'CANCELLED') return item
+          const detail = await getClinicalOrderCancellation(encounterId, item.id, controller.signal)
+          if (detail.orderId !== item.id || detail.status !== 'CANCELLED')
+            throw new Error('Chỉ định đã thay đổi. Hãy tải lại danh sách.')
+          return { ...item, cancellationReason: detail.reason }
+        }))
+        if (controller.signal.aborted) return
+        setList({ items: rows })
         onPresenceChange?.(items.length > 0)
       })
       .catch((failure) => {
@@ -442,6 +452,7 @@ export default function EncounterClinicalOrders({
       </dl>
       <p className='text-xs text-clinical-muted'>
         Phòng ưu tiên chưa phải phòng thực hiện chính thức. Xem kết quả đã phát hành và review ở phần bên dưới.
+        {' '}CLS chỉ được thực hiện khi thanh toán đủ; thời hạn mới là 10 ngày kể từ lúc trả đủ. Hoãn không gia hạn. Hạn đã chốt hiển thị theo máy chủ.
       </p>
       {message && (
         <p
@@ -926,14 +937,14 @@ export default function EncounterClinicalOrders({
                               : 'neutral'
                       }
                     >
-                      {statuses[item.status] || 'Chưa xác minh'}
+                      {item.cancellationReason === 'EXPIRED' ? 'Đã hủy do hết hạn' : statuses[item.status] || 'Chưa xác minh'}
                     </Badge>
                   </td>
                   <td className='p-2 text-clinical-muted'>
                     {reviewLabel(item.id)}
                   </td>
                   <td className='p-2'>
-                    {((writable && ['PENDING_PAYMENT', 'READY', 'QUEUED'].includes(item.status)) || item.status === 'CANCELLED') && <Button
+                    {((writable && canCancelClinicalOrder(item)) || item.status === 'CANCELLED') && <Button
                       variant={item.status === 'CANCELLED' ? 'outline' : 'danger'} className='mb-2 whitespace-nowrap'
                       disabled={dirty || locked || list.loading || Boolean(list.error) || cancellationDisabled || Boolean(cancelling)}
                       aria-label={`${item.status === 'CANCELLED' ? 'Xem thông tin hủy' : 'Hủy chỉ định'} ${item.code}`}
@@ -980,6 +991,7 @@ export default function EncounterClinicalOrders({
               </p>
             )}
             <p>Chỉ định lúc: {dateTime(item.createdAt)}</p>
+            {item.cancellationReason === 'EXPIRED' && <p>Đã hủy do hết hạn. Giữ nguyên dòng hóa đơn, số tiền và lịch sử thanh toán.</p>}
             <p>
               Trả đủ lúc: {dateTime(item.fullyPaidAt)} · Hạn:{' '}
               {dateTime(item.expiresAt)}

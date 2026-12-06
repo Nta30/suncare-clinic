@@ -38,7 +38,37 @@ public class WorkScheduleService {
         return repository.listForHead(account.staffId());
     }
 
-    public ScheduleOptionsResponse options(CurrentAccountResponse account, Long departmentId) {
+    public Map<String, Object> page(CurrentAccountResponse account, Long department, String status,
+                                     LocalDate from, LocalDate to, int page, int size) {
+        requireSchedulePermission(account);
+        if (page<0 || page>100000 || size<1 || size>50 || (from!=null && to!=null && to.isBefore(from))
+                || (from!=null && (from.getYear()<1 || from.isAfter(LocalDate.of(9999,12,30))))
+                || (to!=null && (to.getYear()<1 || to.isAfter(LocalDate.of(9999,12,30))))
+                || (status!=null && !List.of("DRAFT","PUBLISHED","CANCELLED").contains(status)))
+            throw bad("INVALID_FILTER", "Bộ lọc không hợp lệ: page từ0, size1–50, trạng thái DRAFT/PUBLISHED/CANCELLED, ngày kết thúc không trước ngày bắt đầu.");
+        if (department!=null && !repository.currentHeadOf(account.staffId(),department))
+            throw forbidden("DEPARTMENT_SCOPE", "Bạn không phụ trách khoa đã lọc. Chọn khoa thuộc nhiệm kỳ hiện tại.");
+        return repository.pageForHead(account.staffId(),department,status,from,to,page,size);
+    }
+
+    public List<Map<String, Object>> availability(CurrentAccountResponse account,long schedule,LocalDate from,LocalDate to) {
+        var current=get(account,schedule);
+        if (from.getYear()<1 || to.isAfter(LocalDate.of(9999,12,30)) || to.isBefore(from)
+                || java.time.temporal.ChronoUnit.DAYS.between(from,to)>61)
+            throw bad("INVALID_PERIOD", "Khoảng tra cứu sức chứa phải từ1 đến62 ngày. Chọn lại khoảng ngày.");
+        return repository.availability(schedule,current.departmentId(),from,to);
+    }
+
+    public Map<String,Object> constraints(CurrentAccountResponse account,long id) {
+        var current=get(account,id);
+        boolean authority=repository.headCoversPeriod(account.staffId(),current.departmentId(),
+                LocalDate.parse(current.periodStart()),LocalDate.parse(current.periodEnd()));
+        return Map.of("canEditPeriod",authority && "DRAFT".equals(current.status()),
+                "canEditAssignments",authority && List.of("DRAFT","PUBLISHED").contains(current.status()),
+                "dependencies",repository.dependentAssignments(id,null));
+    }
+
+    public ScheduleOptionsResponse options(CurrentAccountResponse account, Long departmentId,LocalDate periodStart,LocalDate periodEnd) {
         requireSchedulePermission(account);
         List<ScheduleOptionsResponse.DepartmentOption> departments = repository.headDepartments(account.staffId());
         if (departmentId == null) {
@@ -47,7 +77,10 @@ public class WorkScheduleService {
         if (!repository.currentHeadOf(account.staffId(), departmentId) || !repository.schedulableDepartment(departmentId)) {
             throw forbidden("DEPARTMENT_SCOPE", "Bạn chỉ có thể xem dữ liệu trong khoa đang phụ trách.");
         }
-        return new ScheduleOptionsResponse(departments, repository.staffOptions(departmentId),
+        LocalDate from=periodStart==null?repository.now().plusHours(7).toLocalDate():periodStart;
+        LocalDate to=periodEnd==null?from:periodEnd;
+        if (to.isBefore(from) || from.getYear()<1 || to.isAfter(LocalDate.of(9999,12,30))) throw bad("INVALID_PERIOD","Khoảng options không hợp lệ. Chọn lại ngày bắt đầu/kết thúc.");
+        return new ScheduleOptionsResponse(departments, repository.staffOptions(departmentId,from,to),
                 repository.roomOptions(departmentId), repository.specialtyOptions(departmentId), repository.activeShiftOptions());
     }
 
@@ -55,6 +88,7 @@ public class WorkScheduleService {
     public WorkScheduleResponse createDraft(CurrentAccountResponse account, DraftScheduleRequest request) {
         requireSchedulePermission(account);
         repository.lockMutation();
+        if (request.periodStart().getYear()<1 || request.periodEnd().isAfter(LocalDate.of(9999,12,30))) throw bad("INVALID_PERIOD","Ngày đợt nằm ngoài khoảng SQL Server hỗ trợ (0001-01-01 đến9999-12-30). Chọn lại ngày.");
         if (request.periodEnd().isBefore(request.periodStart())) {
             throw bad("INVALID_PERIOD", "Ngày kết thúc phải từ ngày bắt đầu trở đi.");
         }
@@ -77,65 +111,69 @@ public class WorkScheduleService {
         return repository.listAssignments(scheduleId);
     }
 
+    public List<WorkAssignmentResponse> assignments(CurrentAccountResponse account,long scheduleId,boolean includeCancelled) {
+        get(account,scheduleId);
+        return repository.listAssignments(scheduleId,includeCancelled);
+    }
+
     @Transactional
     public List<WorkAssignmentResponse> addAssignment(CurrentAccountResponse account, long scheduleId,
                                                       WorkAssignmentCreateRequest request) {
+        return writeAssignments(account,scheduleId,request,null,false);
+    }
+
+    private List<WorkAssignmentResponse> writeAssignments(CurrentAccountResponse account,long scheduleId,WorkAssignmentCreateRequest request,Long updatingId,boolean published) {
         requireSchedulePermission(account);
         repository.lockMutation();
-        WorkScheduleRepository.ScheduleIdentity schedule = lockEditableSchedule(account, scheduleId);
+        WorkScheduleRepository.ScheduleIdentity schedule = lockEditableSchedule(account, scheduleId, published);
         String mode = request.mode() == null ? "ONSITE" : request.mode();
         boolean lab = "LAB".equals(repository.departmentType(schedule.departmentId()));
-        if (!(lab ? "LAB".equals(mode) : List.of("ONSITE", "ONLINE").contains(mode))) {
-            throw bad("INVALID_ASSIGNMENT_MODE", "Khoa CLS chỉ nhận phân công LAB; khoa khám nhận ONSITE/ONLINE.");
+        if (!(lab ? "LAB".equals(mode) : "ONSITE".equals(mode))) {
+            throw bad("INVALID_ASSIGNMENT_MODE", "Khoa CLS chỉ nhận phân công LAB; khoa khám nhận ONSITE.");
         }
         if (lab && (request.specialtyId()!=null || request.capacity()!=null))
             throw bad("INVALID_LAB_ASSIGNMENT", "Phân công LAB không nhận chuyên khoa hoặc sức chứa.");
         List<AssignmentSlot> selectedSlots = resolveWorkSlots(request);
+        if (updatingId!=null && selectedSlots.size()!=1) throw bad("INVALID_WORK_SLOTS","Sửa một phân công chỉ nhận đúng một ô ngày/ca. Dùng batch để sửa nhiều phân công.");
         List<LocalDate> workDates = selectedSlots.stream().map(AssignmentSlot::workDate).distinct().toList();
         List<Long> shiftIds = selectedSlots.stream().map(AssignmentSlot::shiftId).distinct().toList();
         if (request.startTime() != null || request.endTime() != null) {
             throw bad("INVALID_ASSIGNMENT", "Thời gian phân công phải lấy từ ca do quản trị viên cấu hình.");
         }
-        if ("ONLINE".equals(mode) && request.capacity() != null) {
-            throw bad("INVALID_ASSIGNMENT", "Phân công ONLINE không nhận sức chứa.");
-        }
         if ("ONSITE".equals(mode) && (request.capacity() == null || request.capacity() < 1)) {
-            throw bad("INVALID_ASSIGNMENT", "Phân công ONSITE cần sức chứa lớn hơn 0.");
+            throw bad("INVALID_ASSIGNMENT", "capacity="+request.capacity()+" không hợp lệ. Nhập số bệnh nhân/ca là số nguyên lớn hơn0, không dùng X nhân viên/phòng.");
         }
 
         WorkScheduleRepository.StaffIdentity staff = repository.staff(request.staffId());
         if (staff == null || !staff.active()) {
-            throw bad("STAFF_OUTSIDE_DEPARTMENT", "Nhân viên phải đang hoạt động và thuộc khoa vào ngày phân công.");
+            throw bad("STAFF_OUTSIDE_DEPARTMENT", "Nhân viên #"+request.staffId()+" không tồn tại hoặc đã ngừng hoạt động. Chọn nhân viên đang hoạt động trong khoa.");
         }
         for (LocalDate date : workDates) {
             if (date.isBefore(schedule.periodStart()) || date.isAfter(schedule.periodEnd())) {
-                throw bad("DATE_OUTSIDE_SCHEDULE", "Ngày phân công nằm ngoài khoảng thời gian của đợt lịch.");
-            }
-            if (!lab && date.getDayOfWeek().getValue() == 7) {
-                throw bad("INVALID_WORK_DAY", "Lịch khám chỉ nhận từ thứ Hai đến thứ Bảy; lịch LAB hỗ trợ cả Chủ nhật.");
+                throw bad("DATE_OUTSIDE_SCHEDULE", "Ngày "+date+" ngoài đợt "+schedule.periodStart()+"–"+schedule.periodEnd()+". Chọn ngày trong đợt hoặc sửa khoảng nháp.");
             }
             if (!repository.hasDepartmentMembership(staff.id(), schedule.departmentId(), date)) {
-                throw bad("STAFF_OUTSIDE_DEPARTMENT", "Bác sĩ phải đang thuộc khoa vào tất cả ngày được chọn.");
+                throw bad("STAFF_OUTSIDE_DEPARTMENT", "Nhân viên "+staff.code()+" thiếu phân khoa #"+schedule.departmentId()+" phủ trọn ngày "+date+". Chọn ngày khác hoặc nhờ admin bổ sung phân khoa.");
             }
         }
         if (!repository.hasRole(staff.id(), lab ? "LAB_STAFF" : "DOCTOR")) {
-            throw bad("INVALID_STAFF_ROLE", "Nhân viên cần có vai trò phù hợp: LAB_STAFF cho khoa CLS, DOCTOR cho khoa khám.");
+            throw bad("INVALID_STAFF_ROLE", "Nhân viên "+staff.code()+" thiếu role hoạt động "+(lab?"LAB_STAFF":"DOCTOR")+" hoặc account bị khóa. Chọn người hợp lệ hoặc nhờ admin kiểm quyền.");
         }
         if (!lab && (request.specialtyId()==null || !repository.hasSpecialty(staff.id(), schedule.departmentId(), request.specialtyId()))) {
-            throw bad("INVALID_SPECIALTY", "Bác sĩ phải được phân chuyên khoa và khoa phải liên kết chuyên khoa đó.");
+            throw bad("INVALID_SPECIALTY", "Chuyên khoa #"+request.specialtyId()+" chưa được gán hoạt động cho bác sĩ "+staff.code()+" hoặc chưa liên kết khoa #"+schedule.departmentId()+". Chọn chuyên khoa phù hợp hoặc nhờ admin kiểm liên kết.");
         }
 
         WorkScheduleRepository.RoomIdentity room = repository.lockRoom(request.roomId());
-        String expectedRoomType = "LAB".equals(mode) ? "LAB" : "ONSITE".equals(mode) ? "CONSULTATION" : "ONLINE";
+        String expectedRoomType = lab ? "LAB" : "CONSULTATION";
         if (room == null || !room.active() || room.departmentId() != schedule.departmentId()
                 || !expectedRoomType.equals(room.type()) || ("LAB".equals(mode) && !repository.labRoomSupportsService(room.id()))) {
-            throw bad("INVALID_ROOM", "Phòng phải đang hoạt động, thuộc khoa và đúng loại theo hình thức phân công.");
+            throw bad("INVALID_ROOM", "Phòng #"+request.roomId()+" không đủ điều kiện: cần hoạt động, thuộc khoa #"+schedule.departmentId()+", loại "+expectedRoomType+(lab?" và có RoomService CLS hoạt động":"")+". Chọn phòng phù hợp hoặc nhờ admin kiểm danh mục.");
         }
         Map<Long, WorkScheduleRepository.ShiftIdentity> shifts = new LinkedHashMap<>();
         for (Long shiftId : shiftIds.stream().sorted().toList()) {
             WorkScheduleRepository.ShiftIdentity shift = repository.lockShift(shiftId);
             if (shift == null || !shift.active()) {
-                throw bad("INVALID_SHIFT", "Ca làm việc không tồn tại hoặc đã ngừng hoạt động.");
+                throw bad("INVALID_SHIFT", "Ca #"+shiftId+" không tồn tại hoặc ngừng hoạt động. Chọn ca sáng/chiều đang hoạt động.");
             }
             if (!List.of("MORNING", "AFTERNOON").contains(shift.code())) {
                 throw bad("INVALID_SHIFT", "Phân công chỉ dùng ca sáng hoặc ca chiều đã cấu hình.");
@@ -151,15 +189,15 @@ public class WorkScheduleService {
             LocalDateTime startsAt = date.atTime(LocalTime.parse(shift.localStart())).minusHours(7);
             LocalDateTime endsAt = date.atTime(LocalTime.parse(shift.localEnd())).minusHours(7);
             if (repository.staffConflict(scheduleId, staff.id(), startsAt, endsAt)) {
-                throw conflict("STAFF_TIME_CONFLICT", "Nhân viên đã có phân công giao thời gian trong đợt này hoặc lịch đã công bố.");
-            }
-            if (!lab && repository.roomConflict(scheduleId, room.id(), startsAt, endsAt)) {
-                throw conflict("ROOM_TIME_CONFLICT", "Phòng đã có phân công giao thời gian trong đợt lịch này.");
+                throw new ApiException(HttpStatus.CONFLICT,"STAFF_TIME_CONFLICT",
+                        "Nhân viên "+staff.code()+" đã có lịch giao ca "+date+" "+shift.localStart()+"–"+shift.localEnd()+". Chọn nhân viên/ca khác hoặc sửa phân công đang vướng.",
+                        Map.of("staffId",staff.id(),"resourceCode",staff.code(),"workDate",date.toString(),"conflicts",repository.conflictDetails(scheduleId,staff.id(),true,startsAt,endsAt),"suggestedActions",List.of("Chọn nhân viên hoặc ca khác","Điều chỉnh phân công đang vướng")));
             }
 
-            long id = repository.insertAssignment(scheduleId, request, mode, shiftId,
-                    "ONSITE".equals(mode) ? request.capacity() : null, date, startsAt, endsAt);
-            repository.audit(account.accountId(), "WORK_ASSIGNMENT_ADDED", "WorkAssignment", id,
+            long id = updatingId==null ? repository.insertAssignment(scheduleId, request, mode, shiftId,
+                    "ONSITE".equals(mode) ? request.capacity() : null, date, startsAt, endsAt)
+                    : repository.updateAssignment(updatingId,request,mode,shiftId,date,startsAt,endsAt);
+            repository.audit(account.accountId(), updatingId==null ? "WORK_ASSIGNMENT_ADDED" : "WORK_ASSIGNMENT_UPDATED", "WorkAssignment", id,
                     "schedule_id=" + scheduleId + ", staff_id=" + staff.id() + ", mode=" + mode
                             + ", work_date=" + date + ", shift_id=" + shiftId);
         }
@@ -220,6 +258,32 @@ public class WorkScheduleService {
 
     @Transactional
     public WorkScheduleResponse publish(CurrentAccountResponse account, long scheduleId) {
+        return validatePublication(account, scheduleId, true);
+    }
+
+    @Transactional
+    public Map<String, Object> previewPublication(CurrentAccountResponse account, long scheduleId, String version) {
+        requireSchedulePermission(account);
+        if (version==null || version.isBlank())
+            throw new ApiException(HttpStatus.PRECONDITION_REQUIRED,"IF_MATCH_REQUIRED","Thiếu If-Match. Tải đợt lịch để lấy version trước khi kiểm tra công bố.");
+        try {
+            if (version.length()<3 || !version.startsWith("\"") || !version.endsWith("\"")
+                    || java.util.Base64.getDecoder().decode(version.substring(1,version.length()-1)).length!=8)
+                throw new IllegalArgumentException();
+        } catch (IllegalArgumentException invalid) {
+            throw bad("INVALID_VERSION","If-Match phải là version8 byte base64 trong dấu ngoặc kép. Tải lại đợt lịch.");
+        }
+        var schedule = validatePublication(account, scheduleId, false);
+        if (!("\"" + schedule.version() + "\"").equals(version))
+            throw conflict("SCHEDULE_CHANGED", "Phiên bản đợt không khớp. Tải lại lịch rồi kiểm tra lại trước khi công bố.");
+        var now = repository.now();
+        var warnings = repository.listAssignments(scheduleId).stream()
+                .filter(a -> !LocalDateTime.parse(a.startsAt().replace("Z", "")).isAfter(now))
+                .map(a -> Map.of("assignmentId", a.id(), "workDate", a.workDate(), "startsAt", a.startsAt(), "endsAt", a.endsAt())).toList();
+        return Map.of("valid", true, "version", schedule.version(), "warnings", warnings);
+    }
+
+    private WorkScheduleResponse validatePublication(CurrentAccountResponse account, long scheduleId, boolean write) {
         requireSchedulePermission(account);
         repository.lockMutation();
         WorkScheduleRepository.ScheduleIdentity schedule = repository.lockSchedule(scheduleId);
@@ -241,18 +305,20 @@ public class WorkScheduleService {
         repository.lockAssignmentResources(assignments);
         for (WorkScheduleRepository.AssignmentIdentity assignment : assignments) {
             validateAssignmentForPublish(schedule, assignment);
+
         }
         if (repository.scheduleHasOverlappingAssignments(scheduleId) || repository.overlapsPublishedSchedule(scheduleId)) {
-            throw conflict("SCHEDULE_TIME_CONFLICT", "Lịch có phân công trùng giờ với bác sĩ hoặc phòng đã được công bố.");
+            throw new ApiException(HttpStatus.CONFLICT,"SCHEDULE_TIME_CONFLICT",
+                    "Đợt #"+scheduleId+" có phân công giao giờ của cùng nhân viên với các phân công được liệt kê. Sửa nhân viên/ca đang vướng rồi công bố lại.",
+                    Map.of("scheduleId",scheduleId,"conflicts",repository.publicationConflicts(scheduleId),"suggestedActions",List.of("Sửa nhân viên/phòng/ca đang vướng","Tải lại lịch đã công bố")));
         }
 
-        List<WorkScheduleRepository.OnlineSlotData> onlineSlots = buildOnlineSlots(assignments);
+        if (!write) return repository.findSchedule(scheduleId);
         if (repository.publishSchedule(scheduleId, account.accountId()) != 1) {
             throw conflict("SCHEDULE_CHANGED", "Đợt lịch đã thay đổi. Hãy tải lại trước khi công bố.");
         }
-        repository.insertOnlineSlots(onlineSlots);
         repository.audit(account.accountId(), "WORK_SCHEDULE_PUBLISHED", "WorkSchedule", scheduleId,
-                "assignment_count=" + assignments.size() + ", online_slot_count=" + onlineSlots.size());
+                "assignment_count=" + assignments.size());
         return repository.findSchedule(scheduleId);
     }
 
@@ -260,30 +326,29 @@ public class WorkScheduleService {
                                               WorkScheduleRepository.AssignmentIdentity assignment) {
         String mode = assignment.mode();
         boolean lab = "LAB".equals(repository.departmentType(schedule.departmentId()));
-        if (!(lab ? "LAB".equals(mode) : List.of("ONSITE", "ONLINE").contains(mode))
+        if (!(lab ? "LAB".equals(mode) : "ONSITE".equals(mode))
                 || assignment.workDate().isBefore(schedule.periodStart())
-                || assignment.workDate().isAfter(schedule.periodEnd())
-                || (!lab && assignment.workDate().getDayOfWeek().getValue() == 7)) {
-            throw conflict("INVALID_ASSIGNMENT", "Có phân công không hợp lệ hoặc nằm ngoài đợt lịch.");
+                || assignment.workDate().isAfter(schedule.periodEnd())) {
+            throw conflict("INVALID_ASSIGNMENT", "Phân công #"+assignment.id()+" ngày "+assignment.workDate()+"/mode "+mode+" không khớp đợt "+schedule.periodStart()+"–"+schedule.periodEnd()+" hoặc loại khoa. Sửa phân công trước công bố.");
         }
 
         WorkScheduleRepository.StaffIdentity staff = repository.staff(assignment.staffId());
         if (staff == null || !staff.active()
                 || !repository.hasDepartmentMembership(staff.id(), schedule.departmentId(), assignment.workDate())
                 || !repository.hasRole(staff.id(), lab ? "LAB_STAFF" : "DOCTOR")) {
-            throw conflict("INVALID_STAFF", "Nhân viên không còn đúng vai trò, đang hoạt động hoặc thuộc khoa vào ngày làm việc.");
+            throw conflict("INVALID_STAFF", "Phân công #"+assignment.id()+", nhân viên #"+assignment.staffId()+" không còn đủ hoạt động/role/phân khoa ngày "+assignment.workDate()+". Nhờ admin kiểm quyền/phân khoa hoặc chọn nhân viên khác.");
         }
         if (!lab && (assignment.specialtyId() == null
                 || !repository.hasSpecialty(staff.id(), schedule.departmentId(), assignment.specialtyId()))) {
-            throw conflict("INVALID_SPECIALTY", "Chuyên khoa của phân công không còn hợp lệ trong khoa.");
+            throw conflict("INVALID_SPECIALTY", "Phân công #"+assignment.id()+", chuyên khoa #"+assignment.specialtyId()+" không còn liên kết hợp lệ với bác sĩ/khoa. Chọn chuyên khoa đúng hoặc sửa danh mục.");
         }
 
         WorkScheduleRepository.RoomIdentity room = assignment.roomId() == null
                 ? null : repository.lockRoom(assignment.roomId());
-        String expectedRoomType = "LAB".equals(mode) ? "LAB" : "ONSITE".equals(mode) ? "CONSULTATION" : "ONLINE";
+        String expectedRoomType = lab ? "LAB" : "CONSULTATION";
         if (room == null || !room.active() || room.departmentId() != schedule.departmentId()
                 || !expectedRoomType.equals(room.type()) || ("LAB".equals(mode) && !repository.labRoomSupportsService(room.id()))) {
-            throw conflict("INVALID_ROOM", "Phòng trong phân công không còn hoạt động hoặc không đúng loại.");
+            throw conflict("INVALID_ROOM", "Phân công #"+assignment.id()+", phòng #"+assignment.roomId()+" không đủ hoạt động/khoa/loại hoặc RoomService. Chọn phòng phù hợp rồi công bố lại.");
         }
 
         if (assignment.shiftId() == null) {
@@ -291,7 +356,7 @@ public class WorkScheduleService {
         }
         WorkScheduleRepository.ShiftIdentity shift = repository.lockShift(assignment.shiftId());
         if (shift == null || !shift.active()) {
-            throw conflict("INVALID_SHIFT", "Ca làm việc trong phân công đã ngừng hoạt động.");
+            throw conflict("INVALID_SHIFT", "Phân công #"+assignment.id()+", ca #"+assignment.shiftId()+" đã ngừng hoặc không tồn tại. Chọn ca hoạt động.");
         }
         if (!List.of("MORNING", "AFTERNOON").contains(shift.code())) {
             throw conflict("INVALID_SHIFT", "Phân công chỉ dùng ca sáng hoặc ca chiều.");
@@ -304,37 +369,23 @@ public class WorkScheduleService {
         LocalDateTime expectedStart = assignment.workDate().atTime(LocalTime.parse(shift.localStart())).minusHours(7);
         LocalDateTime expectedEnd = assignment.workDate().atTime(LocalTime.parse(shift.localEnd())).minusHours(7);
         if (!assignment.startsAt().equals(expectedStart) || !assignment.endsAt().equals(expectedEnd)) {
-            throw conflict("INVALID_SHIFT_TIME", "Thời gian phân công không còn khớp với ca đã cấu hình.");
+            throw conflict("INVALID_SHIFT_TIME", "Phân công #"+assignment.id()+" đang lưu "+assignment.startsAt()+"Z–"+assignment.endsAt()+"Z khác ca #"+assignment.shiftId()+" hiện tại. Sửa bản nháp theo giờ ca trước công bố; lịch sử không tự đổi.");
         }
 
         if (lab && assignment.specialtyId()!=null)
             throw conflict("INVALID_LAB_ASSIGNMENT", "Phân công LAB không có chuyên khoa.");
-        if (!lab && !repository.hasExaminationPrice(staff.id(), assignment.specialtyId(), mode,
+        if (!lab && !repository.hasExaminationPrice(staff.id(), assignment.specialtyId(),
                 assignment.startsAt(), assignment.endsAt())) {
-            throw conflict("EXAMINATION_PRICE_UNAVAILABLE", "Bác sĩ chưa có giá khám đang hiệu lực cho toàn bộ khung giờ đã phân công.");
+            throw conflict("EXAMINATION_PRICE_UNAVAILABLE", "Bác sĩ "+staff.code()+", chuyên khoa #"+assignment.specialtyId()+" thiếu giá ONSITE phủ ca "+assignment.workDate()+" "+shift.localStart()+"–"+shift.localEnd()+". Cấu hình giá phủ toàn ca hoặc đổi phân công.");
         }
-    }
-
-    private List<WorkScheduleRepository.OnlineSlotData> buildOnlineSlots(
-            List<WorkScheduleRepository.AssignmentIdentity> assignments) {
-        List<WorkScheduleRepository.OnlineSlotData> slots = new ArrayList<>();
-        for (WorkScheduleRepository.AssignmentIdentity assignment : assignments) {
-            if (!"ONLINE".equals(assignment.mode())) continue;
-            LocalDateTime start = assignment.startsAt();
-            while (!start.plusMinutes(20).isAfter(assignment.endsAt())) {
-                slots.add(new WorkScheduleRepository.OnlineSlotData(assignment.id(), start, start.plusMinutes(20)));
-                start = start.plusMinutes(20);
-            }
-        }
-        return slots;
     }
 
     @Transactional
-    public List<WorkAssignmentResponse> removeAssignment(CurrentAccountResponse account, long scheduleId, long assignmentId) {
+    public List<WorkAssignmentResponse> removeAssignment(CurrentAccountResponse account, long scheduleId, long assignmentId, String reason) {
         requireSchedulePermission(account);
         repository.lockMutation();
         lockEditableSchedule(account, scheduleId);
-        if (repository.deleteAssignment(scheduleId, assignmentId) != 1) {
+        if (repository.cancelAssignment(scheduleId, assignmentId, account.accountId(), reason) != 1) {
             throw missing("ASSIGNMENT_NOT_FOUND", "Không tìm thấy phân công trong đợt lịch này.");
         }
         repository.audit(account.accountId(), "WORK_ASSIGNMENT_REMOVED", "WorkAssignment", assignmentId,
@@ -342,7 +393,45 @@ public class WorkScheduleService {
         return repository.listAssignments(scheduleId);
     }
 
-    private WorkScheduleRepository.ScheduleIdentity lockEditableSchedule(CurrentAccountResponse account, long scheduleId) {
+    public WorkScheduleResponse get(CurrentAccountResponse account,long scheduleId) {
+        requireSchedulePermission(account);
+        ensureScheduleAccess(account,scheduleId);
+        return repository.findSchedule(scheduleId);
+    }
+
+    @Transactional
+    public List<WorkAssignmentResponse> updateAssignment(CurrentAccountResponse account,long scheduleId,long assignmentId,WorkAssignmentCreateRequest request,String reason) {
+        requireSchedulePermission(account);
+        repository.lockMutation();
+        lockEditableSchedule(account,scheduleId);
+        if (repository.cancelAssignment(scheduleId,assignmentId,account.accountId(),reason)!=1)
+            throw missing("ASSIGNMENT_NOT_FOUND","Không tìm thấy phân công đang hoạt động trong đợt nháp. Tải lại danh sách.");
+        return writeAssignments(account,scheduleId,request,assignmentId,false);
+    }
+
+    List<WorkAssignmentResponse> writeReleasedAssignment(CurrentAccountResponse account,long scheduleId,long assignmentId,WorkAssignmentCreateRequest request) {
+        return writeAssignments(account,scheduleId,request,assignmentId,false);
+    }
+
+    List<WorkAssignmentResponse> addPublishedAssignment(CurrentAccountResponse account,long scheduleId,WorkAssignmentCreateRequest request) {
+        return writeAssignments(account,scheduleId,request,null,true);
+    }
+
+    void validatePublishedAssignments(CurrentAccountResponse account,long scheduleId,java.util.Set<Long> changed) {
+        var schedule=lockEditableSchedule(account,scheduleId,true);
+        var rows=repository.lockAssignments(scheduleId).stream().filter(a -> changed.contains(a.id())).toList();
+        repository.lockAssignmentResources(rows);
+        for(var row:rows) {
+            validateAssignmentForPublish(schedule,row);
+
+        }
+    }
+
+    private WorkScheduleRepository.ScheduleIdentity lockEditableSchedule(CurrentAccountResponse account,long scheduleId) {
+        return lockEditableSchedule(account,scheduleId,false);
+    }
+
+    private WorkScheduleRepository.ScheduleIdentity lockEditableSchedule(CurrentAccountResponse account, long scheduleId,boolean published) {
         WorkScheduleRepository.ScheduleIdentity schedule = repository.lockSchedule(scheduleId);
         if (schedule == null) throw missing("SCHEDULE_NOT_FOUND", "Không tìm thấy đợt lịch.");
         if (!repository.currentHeadOf(account.staffId(), schedule.departmentId())
@@ -352,7 +441,7 @@ public class WorkScheduleService {
         if (!repository.headCoversPeriod(account.staffId(), schedule.departmentId(), schedule.periodStart(), schedule.periodEnd())) {
             throw forbidden("HEAD_TERM_OUTSIDE_PERIOD", periodScopeMessage(account.staffId(), schedule.departmentId(), schedule.periodStart(), schedule.periodEnd()));
         }
-        if (!"DRAFT".equals(schedule.status())) throw conflict("SCHEDULE_LOCKED", "Chỉ được sửa đợt lịch DRAFT.");
+        if (!(published ? "PUBLISHED" : "DRAFT").equals(schedule.status())) throw conflict("SCHEDULE_LOCKED", "Trạng thái đợt không phù hợp thao tác. Tải lại lịch trước khi thay đổi.");
         return schedule;
     }
 
@@ -366,10 +455,12 @@ public class WorkScheduleService {
     }
 
     private void requireSchedulePermission(CurrentAccountResponse account) {
-        if (account == null || account.staffId() == null || account.permissions() == null
+        if (account == null || account.staffId() == null || !account.roles().containsAll(List.of("DOCTOR","DEPARTMENT_HEAD")) || account.permissions() == null
                 || !account.permissions().contains("SCHEDULE_PUBLISH_DEPARTMENT")) {
             throw forbidden("SCHEDULE_PERMISSION_REQUIRED", "Tài khoản chưa được cấp quyền điều phối lịch khoa.");
         }
+        var actor=repository.staff(account.staffId());
+        if (actor==null || !actor.active()) throw forbidden("STAFF_INACTIVE","Hồ sơ nhân viên điều phối đã ngừng hoạt động. Liên hệ quản trị viên hoặc dùng trưởng khoa đang hoạt động đúng phạm vi.");
     }
 
     private String periodScopeMessage(long staffId, long departmentId, LocalDate start, LocalDate end) {

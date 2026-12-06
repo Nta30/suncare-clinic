@@ -22,12 +22,12 @@ function restorePending(key) {
   return null
 }
 
-export default function CashierPayments({ accountId, onSessionExpired }) {
+export default function CashierPayments({ accountId, onSessionExpired, initialEntry }) {
   const storageKey = `suncare.cash.pending.${accountId}`
   const [pending, setPending] = useState(() => restorePending(storageKey))
   const initialPending = useRef(pending)
   const [search, setSearch] = useState('')
-  const [query, setQuery] = useState({ search: '', status: 'PENDING', page: 1, pageSize: 10 })
+  const [query, setQuery] = useState({ search: '', status: initialEntry?.status || 'PENDING', page: 1, pageSize: 10 })
   const [list, setList] = useState({ loading: true })
   const [reload, setReload] = useState(0)
   const [view, setView] = useState({})
@@ -47,7 +47,7 @@ export default function CashierPayments({ accountId, onSessionExpired }) {
 
   useEffect(() => {
     mounted.current = true
-    const recovery = initialPending.current
+    const recovery = initialPending.current || (initialEntry?.id ? { invoiceId: initialEntry.id } : null)
     if (recovery) {
       const generation = ++detailReads.current
       getCashInvoiceDetail(recovery.invoiceId).then((data) => {
@@ -59,7 +59,7 @@ export default function CashierPayments({ accountId, onSessionExpired }) {
       })
     }
     return () => { mounted.current = false; detailReads.current += 1 }
-  }, [onSessionExpired])
+  }, [onSessionExpired, initialEntry])
 
   useEffect(() => {
     if (locked || query.search === search.trim()) return undefined
@@ -110,9 +110,16 @@ export default function CashierPayments({ accountId, onSessionExpired }) {
       else setView({ error: failure.message, id })
     }
   }
-  function refreshAfterMomo(id, demo) {
+  function refreshAfterMomo(id) {
     if (!mounted.current) return
-    setMomoNotice({ code: view.data.invoice.code, demo })
+    setMomoNotice({ code: view.data.invoice.code })
+    refreshList()
+    selectInvoice(id, true)
+  }
+  function refreshAfterInvoiceClose(id) {
+    if (!mounted.current) return
+    // Hide the previous balance/collect action until the server confirms the current debt.
+    setView({ loading: true, id })
     refreshList()
     selectInvoice(id, true)
   }
@@ -185,7 +192,7 @@ export default function CashierPayments({ accountId, onSessionExpired }) {
     {error && <div role='alert' className='rounded-xl border border-clinical-danger/30 bg-white p-3 text-sm text-clinical-danger'><p>{error.message}</p>{error.conflict && <Button className='mt-2' disabled={busy} onClick={() => { refreshList(); selectInvoice(view.data?.invoice.id || view.id, true) }}>Tải lại hóa đơn</Button>}</div>}
     {receipt && <div role='status' className='rounded-xl border border-clinical-success/30 bg-white p-4 text-sm'><p className='font-semibold text-clinical-success'>{receipt.replayed ? 'Đã lấy lại khoản thu đã ghi nhận' : 'Đã ghi nhận thanh toán'}: {money(receipt.amount)}</p><p className='mt-1 break-all'>{receipt.code} · {time(receipt.paidAt)}</p></div>}
     {momoNotice && <p role='status' className='rounded-xl border border-clinical-success/30 bg-white p-4 text-sm font-semibold text-clinical-success'>
-      Hệ thống đã ghi nhận {momoNotice.demo ? 'thanh toán mô phỏng' : 'giao dịch MoMo'} cho hóa đơn <span className='break-all'>{momoNotice.code}</span>.
+      Đã đối soát MoMo và cập nhật số dư hóa đơn <span className='break-all'>{momoNotice.code}</span> từ máy chủ.
     </p>}
     <div id='cashier-invoice-list' role='tabpanel' aria-labelledby={`cashier-tab-${query.status}`} className={panelClass} aria-busy={Boolean(list.loading)}>
       {list.loading && <p role='status'>Đang tải danh sách hóa đơn…</p>}
@@ -207,7 +214,7 @@ export default function CashierPayments({ accountId, onSessionExpired }) {
       {invoice.status === 'ISSUED' && <CashierMomoCheckout key={invoice.id} invoiceId={invoice.id}
         amount={data.paymentAmount}
         canCollect={data.canCollect} disabled={paymentLocked || Boolean(error?.conflict)} formatMoney={money}
-        onSessionExpired={onSessionExpired} onReconciled={refreshAfterMomo} onCheckingChange={setMomoChecking} />}
+        onSessionExpired={onSessionExpired} onReconciled={refreshAfterMomo} onDetailClosed={refreshAfterInvoiceClose} onCheckingChange={setMomoChecking} />}
     </section>}
     <CashierConfirmDialog open={confirmOpen} busy={busy} code={invoice?.code || ''} amount={data ? money(data.paymentAmount) : ''} onCancel={() => { setConfirmOpen(false); payButton.current?.focus() }} onConfirm={collect} />
   </section>

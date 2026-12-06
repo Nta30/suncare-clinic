@@ -20,12 +20,12 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties={"spring.flyway.enabled=false","suncare.clinical.carryover-enabled=false",
-        "suncare.clinical.expiry-enabled=true","suncare.clinical.expiry-initial-delay-ms=3600000",
+        "suncare.clinical.expiry-enabled=false",
         "suncare.billing.facility-name=P20 Test Clinic","suncare.billing.facility-address=P20 fictional address"})
 class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
     @Autowired JdbcTemplate db;
     @Autowired ClinicalOrderExpiryService expiry;
-    @Autowired ClinicalOrderExpiryJob job;
+    private ClinicalOrderExpiryJob job;
     @MockitoSpyBean ClinicalOrderExpiryRepository repository;
     @MockitoSpyBean ClinicalOrderCancellationRepository cancellation;
     private long order,other,encounter,invoice;
@@ -44,6 +44,7 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
         order=ids[0]; other=ids[1]; init();
     }
     private void init() throws Exception {
+        job=new ClinicalOrderExpiryJob(expiry); // Invoke the real batch without scheduling background writes.
         client=(MockMvc)field("mvc"); token=(String)field("doctorToken"); prefix=(String)field("prefix");
         encounter=db.queryForObject("SELECT encounter_id FROM dbo.ClinicalOrder WHERE id=?",Long.class,order);
         invoice=db.queryForObject("SELECT invoice_id FROM dbo.InvoiceLine WHERE order_id=?",Long.class,order);
@@ -54,6 +55,12 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
                 UPDATE dbo.ClinicalOrder SET fully_paid_at=DATEADD(day,-11,SYSUTCDATETIME()),
                   expires_at=SYSUTCDATETIME() WHERE id=?
                 """,id);
+        // DATETIME2(3) rounds the fixture timestamp; wait until the SQL clock reaches the stored deadline.
+        long timeout=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+        while(db.queryForObject("SELECT CASE WHEN expires_at<=SYSUTCDATETIME() THEN 1 ELSE 0 END FROM dbo.ClinicalOrder WHERE id=?",Integer.class,id)==0) {
+            assertTrue(System.nanoTime()<timeout);
+            try { Thread.sleep(1); } catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+        }
     }
     private String state(String table,long id) {
         return db.queryForObject("SELECT status FROM dbo."+table+" WHERE id=?",String.class,id);
@@ -71,6 +78,16 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
     }
     private void accept() throws Exception { client.perform(lab("accept","accept")).andExpect(status().isOk()); }
 
+    private String financialState() {
+        return db.queryForObject("""
+                SELECT (SELECT (SELECT * FROM dbo.Invoice WHERE id=? FOR JSON PATH,INCLUDE_NULL_VALUES) AS invoices,
+                    (SELECT * FROM dbo.InvoiceLine WHERE invoice_id=? ORDER BY id FOR JSON PATH,INCLUDE_NULL_VALUES) AS lines,
+                    (SELECT * FROM dbo.Payment WHERE invoice_id=? ORDER BY id FOR JSON PATH,INCLUDE_NULL_VALUES) AS payments,
+                    (SELECT a.* FROM dbo.PaymentAllocation a JOIN dbo.Payment p ON p.id=a.payment_id
+                     WHERE p.invoice_id=? ORDER BY a.id FOR JSON PATH,INCLUDE_NULL_VALUES) AS allocations
+                FOR JSON PATH,WITHOUT_ARRAY_WRAPPER) AS snapshot
+                """,String.class,invoice,invoice,invoice,invoice);
+    }
     @AfterEach void cleanExpiry() {
         reset(repository,cancellation);
         if(encounter!=0) db.update("""
@@ -81,15 +98,17 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
 
     @Test void expiryBoundaryRepeatAndSystemMetadataKeepOtherCharges() throws Exception {
         ready(); expired(order);
+        String money=financialState();
         var dates=db.queryForMap("SELECT fully_paid_at,expires_at FROM dbo.ClinicalOrder WHERE id=?",order);
         assertTrue(repository.candidates().contains(order));
         for(int i=0;i<3;i++) job.refresh();
         assertEquals("CANCELLED",state("ClinicalOrder",order));
         assertEquals("READY",state("ClinicalOrder",other));
-        assertEquals(1,requests(order)); assertEquals(0,requests(other));
+        assertEquals(0,requests(order)); assertEquals(0,requests(other));
         assertEquals(dates,db.queryForMap("SELECT fully_paid_at,expires_at FROM dbo.ClinicalOrder WHERE id=?",order));
         assertEquals("EXPIRED",db.queryForObject("SELECT cancel_reason FROM dbo.ClinicalOrder WHERE id=?",String.class,order));
-        assertEquals("ORDER_EXPIRED",db.queryForObject("SELECT cancel_reason FROM dbo.InvoiceLine WHERE order_id=?",String.class,order));
+        assertNull(db.queryForObject("SELECT cancel_reason FROM dbo.InvoiceLine WHERE order_id=?",String.class,order));
+        assertEquals("ACTIVE",db.queryForObject("SELECT status FROM dbo.InvoiceLine WHERE order_id=?",String.class,order));
         assertNull(db.queryForObject("SELECT cancelled_by FROM dbo.InvoiceLine WHERE order_id=?",Long.class,order));
         assertEquals(150000,db.queryForObject("SELECT amount FROM dbo.InvoiceLine WHERE order_id=?",Integer.class,order));
         assertEquals(450000,db.queryForObject("SELECT total_amount FROM dbo.Invoice WHERE id=?",Integer.class,invoice));
@@ -97,6 +116,7 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrderEvent WHERE order_id=? AND to_status='CANCELLED' AND actor_id IS NULL",Integer.class,order));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.AuditEvent WHERE entity_type='ClinicalOrder' AND entity_id=? AND action='CLINICAL_ORDER_EXPIRED' AND actor_type='SYSTEM' AND actor_id IS NULL",Integer.class,order));
         assertFalse(repository.candidates().contains(order)); assertFalse(expiry.expireOne(order));
+        assertEquals(money,financialState());
     }
 
     @Test void expiryClosesAcceptedQueueAndBlocksStart() throws Exception {
@@ -104,7 +124,7 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
         assertTrue(expiry.expireOne(order));
         assertEquals("EXPIRED",db.queryForObject("SELECT status FROM dbo.ClinicalQueueEntry WHERE order_id=?",String.class,order));
         client.perform(lab("start","late-start")).andExpect(status().isConflict());
-        assertEquals(1,requests(order));
+        assertEquals(0,requests(order));
     }
 
     @Test void expiryWaitingQueueKeepsEncounterAndAppointmentWaiting() throws Exception {
@@ -120,7 +140,7 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
         assertEquals("EXPIRED",db.queryForObject("SELECT status FROM dbo.ClinicalQueueEntry WHERE order_id=?",String.class,order));
         assertEquals("WAITING_CLS",state("Encounter",encounter));
         assertEquals("BOOKED",db.queryForObject("SELECT a.status FROM dbo.Appointment a JOIN dbo.Encounter e ON e.appointment_id=a.id WHERE e.id=?",String.class,encounter));
-        assertEquals(1,requests(order));
+        assertEquals(0,requests(order));
     }
 
     @Test void expirySkipsFutureUnpaidAndAlreadyStartedButAllowsDraftAfterDeadline() throws Exception {
@@ -150,7 +170,7 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
         var batch=expiry.refresh(); assertEquals(1,batch.failed()); assertEquals(1,batch.expired());
         assertEquals("CANCELLED",state("ClinicalOrder",other));
         reset(cancellation);
-        assertTrue(expiry.expireOne(order)); assertEquals(1,requests(order));
+        assertTrue(expiry.expireOne(order)); assertEquals(0,requests(order));
     }
 
     @Test void expiryMultipleAllocationsPreserveFullPaidAmount() throws Exception {
@@ -164,10 +184,12 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
                 FROM dbo.Payment WHERE id=?
                 """,Long.class,prefix+"split",prefix+"split",source.get("payment_id"));
         db.update("INSERT dbo.PaymentAllocation(payment_id,invoice_line_id,amount) VALUES (?,?,50000)",payment,source.get("invoice_line_id"));
+        String money=financialState();
         expired(order); assertTrue(expiry.expireOne(order));
-        assertEquals(2,requests(order));
-        assertEquals(150000,db.queryForObject("SELECT SUM(r.amount) FROM dbo.RefundRequest r JOIN dbo.PaymentAllocation a ON a.id=r.allocation_id JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?",Integer.class,order));
-        assertFalse(expiry.expireOne(order)); assertEquals(2,requests(order));
+        assertEquals(money,financialState());
+        assertEquals(0,requests(order));
+        assertEquals(150000,db.queryForObject("SELECT SUM(a.amount) FROM dbo.PaymentAllocation a JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?",Integer.class,order));
+        assertFalse(expiry.expireOne(order)); assertEquals(0,requests(order));
     }
 
     @Test void expiryOnlyOneOfThreeOrdersLeavesUsedServicesAndExaminationUntouched() throws Exception {
@@ -194,10 +216,10 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
         expired(order); job.refresh();
         assertEquals(before,db.queryForList("SELECT l.id,l.status,l.amount FROM dbo.InvoiceLine l JOIN dbo.Invoice i ON i.id=l.invoice_id WHERE i.encounter_id=? AND (l.order_id IS NULL OR l.order_id<>?) ORDER BY l.id",encounter,order));
         assertEquals("COMPLETED",state("ClinicalOrder",first)); assertEquals("COMPLETED",state("ClinicalOrder",second));
-        assertEquals(0,requests(first)); assertEquals(0,requests(second)); assertEquals(1,requests(order));
+        assertEquals(0,requests(first)); assertEquals(0,requests(second)); assertEquals(0,requests(order));
     }
 
-    @Test void expiryTwoWorkersCreateOnlyOneCancellationAndRefund() throws Exception {
+    @Test void expiryTwoWorkersCreateOnlyOneCancellationWithoutRefund() throws Exception {
         ready(); expired(order);
         var sessions=ConcurrentHashMap.<Integer>newKeySet();
         var arrivals=new CountDownLatch(2);
@@ -209,7 +231,7 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
         try {
             var a=pool.submit(()->expiry.expireOne(order)); var b=pool.submit(()->expiry.expireOne(order));
             assertNotEquals(a.get(20,TimeUnit.SECONDS),b.get(20,TimeUnit.SECONDS));
-            assertEquals(2,sessions.size()); assertEquals(1,requests(order));
+            assertEquals(2,sessions.size()); assertEquals(0,requests(order));
         } finally {pool.shutdownNow(); reset(repository);}
     }
 
@@ -232,7 +254,7 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
             var b=pool.submit(()->client.perform(command).andReturn().getResponse().getStatus());
             assertTrue(competing.await(15,TimeUnit.SECONDS)); release.countDown();
             assertTrue(a.get(20,TimeUnit.SECONDS)); assertEquals(409,b.get(20,TimeUnit.SECONDS));
-            assertEquals(2,sessions.size()); assertEquals(1,requests(order));
+            assertEquals(2,sessions.size()); assertEquals(0,requests(order));
             assertNull(db.queryForObject("SELECT started_at FROM dbo.ClinicalOrder WHERE id=?",java.sql.Timestamp.class,order));
         } finally {release.countDown();pool.shutdownNow();reset(lab,repository);}
     }
@@ -267,4 +289,35 @@ class ClinicalOrderExpiryIT extends OnsiteAppointmentBookingIT {
             assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrder WHERE id=? AND started_at<expires_at",Integer.class,order));
         } finally {release.countDown();pool.shutdownNow();reset(lab,repository);}
     }
+    @Test void actualExpiryAllowsCompletionWithoutTouchingPaidInvoices() throws Exception {
+        ready();
+        long fee=db.queryForObject("""
+                SELECT i.id FROM dbo.Invoice i JOIN dbo.InvoiceLine l ON l.invoice_id=i.id
+                WHERE i.encounter_id=? AND l.line_type='EXAMINATION'
+                """,Long.class,encounter);
+        client.perform((MockHttpServletRequestBuilder)fixture("cashRequest",new Class<?>[]{long.class,String.class,String.class,String.class},
+                fee,field("doctorTwoToken"),prefix+"fee","{\"amount\":500000}")).andExpect(status().isOk());
+        fixture("completionDiagnosis",new Class<?>[]{long.class},encounter);
+        String money=financialState(); expired(order); expired(other);
+        job.refresh();
+        assertEquals("CANCELLED",state("ClinicalOrder",order)); assertEquals("CANCELLED",state("ClinicalOrder",other));
+        client.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/doctor/encounters/"+encounter+"/complete")
+                .header("Authorization","Bearer "+token).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"completionConfirmed\":true}")).andExpect(status().isOk());
+        assertEquals("COMPLETED",state("Encounter",encounter));
+        assertEquals(money,financialState()); assertEquals(0,requests(order)); assertEquals(0,requests(other));
+    }
+
+    @Test void expiryUsesStoredLegacyDeadlineWithoutRewritingSevenDaySnapshot() throws Exception {
+        ready();
+        db.update("""
+                UPDATE dbo.ClinicalOrder SET fully_paid_at=DATEADD(day,-8,SYSUTCDATETIME()),validity_days=7,
+                    expires_at=DATEADD(day,-1,SYSUTCDATETIME()) WHERE id=?
+                """,order);
+        var dates=db.queryForMap("SELECT fully_paid_at,validity_days,expires_at FROM dbo.ClinicalOrder WHERE id=?",order);
+        String money=financialState(); assertTrue(expiry.expireOne(order));
+        assertEquals(dates,db.queryForMap("SELECT fully_paid_at,validity_days,expires_at FROM dbo.ClinicalOrder WHERE id=?",order));
+        assertEquals(money,financialState()); assertEquals(0,requests(order));
+    }
+
 }

@@ -159,21 +159,72 @@ class ClinicalCompletionIT extends OnsiteAppointmentBookingIT {
         client.perform(complete()).andExpect(status().isOk());
     }
 
-    @Test void cancelledOrderAndPendingRefundDoNotBlockCompletion() throws Exception {
+    @Test void expiredPaidOrderKeepsActiveLineAndUnallocatedMomoDoesNotBlockCompletion() throws Exception {
         ready();
-        db.update("UPDATE dbo.ClinicalOrder SET status='CANCELLED',cancelled_at=SYSUTCDATETIME(),cancel_reason='CLINICAL_DECISION' WHERE id=?", order);
-        // Paid cancelled line plus outstanding refund: charge is zero; refund is tracked separately.
+        // Target expiry outcome only; the legacy expiry job must not run in this test.
+        db.update("DELETE dbo.ResultVersion WHERE id=?", result);
+        db.update("""
+                UPDATE dbo.ClinicalOrder SET status='CANCELLED',fully_paid_at=DATEADD(day,-11,SYSUTCDATETIME()),
+                    validity_days=10,expires_at=DATEADD(day,-1,SYSUTCDATETIME()),
+                    cancelled_at=SYSUTCDATETIME(),cancel_reason='EXPIRED' WHERE id=?
+                """, order);
         long invoice = db.queryForObject("SELECT id FROM dbo.Invoice WHERE encounter_id=?", Long.class, encounter);
         long line = db.queryForObject("""
-                INSERT dbo.InvoiceLine(invoice_id,line_no,order_id,line_type,service_id,price_id,service_name,unit_name,quantity,unit_price,amount,status,cancelled_at,cancelled_by,cancel_reason)
-                OUTPUT INSERTED.id SELECT ?,2,?,'CLS',service_id,price_id,N'Fixture cancelled CLS',unit_name,1,100,100,'CANCELLED',SYSUTCDATETIME(),?,'ORDER_CANCELLED'
-                FROM dbo.InvoiceLine WHERE invoice_id=? AND line_type='EXAMINATION'
-                """, Long.class, invoice, order, actor, invoice);
-        long payment = db.queryForObject("SELECT payment_id FROM dbo.PaymentAllocation WHERE invoice_line_id IN (SELECT id FROM dbo.InvoiceLine WHERE invoice_id=? AND line_type='EXAMINATION')", Long.class, invoice);
-        long allocation = db.queryForObject("INSERT dbo.PaymentAllocation(payment_id,invoice_line_id,amount) OUTPUT INSERTED.id VALUES (?,?,100)", Long.class, payment, line);
-        db.update("INSERT dbo.RefundRequest(code,payment_id,allocation_id,reason,amount,status,requested_at,idempotency_key) VALUES (?,?,?,'LINE_CANCELLED',100,'REQUESTED',SYSUTCDATETIME(),?)", prefix + "REFUND", payment, allocation, prefix + "refund");
+                INSERT dbo.InvoiceLine(invoice_id,line_no,order_id,line_type,service_id,price_id,service_name,unit_name,quantity,unit_price,amount,status)
+                OUTPUT INSERTED.id SELECT ?,2,o.id,'CLS',o.service_id,p.id,N'Fixture expired paid CLS',N'lần',1,p.amount,p.amount,'ACTIVE'
+                FROM dbo.ClinicalOrder o JOIN dbo.ServicePrice p ON p.service_id=o.service_id WHERE o.id=?
+                """, Long.class, invoice, order);
+        db.update("UPDATE dbo.Invoice SET total_amount=total_amount+150000 WHERE id=?", invoice);
+        long payment = momoReceipt(invoice, 200000);
+        db.update("INSERT dbo.PaymentAllocation(payment_id,invoice_line_id,amount) VALUES (?,?,150000)", payment, line);
+        byte[] lineVersion = db.queryForObject("SELECT version FROM dbo.InvoiceLine WHERE id=?", byte[].class, line);
         client.perform(complete()).andExpect(status().isOk());
-        assertEquals("REQUESTED", db.queryForObject("SELECT status FROM dbo.RefundRequest WHERE allocation_id=?", String.class, allocation));
+        client.perform(complete()).andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
+        assertEquals("ACTIVE", db.queryForObject("SELECT status FROM dbo.InvoiceLine WHERE id=?", String.class, line));
+        assertArrayEquals(lineVersion, db.queryForObject("SELECT version FROM dbo.InvoiceLine WHERE id=?", byte[].class, line));
+        assertEquals(200000, db.queryForObject("SELECT amount FROM dbo.Payment WHERE id=?", Integer.class, payment));
+        assertEquals(150000, db.queryForObject("SELECT SUM(amount) FROM dbo.PaymentAllocation WHERE payment_id=?", Integer.class, payment));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM dbo.RefundRequest WHERE payment_id=?", Integer.class, payment));
+    }
+
+    @Test void worklistKeepsAppointmentIdAndRejectsRemoteModeAndRemovedNoShowRoute() throws Exception {
+        ready();
+        String path = "/api/doctor/encounters";
+        client.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                .header("Authorization", "Bearer " + token).param("date", field("workDate").toString())
+                .param("search", prefix).param("visitMode", "ONSITE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].appointmentId").value(
+                        db.queryForObject("SELECT appointment_id FROM dbo.Encounter WHERE id=?", Long.class, encounter)));
+        client.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                .header("Authorization", "Bearer " + token).param("date", field("workDate").toString())
+                .param("visitMode", "ONLINE"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_VISIT_MODE"));
+        client.perform(post(path + "/" + encounter + "/no-show")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Removed remote action\"}"))
+                .andExpect(status().isForbidden());
+        assertEquals("IN_PROGRESS", db.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?", String.class, encounter));
+    }
+
+    private long momoReceipt(long invoice, int amount) {
+        return db.queryForObject("""
+                INSERT dbo.Payment(code,invoice_id,method,amount,currency,status,paid_at,provider_transaction_ref,idempotency_key)
+                OUTPUT INSERTED.id VALUES (?,?,'MOMO',?,'VND','CONFIRMED',SYSUTCDATETIME(),?,?)
+                """, Long.class, prefix + "MOMO", invoice, amount, prefix + "TX", prefix + "momo");
+    }
+
+    @Test void unallocatedMomoCannotSubstituteForOutstandingLineOrMissingReview() throws Exception {
+        ready();
+        long invoice = db.queryForObject("SELECT id FROM dbo.Invoice WHERE encounter_id=?", Long.class, encounter);
+        momoReceipt(invoice, 900000);
+        blocked("CLINICAL_RESULTS_NOT_REVIEWED");
+        review(result);
+        db.update("""
+                UPDATE dbo.PaymentAllocation SET amount=100
+                WHERE invoice_line_id IN (SELECT id FROM dbo.InvoiceLine WHERE invoice_id=?)
+                """, invoice);
+        blocked("ENCOUNTER_OUTSTANDING");
     }
 
     @Test void clsCompletionStillRequiresFinalFullPaymentAndNoDraftPrescription() throws Exception {
@@ -188,6 +239,7 @@ class ClinicalCompletionIT extends OnsiteAppointmentBookingIT {
         blocked("DRAFT_PRESCRIPTION_EXISTS");
     }
 
+    // Legacy actual disbursements remain in net accounting; not a new refund workflow.
     @Test void clsCompletionUsesNetAllocationAfterActualRefundOnly() throws Exception {
         ready(); review(result);
         long allocation = db.queryForObject("SELECT pa.id FROM dbo.PaymentAllocation pa JOIN dbo.InvoiceLine l ON l.id=pa.invoice_line_id JOIN dbo.Invoice i ON i.id=l.invoice_id WHERE i.encounter_id=?", Long.class, encounter);
@@ -255,7 +307,7 @@ class ClinicalCompletionIT extends OnsiteAppointmentBookingIT {
     }
 
     @Test void auditFailureResumeRollsBackStateEventsAndSnapshot() throws Exception {
-        ready();
+        ready(); review(result);
         db.update("UPDATE dbo.Encounter SET status='WAITING_CLS' WHERE id=?", encounter);
         String snapshot = db.queryForObject("SELECT (SELECT * FROM dbo.EncounterHistorySnapshot WHERE encounter_id=? FOR JSON PATH)", String.class, encounter);
         doAnswer(call -> { call.callRealMethod(); throw new IllegalStateException("Resume rollback fixture"); })

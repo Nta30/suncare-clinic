@@ -9,6 +9,7 @@ import DrugLookup from './DrugLookup'
 import PrescriptionItemEditor from './PrescriptionItemEditor'
 import PrescriptionDraftList from './PrescriptionDraftList'
 import { validatePrescriptionItem } from './prescriptionUtils'
+import EncounterDocumentPrint from '../encounter/EncounterDocumentPrint'
 
 const toForm = (document) => ({ instruction: document?.instruction || '', items: (document?.items || []).map((item) => ({ ...item, quantity: String(item.quantity), uiId: crypto.randomUUID() })) })
 const bodyFor = (form, version) => ({
@@ -26,7 +27,7 @@ const formSignature = (form, version) => JSON.stringify({
 })
 
 
-export default function EncounterPrescriptions({ encounterId, active, writable, onSessionExpired, allergies = [], onGuardChange }) {
+export default function EncounterPrescriptions({ encounterId, active, writable, onSessionExpired, allergies = [], onGuardChange, printDisabled = false }) {
   const [state, setState] = useState({ loading: true, drugs: [], document: null })
   const [form, setForm] = useState(() => toForm(null))
   const [reload, setReload] = useState(0)
@@ -278,7 +279,7 @@ export default function EncounterPrescriptions({ encounterId, active, writable, 
       {!document && !composing && <div className='space-y-3'><p className='text-sm text-clinical-muted'>Chưa có đơn thuốc</p>
         <p className='text-xs text-clinical-muted'>Đơn thuốc không bắt buộc đối với lượt khám.</p>
         {writable && <Button variant='primary' disabled={disabled} onClick={() => { setComposing(true); setMessage(''); setError(null) }}>Tạo đơn thuốc</Button>}</div>}
-      {issued && <PrescriptionLines document={document} />}
+      {issued && <><PrescriptionLines document={document} /><EncounterDocumentPrint encounterId={encounterId} prescriptionId={document.id} disabled={printDisabled || busy || Boolean(pending)} onSessionExpired={onSessionExpired} /></>}
       {draft && <>
         {writable && <DrugLookup drugs={state.drugs} disabled={disabled || Boolean(state.drugError)} onSelect={chooseDrug} />}
         {editor && writable && <PrescriptionItemEditor key={editor.uiId} item={editor} items={form.items} index={editor.index ?? -1}

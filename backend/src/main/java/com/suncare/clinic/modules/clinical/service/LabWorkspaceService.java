@@ -1,5 +1,6 @@
 package com.suncare.clinic.modules.clinical.service;
 
+import com.suncare.clinic.modules.encounter.repository.EncounterRepository;
 import com.suncare.clinic.common.exception.ApiException;
 import com.suncare.clinic.modules.account.dto.CurrentAccountResponse;
 import com.suncare.clinic.modules.billing.repository.InvoiceRepository;
@@ -15,10 +16,12 @@ import java.util.List;
 
 @Service
 public class LabWorkspaceService {
+    private final EncounterRepository encounters;
     private final LabWorkspaceRepository lab;
     private final InvoiceRepository commands;
     private final LabCarryoverService carryover;
-    public LabWorkspaceService(LabWorkspaceRepository lab,InvoiceRepository commands,LabCarryoverService carryover) {
+    public LabWorkspaceService(LabWorkspaceRepository lab,InvoiceRepository commands,LabCarryoverService carryover, EncounterRepository encounters) {
+        this.encounters = encounters;
         this.lab=lab; this.commands=commands; this.carryover=carryover;
     }
 
@@ -44,7 +47,7 @@ public class LabWorkspaceService {
         if(lab.assignments(staffId,true).stream().noneMatch(a->a.roomId()==roomId)) return java.util.Map.of();
         carryover.refresh(roomId);
         var counts=lab.counts(roomId);
-        counts.put("READY",(int)lab.queue(staffId,roomId,true).stream().filter(o->"READY".equals(o.status())).count());
+        counts.put("READY",(int)lab.queue(staffId,roomId,true).stream().filter(o->List.of("READY","QUEUED").contains(o.status())).count());
         return counts;
     }
 
@@ -55,7 +58,8 @@ public class LabWorkspaceService {
         if(order.acceptedBy()!=null && order.acceptedBy()==staffId
                 && List.of("ACCEPTED","IN_PROGRESS").contains(order.status())) return order;
         if(!lab.assignments(staffId,true).stream().anyMatch(a->a.roomId()==roomId)
-                || !lab.supports(id,roomId) || !"READY".equals(order.status()) || !order.paid()
+                || !lab.supports(id,roomId) || !List.of("READY","QUEUED").contains(order.status()) || !order.paid()
+                || ("QUEUED".equals(order.status()) && !Long.valueOf(roomId).equals(order.roomId()))
                 || order.expiresAt()==null || !java.time.Instant.parse(order.expiresAt()).isAfter(java.time.Instant.now()))
             throw notFound();
         return order;
@@ -104,6 +108,8 @@ public class LabWorkspaceService {
         if(order.expiresAt()==null || !java.time.Instant.parse(order.expiresAt())
                 .isAfter(now.toInstant(java.time.ZoneOffset.UTC)))
             throw conflict("LAB_ORDER_EXPIRED","Chỉ định đã hết hạn thực hiện.");
+        if (!encounters.billingSettled(encounterId))
+            throw conflict("ENCOUNTER_OUTSTANDING", "Cần thanh toán đủ các khoản phải thu trước khi tiếp nhận hoặc thực hiện CLS.");
         if(start) {
             if(!"ACCEPTED".equals(order.status())) throw conflict("LAB_STATE_CONFLICT","Chỉ định không còn ở trạng thái đã tiếp nhận.");
             if(order.acceptedAt()==null || java.time.Instant.parse(order.acceptedAt())
@@ -112,10 +118,12 @@ public class LabWorkspaceService {
                 throw conflict("LAB_REACCEPT_REQUIRED","Lượt tiếp nhận thuộc ngày trước. Hãy tải lại và tiếp nhận lại khi bệnh nhân có mặt.");
             lab.start(id,account.accountId(),now);
         } else {
-            if(!request.patientPresent()) throw new ApiException(HttpStatus.BAD_REQUEST,"PATIENT_NOT_PRESENT","Cần xác nhận đúng bệnh nhân và bệnh nhân đã có mặt.");
-            if(!"READY".equals(order.status()) || order.acceptedBy()!=null || order.startedAt()!=null)
+            if("READY".equals(order.status()) && !request.patientPresent()) throw new ApiException(HttpStatus.BAD_REQUEST,"PATIENT_NOT_PRESENT","Cần xác nhận đúng bệnh nhân và bệnh nhân đã có mặt.");
+            if(!List.of("READY","QUEUED").contains(order.status()) || order.acceptedBy()!=null || order.startedAt()!=null
+                    || ("QUEUED".equals(order.status()) && !Long.valueOf(request.roomId()).equals(order.roomId())))
                 throw conflict("LAB_STATE_CONFLICT","Chỉ định đã được tiếp nhận hoặc không còn sẵn sàng.");
-            lab.accept(id,request.roomId(),account.accountId(),staffId,now);
+            if("QUEUED".equals(order.status())) lab.acceptWaiting(id,request.roomId(),account.accountId(),staffId,now);
+            else lab.accept(id,request.roomId(),account.accountId(),staffId,now);
         }
         lab.receipt(account.accountId(),type,key,hash,id);
         return lab.detail(id);

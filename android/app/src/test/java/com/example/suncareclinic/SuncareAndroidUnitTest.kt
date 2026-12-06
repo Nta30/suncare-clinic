@@ -4,14 +4,11 @@ import com.example.suncareclinic.data.api.ApiClient
 import com.example.suncareclinic.data.dto.ApiErrorDto
 import com.example.suncareclinic.data.dto.AppointmentScheduleDetailDto
 import com.example.suncareclinic.data.dto.AppointmentScheduleListItemDto
-import com.example.suncareclinic.data.dto.DoctorOnlineSlotDto
-import com.example.suncareclinic.data.dto.DoctorSlotPatientDto
 import com.example.suncareclinic.data.dto.DoctorWorkShiftDto
 import com.example.suncareclinic.data.dto.InvoiceResponseDto
 import com.example.suncareclinic.data.dto.OnsiteAppointmentBookingResponseDto
 import com.example.suncareclinic.data.dto.PersonalProfileResponseDto
 import com.example.suncareclinic.ui.screens.appointment.DoctorAppointmentsUiState
-import com.example.suncareclinic.ui.screens.appointment.DoctorVisitModeFilter
 import com.example.suncareclinic.ui.screens.appointment.PatientAppointmentFilter
 import com.example.suncareclinic.ui.screens.appointment.PatientAppointmentsUiState
 import org.junit.Assert.assertEquals
@@ -35,7 +32,7 @@ class SuncareAndroidUnitTest {
         AppointmentScheduleListItemDto(
             appointmentId = 2L,
             appointmentCode = "APT-2026-0002",
-            visitMode = "ONLINE",
+            visitMode = "ONSITE",
             startsAt = "2026-11-27T02:00:00Z",
             appointmentStatus = "COMPLETED",
             patientName = "Lê Thị Bình",
@@ -72,28 +69,13 @@ class SuncareAndroidUnitTest {
     }
 
     @Test
-    fun doctorAppointmentsUiState_filtersByStatusAndVisitMode() {
-        val base = DoctorAppointmentsUiState(
-            appointmentsLoading = false,
-            appointments = sampleAppointments,
-        )
+    fun doctorAppointmentsUiState_filtersOnsiteAppointmentsByStatus() {
+        val base = DoctorAppointmentsUiState(appointmentsLoading = false, appointments = sampleAppointments)
         assertEquals(3, base.filteredAppointments.size)
-
-        val onsiteOnly = base.copy(visitModeFilter = DoctorVisitModeFilter.Onsite)
-        assertEquals(2, onsiteOnly.filteredAppointments.size)
-
-        val onlineCompleted = base.copy(
-            statusFilter = PatientAppointmentFilter.Completed,
-            visitModeFilter = DoctorVisitModeFilter.Online,
-        )
-        assertEquals(1, onlineCompleted.filteredAppointments.size)
-        assertEquals(2L, onlineCompleted.filteredAppointments.first().appointmentId)
-
-        val onsiteCompleted = base.copy(
-            statusFilter = PatientAppointmentFilter.Completed,
-            visitModeFilter = DoctorVisitModeFilter.Onsite,
-        )
-        assertTrue(onsiteCompleted.filteredAppointments.isEmpty())
+        val completed = base.copy(statusFilter = PatientAppointmentFilter.Completed)
+        assertEquals(1, completed.filteredAppointments.size)
+        assertEquals(2L, completed.filteredAppointments.first().appointmentId)
+        assertTrue(base.copy(statusFilter = PatientAppointmentFilter.NoShow).filteredAppointments.isEmpty())
     }
 
     @Test
@@ -106,7 +88,7 @@ class SuncareAndroidUnitTest {
               "startsAt": "2026-11-27T01:00:00Z",
               "endsAt": "2026-11-27T04:30:00Z",
               "appointmentStatus": "BOOKED",
-              "encounterStatus": "PENDING",
+              "encounterStatus": "PLANNED",
               "patientCode": "BN-001",
               "patientName": "Nguyễn Văn An",
               "doctorCode": "BS-001",
@@ -130,46 +112,18 @@ class SuncareAndroidUnitTest {
               "workDate": "2026-11-27",
               "shiftCode": "MORNING",
               "shiftName": "Ca sáng",
-              "visitMode": "ONLINE",
+              "visitMode": "ONSITE",
               "startsAt": "2026-11-27T01:00:00Z",
               "endsAt": "2026-11-27T04:00:00Z",
               "departmentName": "Khoa Nội",
               "specialtyName": "Tim mạch",
-              "roomCode": "OL01",
-              "roomName": "Phòng trực tuyến 1"
+              "roomCode": "P101",
+              "roomName": "Phòng khám 1"
             }
         """.trimIndent()
         val shift = ApiClient.gson.fromJson(shiftJson, DoctorWorkShiftDto::class.java)
         assertEquals(99L, shift.assignmentId)
-        assertEquals("ONLINE", shift.visitMode)
-
-        val slotJson = """
-            {
-              "slotId": 501,
-              "startsAt": "2026-11-27T01:00:00Z",
-              "endsAt": "2026-11-27T01:20:00Z",
-              "open": false,
-              "appointmentId": 42,
-              "appointmentStatus": "BOOKED",
-              "patientName": "Nguyễn Văn An"
-            }
-        """.trimIndent()
-        val slot = ApiClient.gson.fromJson(slotJson, DoctorOnlineSlotDto::class.java)
-        assertFalse(slot.open)
-        assertEquals(42L, slot.appointmentId)
-
-        val slotPatientJson = """
-            {
-              "patientCode": "BN-001",
-              "fullName": "Nguyễn Văn An",
-              "birthDate": "1998-05-15",
-              "sex": "MALE",
-              "phone": "0901234567"
-            }
-        """.trimIndent()
-        val slotPatient = ApiClient.gson.fromJson(slotPatientJson, DoctorSlotPatientDto::class.java)
-        assertEquals("BN-001", slotPatient.patientCode)
-        assertEquals("0901234567", slotPatient.phone)
+        assertEquals("ONSITE", shift.visitMode)
 
         val bookingJson = """
             {
@@ -190,7 +144,7 @@ class SuncareAndroidUnitTest {
               "shiftName": "Ca sáng",
               "examinationAmount": "250000.00",
               "appointmentStatus": "BOOKED",
-              "encounterStatus": "PENDING",
+              "encounterStatus": "PLANNED",
               "replayed": true
             }
         """.trimIndent()

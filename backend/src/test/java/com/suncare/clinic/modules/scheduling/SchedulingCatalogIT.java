@@ -145,6 +145,7 @@ class SchedulingCatalogIT {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
     void managesShiftDefinitionsAndValidatesConstraints() throws Exception {
         // 1. Doctor without CATALOG_MANAGE cannot access
         mvc.perform(get("/api/admin/scheduling/shifts").header("Authorization", "Bearer " + doctorToken))
@@ -183,9 +184,9 @@ class SchedulingCatalogIT {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_TIME_RANGE"));
 
-        // 5. Valid update
+        // 5. Metadata update preserves published shift times; harmful time edits are covered in WorkSchedulePublishIT.
         ShiftDefinitionUpdateRequest validUpdateReq = new ShiftDefinitionUpdateRequest(
-                "Ca sáng mùa hè", LocalTime.of(7, 0), LocalTime.of(11, 30), true, morningVersion
+                "Ca sáng mùa hè", LocalTime.parse(morningShift.get("localStart").asText()), LocalTime.parse(morningShift.get("localEnd").asText()), true, morningVersion
         );
         String updateRes = mvc.perform(put("/api/admin/scheduling/shifts/" + morningId)
                 .header("Authorization", "Bearer " + adminToken)
@@ -195,7 +196,7 @@ class SchedulingCatalogIT {
                 .andReturn().getResponse().getContentAsString();
         JsonNode updatedShift = json.readTree(updateRes);
         assertEquals("Ca sáng mùa hè", updatedShift.get("name").asText());
-        assertEquals("07:00:00", updatedShift.get("localStart").asText());
+        assertEquals(morningShift.get("localStart").asText(), updatedShift.get("localStart").asText());
 
         // 6. Optimistic concurrency conflict: retry with old version -> 409
         mvc.perform(put("/api/admin/scheduling/shifts/" + morningId)
@@ -280,7 +281,7 @@ class SchedulingCatalogIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PRICE_OVERLAP"));
 
-        // 8. Same Doctor 1, DIFFERENT visit mode ONLINE [2026-01-01, 2026-12-31] -> 201 Created!
+        // 8. Online consultation pricing is outside the current scope.
         ConsultationPriceCreateRequest onlineReq = new ConsultationPriceCreateRequest(
                 doctorStaffId, "ONLINE", new BigDecimal("150000"),
                 LocalDateTime.of(2026, 1, 1, 0, 0),
@@ -289,7 +290,7 @@ class SchedulingCatalogIT {
         mvc.perform(post("/api/admin/services/" + serviceId + "/consultation-prices")
                 .header("Authorization", "Bearer " + adminToken)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(onlineReq)))
-                .andExpect(status().isCreated());
+                .andExpect(status().isBadRequest());
 
         // 9. DIFFERENT Doctor 2, Same ONSITE [2026-01-01, 2026-12-31] -> 201 Created!
         ConsultationPriceCreateRequest doc2Req = new ConsultationPriceCreateRequest(
@@ -308,19 +309,19 @@ class SchedulingCatalogIT {
                 .param("serviceId", String.valueOf(serviceId)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         JsonNode allPrices = json.readTree(allPricesRes);
-        assertEquals(3, allPrices.size());
+        assertEquals(2, allPrices.size());
 
         // 11. End price early
         long p1Id = p1List.get(0).get("id").asLong();
         String p1Version = p1List.get(0).get("version").asText();
         PriceEndRequest endReq = new PriceEndRequest(
-                LocalDateTime.of(2026, 11, 15, 0, 0), p1Version
+                LocalDateTime.of(2026, 12, 20, 0, 0), p1Version
         );
         String endRes = mvc.perform(put("/api/admin/services/" + serviceId + "/consultation-prices/" + p1Id + "/end")
                 .header("Authorization", "Bearer " + adminToken)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(endReq)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         JsonNode endedList = json.readTree(endRes);
-        assertEquals("2026-11-15T00:00:00Z", endedList.get(0).get("validTo").asText());
+        assertEquals("2026-12-20T00:00:00Z", endedList.get(0).get("validTo").asText());
     }
 }

@@ -100,7 +100,8 @@ public class OnsiteAppointmentBookingRepository {
                 ) selected_price
                 WHERE assignment.mode = 'ONSITE' AND assignment.capacity > 0
                   AND assignment.specialty_id = ? AND assignment.work_date = ? AND assignment.shift_id = ?
-                  AND schedule.status = 'PUBLISHED'
+                  AND assignment.status = 'ACTIVE' AND schedule.status = 'PUBLISHED'
+                  AND assignment.ends_at > SYSUTCDATETIME()
                   AND assignment.work_date BETWEEN schedule.period_start AND schedule.period_end
                   AND department.is_active = 1 AND department.department_type = 'CLINICAL'
                   AND room.department_id = department.id
@@ -119,24 +120,31 @@ public class OnsiteAppointmentBookingRepository {
     }
 
     public long insertAppointment(String code, long patientId, Candidate candidate) {
-        return jdbc.queryForObject("""
+        // Recheck the deadline at the write, including time spent waiting for database locks.
+        List<Long> inserted = jdbc.query("""
                 INSERT INTO dbo.[Appointment] (code, patient_id, doctor_id, department_id, specialty_id,
                                                visit_mode, onsite_assignment_id, price_id, examination_amount,
                                                status, booked_at)
                 OUTPUT INSERTED.id
-                VALUES (?, ?, ?, ?, ?, 'ONSITE', ?, ?, ?, 'BOOKED', SYSUTCDATETIME())
-                """, Long.class, code, patientId, candidate.doctorId(), candidate.departmentId(),
-                candidate.specialtyId(), candidate.assignmentId(), candidate.priceId(), candidate.amount());
+                SELECT ?, ?, ?, ?, ?, 'ONSITE', ?, ?, ?, 'BOOKED', SYSUTCDATETIME()
+                WHERE EXISTS (SELECT 1 FROM dbo.WorkAssignment
+                              WHERE id = ? AND status = 'ACTIVE' AND ends_at > SYSUTCDATETIME())
+                """, (rs, rowNum) -> rs.getLong(1), code, patientId, candidate.doctorId(), candidate.departmentId(),
+                candidate.specialtyId(), candidate.assignmentId(), candidate.priceId(), candidate.amount(), candidate.assignmentId());
+        if (inserted.isEmpty()) throw new com.suncare.clinic.common.exception.ApiException(
+                org.springframework.http.HttpStatus.CONFLICT, "SCHEDULE_UNAVAILABLE",
+                "Ca khám đã kết thúc. Hãy tìm lại lịch khác.");
+        return inserted.getFirst();
     }
 
-    public void insertAppointmentEvent(long appointmentId, Long actorId) {
+    public void insertAppointmentEvent(long appointmentId, long actorId) {
         jdbc.update("""
                 INSERT INTO dbo.AppointmentEvent (appointment_id, event_type, actor_id, occurred_at)
                 VALUES (?, 'BOOKED', ?, SYSUTCDATETIME())
                 """, appointmentId, actorId);
     }
 
-    public long insertEncounter(String code, long appointmentId, Long actorId) {
+    public long insertEncounter(String code, long appointmentId, long actorId) {
         long encounterId = jdbc.queryForObject("""
                 INSERT INTO dbo.Encounter (code, appointment_id, status)
                 OUTPUT INSERTED.id VALUES (?, ?, 'PLANNED')

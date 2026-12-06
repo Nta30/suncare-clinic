@@ -21,5 +21,8 @@ public record WorkAssignmentResponse(
         String startsAt,
         String endsAt,
         Integer capacity,
-        String version
+        String version,
+        String status,
+        Long replacesAssignmentId,
+        String cancelReason
 ) { }

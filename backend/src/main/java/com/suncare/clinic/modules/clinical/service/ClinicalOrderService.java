@@ -59,7 +59,8 @@ public class ClinicalOrderService {
     private void readable(CurrentAccountResponse account,long encounterId) {
         Long appointmentId=encounters.appointmentId(encounterId);
         if(!account.roles().contains("DOCTOR") || account.staffId()==null || appointmentId==null) throw notFound();
-        if(encounters.lockAppointment(appointmentId,account.staffId())==null) throw notFound();
+        var appointment=encounters.lockAppointment(appointmentId,account.staffId());
+        if(appointment==null || !"ONSITE".equals(appointment.visitMode())) throw notFound();
         encounters.lockStatus(encounterId);
     }
 
@@ -69,7 +70,7 @@ public class ClinicalOrderService {
         Long appointmentId=encounters.appointmentId(encounterId);
         if (!account.roles().contains("DOCTOR") || account.staffId()==null || appointmentId==null) throw notFound();
         var appointment=encounters.lockAppointment(appointmentId,account.staffId());
-        if (appointment==null) throw notFound();
+        if (appointment==null || !"ONSITE".equals(appointment.visitMode())) throw notFound();
         String state=encounters.lockStatus(encounterId);
         if (key==null || !key.matches("[A-Za-z0-9_-]{1,100}"))
             throw new ApiException(HttpStatus.BAD_REQUEST,"INVALID_IDEMPOTENCY_KEY","Khóa yêu cầu không hợp lệ.");
@@ -86,9 +87,6 @@ public class ClinicalOrderService {
         }
         if (!"BOOKED".equals(appointment.status()) || !List.of("IN_PROGRESS","WAITING_CLS").contains(state))
             throw conflict("ENCOUNTER_NOT_IN_PROGRESS","Chỉ lập chỉ định sau khi bắt đầu khám và trước khi hoàn tất.");
-        boolean online = "ONLINE".equals(appointment.visitMode());
-        if (online && !invoices.hasPaidHoldExamination(encounterId))
-            throw conflict("ONLINE_EXAMINATION_NOT_PAID", "Cần xác minh phí khám online trước khi lập chỉ định.");
         var service=catalog.lockService(request.serviceId());
         if (service==null || !service.isActive() || !"CLS".equals(service.serviceType()))
             throw conflict("CLINICAL_SERVICE_UNAVAILABLE","Dịch vụ CLS không tồn tại hoặc đã ngừng hoạt động.");
@@ -109,7 +107,7 @@ public class ClinicalOrderService {
             if (facilityName.isBlank() || facilityName.length()>200 || facilityAddress.isBlank() || facilityAddress.length()>500)
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"BILLING_FACILITY_NOT_CONFIGURED","Chưa cấu hình tên và địa chỉ cơ sở để lập hóa đơn.");
             var source=invoices.source(encounterId);
-            boolean examination=online || invoices.hasExamination(encounterId);
+            boolean examination=invoices.hasExamination(encounterId);
             var draftSource=new InvoiceRepository.Source(source.patientId(),source.priceId(),source.serviceId(),
                     examination ? BigDecimal.ZERO : source.amount(),source.patientName(),source.patientAddress(),source.serviceName(),source.serviceType());
             invoiceId=invoices.insertDraft(encounterId,account.accountId(),draftSource,facilityName,facilityAddress);

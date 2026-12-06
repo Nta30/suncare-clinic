@@ -29,9 +29,12 @@ public class ClinicalOrderCancellationService {
     private String lockOwner(CurrentAccountResponse account,long encounterId) {
         if(account.staffId()==null || !account.roles().contains("DOCTOR")
                 || !encounters.activeDoctor(account.accountId(),account.staffId())) throw notFound();
-        Long appointment=encounters.appointmentId(encounterId);
-        if(appointment==null || encounters.lockAppointment(appointment,account.staffId())==null) throw notFound();
-        return encounters.lockStatus(encounterId);
+        Long appointmentId=encounters.appointmentId(encounterId);
+        if(appointmentId==null) throw notFound();
+        var appointment=encounters.lockAppointment(appointmentId,account.staffId());
+        if(appointment==null || !"ONSITE".equals(appointment.visitMode())) throw notFound();
+        String state=encounters.lockStatus(encounterId);
+        return "BOOKED".equals(appointment.status()) ? state : "READ_ONLY";
     }
 
     @Transactional
@@ -64,8 +67,13 @@ public class ClinicalOrderCancellationService {
         if(order.started() || !List.of("PENDING_PAYMENT","READY","QUEUED").contains(order.status()) || orders.hasWork(orderId))
             throw conflict("CLINICAL_ORDER_NOT_CANCELLABLE","Chỉ được hủy chỉ định trước khi Lab tiếp nhận.");
         Long invoice=orders.invoice(orderId);
-        if(invoice==null || !List.of("DRAFT","ISSUED").contains(orders.lockInvoice(invoice)))
+        if(invoice==null || !List.of("DRAFT","ISSUED").contains(orders.lockInvoice(invoice))
+                || !orders.validLine(orderId,encounterId,invoice))
             throw conflict("CLINICAL_INVOICE_INVALID","Không tìm thấy hóa đơn hợp lệ của chỉ định.");
+        if(orders.hasPayments(orderId))
+            throw conflict("CLINICAL_ORDER_ALREADY_PAID","Không được chủ động hủy chỉ định đã thu tiền, kể cả đã thu một phần.");
+        if(!"PENDING_PAYMENT".equals(order.status()))
+            throw conflict("CLINICAL_ORDER_NOT_CANCELLABLE","Chỉ được hủy chỉ định chưa thu tiền và chưa bắt đầu.");
         orders.cancel(orderId,account.accountId(),order.status(),request.reason(),request.note().strip());
         orders.receipt(account.accountId(),key,hash,orderId);
         return orders.detail(orderId,false);

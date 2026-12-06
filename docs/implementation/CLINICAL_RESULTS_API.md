@@ -1,5 +1,9 @@
 # API kết quả CLS — P27, P28.a và ảnh P40.a
 
+## Hợp đồng đích R01 so với API hiện tại
+
+Các endpoint kết quả/ảnh/review giữ quyền và bất biến. Tài liệu dưới đây ghi baseline đã có code; phần hủy/expiry đã cập nhật backend theo R02.d; UI còn ở R02.c. Chỉ bác sĩ phụ trách hủy CLS chưa thu bất kỳ tiền nào, chưa bắt đầu và trước tiếp nhận; sau thu mọi tài khoản bị chặn chủ động hủy. SYSTEM hủy hết 10 ngày từ fully_paid_at nếu chưa bắt đầu, không hoàn tiền. Expiry không tạo RefundRequest hoặc sửa dòng đã trả; scheduler vẫn opt-in, chưa bật DB chính. InvoiceLine đã thu hết hạn giữ nguyên và hiển thị CLS hết hạn/hủy theo F02 đã chốt, MoMo ngoại lệ theo F03 đã chốt tại docs01. Backend hủy/expiry đã sửa ở R02.d; UI/browser ở R02.c và MoMo ở R03 còn riêng. Không thay API JSON unrelated hoặc quyền đọc ảnh/EMR.
+
 API dùng Bearer token hiện có. Các API `/api/lab` chỉ cho LAB_STAFF đang hoạt động, đúng `ClinicalQueueEntry.accepted_by` và `roomId`. Bác sĩ phụ trách Encounter không tự có quyền nhập kết quả Lab. Các API bác sĩ chỉ đọc PUBLISHED/review được mô tả riêng tại P28.a bên dưới. Chưa đăng nhập trả401, sai role trả403, ngoài phạm vi trả404.
 
 ## Endpoint
@@ -295,110 +299,41 @@ Hộp **Hoàn tất lượt khám** đọc song song clinical, billing-summary, 
 
 Không thêm API, thay hợp đồng Backend, schema, nghiệp vụ Lab hoặc quy trình đính chính. Kiểm thử browser qua preview dist thật/API8081 trên SuncareClinicMigrationTest; bằng chứng và giới hạn ghi tại PROGRESS.md.
 
-## P29.a — Bác sĩ hủy CLS trước Lab tiếp nhận
+## P29.a — hợp đồng hủy CLS trực tiếp sau R02.d
 
-- `GET /api/doctor/encounters/{encounterId}/clinical-orders/{orderId}/cancellation`: đọc trạng thái, rowversion Base64 và yêu cầu hoàn hiện có. Chỉ bác sĩ đang hoạt động phụ trách Encounter; sai liên kết/quyền sở hữu trả404.
-- `POST /api/doctor/encounters/{encounterId}/clinical-orders/{orderId}/cancel`: cùng quyền, bắt buộc `Idempotency-Key` (1–100 ký tự chữ/số/gạch dưới/gạch ngang). Body ví dụ, thay `version` bằng giá trị GET thực tế:
+- `GET /api/doctor/encounters/{encounterId}/clinical-orders/{orderId}/cancellation`: đọc status/version/reason/note, chỉ bác sĩ đang hoạt động phụ trách lượt khám ONSITE; sai liên kết/chủ sở hữu trả404. Không đọc hoặc trả dữ liệu hoàn tiền.
+- `POST /api/doctor/encounters/{encounterId}/clinical-orders/{orderId}/cancel`: cùng quyền; header `Idempotency-Key` từ1–100 ký tự chữ/số/gạch dưới/gạch ngang. Body:
 
 ```json
 {"version":"AAAAAAAAAAA=","reason":"CLINICAL_DECISION","note":"Không còn cần thực hiện xét nghiệm theo đánh giá chuyên môn."}
 ```
 
-`reason` chỉ nhận CLINICAL_DECISION hoặc PATIENT_REQUEST; note bắt buộc, tối đa1000 ký tự. EXPIRED dành cho hệ thống ở bước sau. Encounter phải IN_PROGRESS/WAITING_CLS, Order phải PENDING_PAYMENT/READY/QUEUED, chưa started_at, chưa có ResultVersion hoặc queue đã ACCEPTED/STARTED/DONE. Không tự thay hạn hoặc hoàn tất Encounter.
+`reason` chỉ CLINICAL_DECISION/PATIENT_REQUEST, note bắt buộc tối đa1000 ký tự. Không nhận EXPIRED hoặc actor SYSTEM từ client. Lệnh mới yêu cầu Encounter IN_PROGRESS/WAITING_CLS, Appointment BOOKED, Order PENDING_PAYMENT/chưa started_at/chưa có ResultVersion hoặc queue ACCEPTED/STARTED/DONE, dòng CLS ACTIVE thuộc invoice DRAFT/ISSUED của đúng Encounter. Có bất kỳ Allocation lịch sử hoặc fully_paid_at thì cấm chủ động hủy, kể cả partial hoặc đã hoàn trong quá khứ; không dùng net allocation bằng0 để mở lại quyền hủy.
 
-Response200 có dạng:
-
-```json
-{"orderId":123,"status":"CANCELLED","version":"AAAAAAAAAAE=","reason":"CLINICAL_DECISION","note":"Không còn cần thực hiện xét nghiệm theo đánh giá chuyên môn.","refundRequests":[{"id":45,"allocationId":67,"amount":150000,"status":"REQUESTED"}],"replayed":false}
-```
-
-Số ID/version/số tiền trong ví dụ chỉ minh họa. Chưa thu tiền trả refundRequests rỗng. Retry cùng key/body/actor trả replayed=true, không thêm event/request. Key khác nội dung trả409 IDEMPOTENCY_CONFLICT; bản cũ trả409 CLINICAL_ORDER_VERSION_CONFLICT; đã tiếp nhận/bắt đầu trả409 CLINICAL_ORDER_NOT_CANCELLABLE. Input sai400, sai role403/chưa đăng nhập401 theo lớp bảo mật.
-
-Transaction khóa Appointment→Encounter→Order→command→Invoice, dùng chung khóa Encounter với Lab và thu tiền. Hủy Order/queue WAITING/InvoiceLine, tạo RefundRequest theo từng allocation, event/audit/receipt cùng commit. Số tiền tạo mới = allocation.amount trừ tổng số tiền đã được yêu cầu hoàn cho allocation đó, kể cả các request đang chờ; không trừ Refund thực chi lần nữa. Idempotency key request hoàn ổn định theo Order+allocation và unique DB bảo vệ retry. Không ghi Refund thực chi.
-
-Giữ nguyên amount/snapshot trên cả dòng DRAFT và ISSUED, tổng gốc Invoice; chỉ net charge của dòng CANCELLED bằng0. Hóa đơn nháp vẫn phát hành được các dòng còn lại với kiểm tra liên kết Order đã hủy. Cập nhật rowversion Invoice khi hủy để request phát hành dùng bản cũ phải tải lại. Không migration, job hết hạn, UI hủy hoặc chi hoàn trong P29.a.
-
-## P29.b — Job hết hạn CLS
-
-Không thêm endpoint công khai hoặc cho phép bác sĩ gửi EXPIRED. `ClinicalOrderExpiryService.refresh()` lấy tối đa100 Order theo expires_at/id, xử lý từng transaction riêng bằng `expireOne(orderId)`. Kết quả batch gồm candidates/expired/skipped/failed; lỗi từng Order chỉ ghi ID và loại lỗi, không ghi nội dung y khoa. Nếu dữ liệu tài chính không có dòng CLS ACTIVE trên Invoice ISSUED đúng Encounter, transaction thất bại để vận hành kiểm tra, không tự sửa dữ liệu bất nhất.
-
-Điều kiện trước/sau khóa: fully_paid_at có, started_at NULL, expires_at<=giờ UTC SQL Server, trạng thái READY/QUEUED/ACCEPTED, không ResultVersion/queue STARTED hoặc DONE. Khóa Encounter→Order→Invoice đồng bộ với START/thu tiền. Đã bắt đầu trong hạn thì job bỏ qua, tiếp tục nhập kết quả sau hạn. Candidate đã thay đổi được kiểm lại và bỏ qua; hai worker không tạo hai lần hủy/hoàn.
-
-Hủy tự động ghi Order CANCELLED + cancel_reason EXPIRED, queue WAITING/ACCEPTED→EXPIRED, InvoiceLine CANCELLED + ORDER_EXPIRED, actor NULL/SYSTEM cho event/audit và RefundRequest.requested_by NULL. Tái sử dụng refund theo allocation của P29.a, cùng khóa và unique key Order+allocation. Không ghi Refund thực chi, không đổi số tiền gốc/paid/deadline, không tự hoàn tất Encounter hoặc Appointment.
-
-Cấu hình chạy tự động:
-
-```properties
-suncare.clinical.expiry-enabled=${SUNCARE_CLS_EXPIRY_ENABLED:false}
-# Tùy chọn, mặc định đều 60000 ms:
-suncare.clinical.expiry-initial-delay-ms=60000
-suncare.clinical.expiry-delay-ms=60000
-```
-
-Mặc định tắt để source reload không tự chạy trên main. Khi vận hành chủ động bật biến môi trường `SUNCARE_CLS_EXPIRY_ENABLED=true` cho tiến trình API đúng database rồi khởi động lại; Flyway vẫn phải false. Không cần profile migrationmain. Mỗi lượt tối đa100 và chạy lại sau60 giây; các dòng lỗi còn nguyên để kiểm tra và retry, không xóa lịch sử hoặc tạo trạng thái mới. Chưa bật job trên database chính trong phiên triển khai; kiểm thử SQL thật và giới hạn ghi ở PROGRESS.md.
-
-## P29.c — Giao diện bác sĩ hủy CLS
-
-Danh sách CLS trong màn khám hiện có hiển thị **Hủy chỉ định** khi Encounter cho phép ghi và Order PENDING_PAYMENT/READY/QUEUED; Order CANCELLED có **Thông tin hủy** chỉ đọc. Không mở hủy cho ACCEPTED/IN_PROGRESS/COMPLETED. Không thay đổi API hoặc quyền Backend.
-
-Dialog lấy GET cancellation trước khi cho xác nhận, dùng đúng rowversion mới. Bác sĩ chọn PATIENT_REQUEST/CLINICAL_DECISION, ghi note bắt buộc/max1000 và xác nhận đúng chỉ định. Không có lựa chọn EXPIRED thủ công. Khi đang soạn chỉ định mới hoặc review, cần xử lý nội dung đang soạn trước khi hủy. Dialog native theo motion/reduced-motion hiện có, giữ focus/keyboard và khóa khung khám/tab/footer/quay lại trong lúc đang kiểm tra/xử lý.
-
-POST thành công chỉ báo đã hủy khi đọc được đúng Order CANCELLED. Mọi lỗi ghi đều thử đọc lại dữ liệu;409 làm mới phiên bản/trạng thái và bỏ tick xác nhận,403/404 hoặc Encounter không còn cho phép ghi thì chặn ghi mới. Nếu mất phản hồi/5xx chưa xác minh, giữ nguyên key/body/note/lý do, khóa ô nhập/đóng/Escape và cho kiểm tra trạng thái hoặc retry nguyên yêu cầu. Quyền thay đổi ở lần retry không tự xóa command còn chưa rõ kết quả. GET thấy CANCELLED thì hiển thị lý do/note/request thực tế trên máy chủ, kể cả hủy bởi nguồn khác; không khẳng định đó là thành công của nội dung cũ.
-
-Sau xác minh làm mới danh sách/tổng CLS và viện phí; checklist hoàn tất đọc lại khi mở. Khi mở lại hoặc reload, thông tin hủy đọc từ API, không lưu dữ liệu y khoa hoặc command vào localStorage. Hiển thị số tiền/trạng thái từng RefundRequest; REQUESTED là yêu cầu hoàn, không phải đã chi tiền. Không có nút chi hoàn hoặc sửa chỉ định đã hủy. Bằng chứng browser, ảnh và giới hạn được ghi trong PROGRESS.md.
-
-## P30.b — API thu ngân ghi nhận hoàn CASH
-
-Phạm vi: nguồn hóa đơn trực tiếp ONSITE hiện có ở P21/P29. Chưa mở ghi nhận nguồn HOLD/ONLINE của P31–P35, chuyển khoản, upload hoặc tự hoàn MoMo. Các endpoint yêu cầu tài khoản/Staff hoạt động, role CASHIER và quyền REFUND_PROCESS hiện hành; SYSTEM_ADMIN có permission này nhưng không có CASHIER vẫn bị403 tại service. Kiểm lại trước replay, không chỉ ẩn nút UI.
-
-| Method | URL / body | Kết quả |
-|---|---|---|
-| GET | `/api/cashier/refund-requests?search=&status=ALL&page=1&pageSize=10` | items summary, page/pageSize/totalElements/totalPages. Status ALL/REQUESTED/PROCESSING/COMPLETED, search tối đa100, page>=1, pageSize1–50. Tìm mã yêu cầu/hóa đơn/bệnh nhân hoặc tên. |
-| GET | `/api/cashier/refund-requests/{id}` | `{request,refunds,replayed:false}`; thông tin định danh tài chính và lịch sử chi, không nội dung bệnh án. |
-| POST | `/api/cashier/refund-requests/{id}/start`, `{version}` | REQUESTED→PROCESSING, không chi/duyệt. Trả detail và version mới; retry đúng key trả replayed=true. PROCESSING hiện có không tạo thêm audit bắt đầu. |
-| POST | `/api/cashier/refund-requests/{id}/refunds` | Ghi khoản CASH đã giao thực tế, trả `{refund,detail,replayed}`. Bắt buộc PROCESSING, version và Idempotency-Key. |
-
-Hai POST bắt buộc `Idempotency-Key`1–100 ký tự chữ/số/gạch ngang/gạch dưới, dùng key mới cho mỗi khoản chi mới và giữ nguyên key/body khi retry. Version Base64 của rowversion8 bytes lấy từ GET/start hoặc response ghi trước. Body ghi ví dụ, các ID/version/mã/số tiền chỉ minh họa:
+Response200:
 
 ```json
-{
-  "version": "AAAAAAAAAAA=",
-  "amount": 50000,
-  "method": "CASH",
-  "externalReference": "PHIEU-HOAN-001-DA-KY-NHAN",
-  "paidConfirmed": true
-}
+{"orderId":123,"status":"CANCELLED","version":"AAAAAAAAAAE=","reason":"CLINICAL_DECISION","note":"Không còn cần thực hiện xét nghiệm theo đánh giá chuyên môn.","replayed":false}
 ```
 
-amount là số nguyên VND dương decimal(19,0), không dùng double; externalReference là mã biên nhận có ký nhận, trim1–150 ký tự; paidConfirmed phải true. Không gửi evidenceFileId hoặc field ngoài DTO, kể cả null. Backend từ chối MANUAL_TRANSFER/thiếu xác nhận/reference, không tạo Refund khi validation thất bại. API là ghi nhận thủ công theo xác nhận thu ngân, không tự kiểm chứng giao tiền vật lý.
+`refundRequests` và DTO con đã loại khỏi hợp đồng; không thay bằng workflow ngoại lệ. Cùng key/body/actor trả replayed=true, không thêm event hoặc ghi tiền; replay vẫn kiểm quyền/chủ sở hữu hiện hành và có thể đọc lại lệnh lịch sử thành công. Khác payload/key actor409 IDEMPOTENCY_CONFLICT; stale version409 CLINICAL_ORDER_VERSION_CONFLICT; đã thu tiền409 CLINICAL_ORDER_ALREADY_PAID; không đúng trạng thái/trước tiếp nhận409 CLINICAL_ORDER_NOT_CANCELLABLE. Trạng thái/version kiểm trước tiền nên tranh chấp có thể trả lỗi stale/state thay vì ALREADY_PAID; mọi trường hợp đều không ghi hủy. Sai input400, role403, chưa đăng nhập401.
 
-Các trường chính của response ghi200 (trích, request thực tế còn có mã nguồn/định danh tài chính, history trong detail):
+Khóa Appointment→Encounter→Order/queue/result→command→Invoice/Line/Allocation; thu CASH/MoMo dùng cùng khóa nguồn Encounter nên sau chờ phải kiểm lại phiên bản/tiền. Hủy Order và dòng chưa thu cùng transaction, giữ amount/snapshot/tổng gốc invoice; cập nhật metadata hủy/event/audit/receipt. Invoice nháp còn dòng được phát hành theo hợp đồng hiện có. Không tạo RefundRequest/Refund, không sửa hoặc xóa chứng từ tiền lịch sử.
 
-```json
-{
-  "refund": {
-    "id": 123,
-    "code": "RF...",
-    "requestId": 45,
-    "amount": 50000,
-    "method": "CASH",
-    "externalReference": "PHIEU-HOAN-001-DA-KY-NHAN",
-    "refundedAt": "2026-11-30T05:00:00.000Z",
-    "processedBy": 67,
-    "processedByName": "Thu ngân demo"
-  },
-  "detail": {
-    "request": {"id":45,"status":"PROCESSING","version":"AAAAAAAAAAE=","amount":150000,"refundedAmount":50000,"remainingAmount":100000},
-    "replayed": false
-  },
-  "replayed": false
-}
-```
+## P29.b — expiry theo F02 sau R02.d
 
-Summary đầy đủ gồm id/code/status/version/reason/amount/refundedAmount/remainingAmount, paymentId/paymentCode/paymentAmount, invoiceId/invoiceCode, patientCode/patientName, allocationId. Refund history chỉ đọc gồm id/code/requestId/amount/method/externalReference/refundedAt/processedBy/processedByName. Tiền serialized từ BigDecimal; frontend P30.c phải giữ số nguyên nguồn JSON thành chuỗi/BigInt, không làm tròn qua Number cho decimal19.
+Không có endpoint công khai hoặc quyền người dùng giả lập SYSTEM. Batch chọn Order ONSITE READY/QUEUED/ACCEPTED, fully_paid_at có giá trị, started_at NULL, stored expires_at <= thời gian SQL Server. Sau khóa Encounter→Order, kiểm lại thời gian/trạng thái/không result hoặc queue STARTED/DONE và dòng CLS ACTIVE của invoice ISSUED đúng Encounter. Dùng expires_at đã lưu (mới10 ngày, legacy giữ hạn cũ), không tính lại/gia hạn hoặc sửa snapshot khi chạy job.
 
-Ghi từng phần giữ PROCESSING, đủ request.amount mới COMPLETED; không sửa Refund cũ. Khóa Appointment→Encounter→Orders→Invoice→Payment→allocations→requests/refunds nguồn để tương thích thu/hủy. Kiểm tổng request reservation/Refund theo Payment và allocation, dòng LINE_CANCELLED phải đúng nguồn và đã CANCELLED; yêu cầu không allocation chỉ dùng phần Payment chưa phân bổ. Dữ liệu bất nhất dừng409 để đối soát, không tự sửa amount/trạng thái nguồn. Không đổi InvoiceLine/snapshot/Order/Encounter/Appointment, kể cả Encounter đã COMPLETED.
+Trong transaction chỉ chuyển Order CANCELLED/reason EXPIRED, đóng queue WAITING/ACCEPTED thành EXPIRED và ghi event/audit SYSTEM. **Không UPDATE Invoice/InvoiceLine/Payment/Allocation**, giữ cả version/snapshot/số tiền và dòng đã thanh toán ACTIVE; không tạo RefundRequest/Refund. Bắt đầu trong hạn không bị hủy khi job chạy sau hạn. Job lặp và hai worker không nhân hủy/event; lỗi một Order rollback riêng và batch tiếp tục Order khác. Completion chấp nhận Order hủy hợp lệ theo F04, vẫn cần FINAL/hết nợ/không đơn DRAFT và review hiện hành cho CLS còn lại.
 
-Lỗi400: input/JSON/key/version sai, kênh/file chưa mở.401: chưa đăng nhập/khóa tài khoản.403 REFUND_ACCESS_DENIED: không đủ CASHIER + quyền hoặc Staff inactive (filter có thể trả ACCESS_DENIED trước service).404 REFUND_REQUEST_NOT_FOUND. Các409: REFUND_VERSION_CONFLICT, REFUND_NOT_PROCESSING, REFUND_REQUEST_COMPLETED, REFUND_EXCEEDS_REMAINING, REFUND_EXCEEDS_PAYMENT, REFUND_SOURCE_INVALID/UNSUPPORTED, IDEMPOTENCY_CONFLICT. Mã biên nhận đã dùng trong cùng request trả REFUND_REFERENCE_USED, yêu cầu kiểm tra khoản đã ghi; không áp unique mã toàn cơ sở/Payment. Command lock bận có thể503 INVOICE_BUSY.
+`ClinicalOrderExpiryJob` giữ cấu hình opt-in `suncare.clinical.expiry-enabled`, mặc định false; kỳ chạy/initial delay mặc định60000ms. R02.d không bật scheduler hoặc ghi DB chính. SQL IT gọi đúng Job/BatchService trực tiếp trên DB thử với scheduler nền tắt; default tests kiểm đăng ký lịch khi opt-in. Việc bật vận hành thuộc kiểm chứng/cấu hình môi trường ở bước sau, không suy rằng đã chạy job DB chính.
 
-Refund + request status/version + audit + CommandReceipt cùng transaction; lỗi rollback toàn bộ. Cùng key/actor/body trả đúng Refund đã ghi, dù request về sau đã chi thêm/COMPLETED; detail kèm trạng thái hiện tại. Khác actor/body409. Khi mất phản hồi, GET lịch sử để đối chiếu hoặc retry nguyên key/body; không giao tiền lần nữa. UI P30.c ở menu Hoàn tiền cho CASHIER + REFUND_PROCESS, lưu command đang cần xác minh trong sessionStorage theo tài khoản và khôi phục sau reload. Form chỉ CASH, số tiền từng phần, mã biên nhận và xác nhận đã chi; COMPLETED chỉ xem lịch sử. Kết quả kiểm SQL Server/rollback/cạnh tranh/browser và giới hạn ghi tại PROGRESS.md.
+## P29.c — UI sau R02.c
+
+Web không còn đọc/hiển thị refundRequests hoặc lời hứa hoàn tiền. Nút hủy chỉ gợi ý cho PENDING_PAYMENT, dòng ACTIVE, invoice DRAFT/ISSUED, NOT_DUE/UNPAID, paidAmount=0 và chưa fullyPaidAt. Modal đọc lại Order/dòng thu và version từ API; API vẫn kiểm mọi allocation lịch sử, quyền bác sĩ phụ trách và trạng thái dưới khóa. Mất phản hồi giữ cùng idempotency key để kiểm tra/thử lại; lỗi ALREADY_PAID chặn gửi mới và tải lại dữ liệu thật. READY/QUEUED/ACCEPTED/đã thu một phần không có nút chủ động hủy.
+
+Danh sách Order CANCELLED đọc lý do từ GET cancellation để hiển thị “Đã hủy do hết hạn” khi reason EXPIRED; không tự suy trạng thái từ thời gian trình duyệt. Tổng CLS chỉ loại dòng thu CANCELLED, vẫn giữ tiền của Order đã hủy có dòng ACTIVE. Hiển thị10 ngày cho hạn mới, hoãn không gia hạn và thời điểm cụ thể từ API, không sửa hạn legacy. Checklist Complete giữ FINAL/hết phải thu/review hoặc hủy hợp lệ/no đơn DRAFT, backend kiểm lại khi gửi. Kết quả kiểm chứng Web nằm ở mục R02.c trong PROGRESS.md; các module online/refund ngoài workspace này vẫn chờ R03/R06.
+
+## P30 — OUT_OF_SCOPE: hoàn tiền
+
+R07.c.2 đã gỡ CashRefundController, các DTO CashRefund, CashRefundService/Repository và matcher quyền; UI CashierRefunds đã gỡ ở R06.a. Không còn API liệt kê, bắt đầu hoặc ghi nhận hoàn tiền; không triển khai API thay thế. Dữ liệu Refund/RefundRequest và các truy vấn đọc khoản hoàn thực tế trong số dư/CLS/hoàn tất khám vẫn được giữ để bảo toàn tính đúng của lịch sử, chờ phương án retention và contract migration R07.b. Không bỏ khoản đã chi khỏi phép tính tài chính chỉ vì workflow mới không có hoàn tiền.

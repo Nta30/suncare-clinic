@@ -122,7 +122,6 @@ fun OnsiteSearchScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 StatusBadge(label = "Khám trực tiếp", tone = BadgeTone.Warning)
-                StatusBadge(label = "Khám trực tuyến · Sắp mở", tone = BadgeTone.Neutral)
             }
         }
 
@@ -451,7 +450,7 @@ fun OnsiteSearchScreen(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Lưu ý: Lịch khám trực tiếp sau khi đặt không hỗ trợ tự đổi hoặc hủy trực tuyến.",
+                        text = "Lưu ý: Lịch khám trực tiếp sau khi đặt không hỗ trợ tự đổi hoặc hủy lịch.",
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.muted,
                     )

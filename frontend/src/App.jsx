@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faHeartPulse, faCalendarCheck, faClipboard, faMoneyBill, faGear, faRightFromBracket } from '@fortawesome/free-solid-svg-icons'
 import AccountForm from './features/account/AccountForm'
 import PersonalProfile from './features/account/PersonalProfile'
+import ChangePassword from './features/account/ChangePassword'
 import StaffManagement from './features/account/StaffManagement'
 import OrganizationManagement from './features/organization/OrganizationManagement'
 import RoomManagement from './features/organization/RoomManagement'
@@ -10,13 +11,18 @@ import ClinicalServiceManagement from './features/clinical/ClinicalServiceManage
 import SchedulingCatalogManagement from './features/scheduling/SchedulingCatalogManagement'
 import clinicReception from './assets/clinic-reception-illustration.jpg'
 import { clearToken, getCurrentAccount, getToken, login, logout, registerPatient, saveToken } from './services/accountApi'
-import { readOnlineBooking } from './features/appointment/onlineBookingSession'
 
 const DepartmentScheduleManagement = lazy(() => import('./features/scheduling/DepartmentScheduleManagement'))
 const StaffAssignments = lazy(() => import('./features/organization/StaffAssignments'))
 const OnsiteAppointmentSearch = lazy(() => import('./features/appointment/OnsiteAppointmentSearch'))
-const OnlineAppointmentBooking = lazy(() => import('./features/appointment/OnlineAppointmentBooking'))
 const AppointmentSchedule = lazy(() => import('./features/appointment/AppointmentSchedule'))
+const PatientMedicalRecords = lazy(() => import('./features/medicalrecord/PatientMedicalRecords'))
+const PatientDashboard = lazy(() => import('./features/medicalrecord/PatientDashboard'))
+const HeadDashboard = lazy(() => import('./features/reporting/HeadDashboard'))
+const CashierDashboard = lazy(() => import('./features/reporting/CashierDashboard'))
+const LabDashboard = lazy(() => import('./features/reporting/LabDashboard'))
+const DoctorDashboard = lazy(() => import('./features/reporting/DoctorDashboard'))
+const AdminDashboard = lazy(() => import('./features/reporting/AdminDashboard'))
 const LabTimetable = lazy(() => import('./features/clinical/LabTimetable'))
 const DoctorTimetable = lazy(() => import('./features/appointment/DoctorTimetable'))
 const DoctorEncounters = lazy(() => import('./features/encounter/DoctorEncounters'))
@@ -24,7 +30,6 @@ const AllergenManagement = lazy(() => import('./features/encounter/AllergenManag
 const DrugManagement = lazy(() => import('./features/prescription/DrugManagement'))
 const LabWorkspace = lazy(() => import('./features/clinical/LabWorkspace'))
 const CashierPayments = lazy(() => import('./features/billing/CashierPayments'))
-const CashierRefunds = lazy(() => import('./features/billing/CashierRefunds'))
 
 const roleLabels = {
   PATIENT: 'Bệnh nhân', DOCTOR: 'Bác sĩ', LAB_STAFF: 'Nhân viên cận lâm sàng',
@@ -39,17 +44,31 @@ const plannedLinks = [
   { title: 'Quản trị', icon: faGear, roles: ['SYSTEM_ADMIN'] },
 ]
 
+function selectedClinicalPortal(account) {
+  try { return sessionStorage.getItem(`suncare.portal.${account.accountId}`) === 'doctor' ? 'doctor' : 'head' } catch { return 'head' }
+}
+
 function signedInMode(account) {
-  if (account.roles.includes('PATIENT') && readOnlineBooking(account.accountId)) return 'online-booking'
-  if (account.roles.includes('LAB_STAFF')) return 'lab-workspace'
+  if (account.roles.includes('SYSTEM_ADMIN')) return 'admin-dashboard'
+  if (account.roles.includes('PATIENT') && window.location.hash.startsWith('#medical-records')) return 'patient-medical-records'
+  if (account.roles.includes('PATIENT')) return 'patient-dashboard'
+  if (account.roles.includes('LAB_STAFF')) return 'lab-dashboard'
+  if (account.roles.includes('DEPARTMENT_HEAD') && selectedClinicalPortal(account) === 'head') return 'head-dashboard'
+  if (account.roles.includes('DOCTOR')) return 'doctor-dashboard'
+  if (account.roles.includes('CASHIER')) return 'cashier-dashboard'
   return 'home'
 }
 
 function App() {
   const [mode, setMode] = useState('home')
+  const [doctorEntry, setDoctorEntry] = useState(null)
+  const [labEntry, setLabEntry] = useState(null)
+  const [cashierEntry, setCashierEntry] = useState(null)
+  const [headEntry, setHeadEntry] = useState(null)
   const [account, setAccount] = useState(null)
   const [authState, setAuthState] = useState(getToken() ? 'loading' : 'guest')
   const [authError, setAuthError] = useState('')
+  const [passwordChanged, setPasswordChanged] = useState(false)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [authClosing, setAuthClosing] = useState(false)
@@ -85,6 +104,12 @@ function App() {
     return () => { active = false }
   }, [])
 
+  useEffect(() => {
+    if (authState === 'signedIn' && mode !== 'patient-medical-records' && window.location.hash.startsWith('#medical-records')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+  }, [mode, authState])
+
   async function handleLogin(credentials) {
     const result = await login(credentials)
     const current = await getCurrentAccount(result.accessToken)
@@ -92,6 +117,9 @@ function App() {
     setAuthClosing(true)
     await new Promise((resolve) => window.setTimeout(resolve, 180))
     setAccount(current)
+    setDoctorEntry(null)
+    setLabEntry(null)
+    setCashierEntry(null)
     setMode(signedInMode(current))
     setAuthState('signedIn')
     setAuthError('')
@@ -159,6 +187,7 @@ function App() {
   }
 
   const handleSessionExpired = useCallback((message = 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.') => {
+    setPasswordChanged(false)
     clearToken()
     setAccount(null)
     setAuthState('guest')
@@ -166,10 +195,16 @@ function App() {
     setAuthError(message)
   }, [])
 
+  function chooseClinicalPortal(portal, entry = null) {
+    try { sessionStorage.setItem(`suncare.portal.${account.accountId}`, portal) } catch { /* Navigation remains available without storage. */ }
+    setHeadEntry(entry)
+    setMode(portal === 'head' ? 'head-dashboard' : 'doctor-dashboard')
+  }
+
   const availableLinks = plannedLinks.filter((link) => account?.roles.some((role) => link.roles.includes(role)))
 
   return (
-      <div className={`flex flex-col bg-clinical-canvas text-clinical-ink ${authState === 'signedIn' && mode === 'onsite-search' ? 'min-h-svh xl:h-svh xl:overflow-hidden' : 'min-h-svh'}`}>
+      <div className={`flex flex-col bg-clinical-canvas text-clinical-ink ${authState === 'signedIn' && ['onsite-search', 'department-schedule'].includes(mode) ? 'min-h-svh xl:h-svh xl:overflow-hidden' : 'min-h-svh'}`}>
       <header className="shrink-0 border-b border-suncare-200 bg-suncare-50">
         <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-8 lg:px-14">
           <div className="flex items-center gap-3 text-suncare-900">
@@ -179,7 +214,18 @@ function App() {
           <nav className="flex w-full flex-wrap items-center gap-1 text-sm font-semibold sm:w-auto sm:gap-3" aria-label="Điều hướng tài khoản">
             <button onClick={() => changeMode('home')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Giới thiệu</button>
             {authState === 'signedIn' ? <>
+              {account?.roles.includes('DEPARTMENT_HEAD') && <>
+                <button onClick={() => chooseClinicalPortal('head')} aria-current={mode === 'head-dashboard' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'head-dashboard' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Dashboard trưởng khoa</button>
+                {account.roles.includes('DOCTOR') && <label className='flex items-center gap-2 text-xs'>Portal<select aria-label='Portal đang sử dụng' value={selectedClinicalPortal(account)} onChange={event => chooseClinicalPortal(event.target.value)} className='min-h-11 rounded-lg border border-clinical-border-strong bg-white px-2'><option value='head'>Trưởng khoa</option><option value='doctor'>Bác sĩ</option></select></label>}
+              </>}
+              {account?.roles.includes('CASHIER') && <button onClick={() => setMode('cashier-dashboard')} aria-current={mode === 'cashier-dashboard' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'cashier-dashboard' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Dashboard thu ngân</button>}
+              {account?.roles.includes('LAB_STAFF') && <button onClick={() => setMode('lab-dashboard')} aria-current={mode === 'lab-dashboard' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'lab-dashboard' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Dashboard LAB</button>}
+              {account?.roles.includes('DOCTOR') && <button onClick={() => chooseClinicalPortal('doctor')} aria-current={mode === 'doctor-dashboard' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'doctor-dashboard' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Dashboard bác sĩ</button>}
               <button onClick={() => setMode('account')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Tài khoản</button>
+              {account?.roles.includes('PATIENT') &&
+                <button onClick={() => setMode('patient-dashboard')} aria-current={mode === 'patient-dashboard' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'patient-dashboard' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Trang chủ</button>}
+              {account?.roles.includes('SYSTEM_ADMIN') &&
+                <button onClick={() => setMode('admin-dashboard')} aria-current={mode === 'admin-dashboard' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'admin-dashboard' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Dashboard</button>}
               {account?.permissions.includes('ACCOUNT_MANAGE') &&
                 <button onClick={() => setMode('staff')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Quản lý nhân viên</button>}
               {account?.permissions.includes('CATALOG_MANAGE') &&
@@ -197,23 +243,21 @@ function App() {
               {account?.permissions.includes('ACCOUNT_MANAGE') &&
                 <button onClick={() => setMode('assignments')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Phân công</button>}
               {account?.permissions.includes('SCHEDULE_PUBLISH_DEPARTMENT') &&
-                <button onClick={() => setMode('department-schedule')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Lịch khoa</button>}
+                <button onClick={() => { try { sessionStorage.setItem(`suncare.portal.${account.accountId}`, 'head') } catch { /* Optional preference. */ } setHeadEntry(null); setMode('department-schedule') }} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Lịch khoa</button>}
               {account?.roles.includes('PATIENT') &&
                 <button onClick={() => setMode('onsite-search')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Tìm lịch khám</button>}
               {account?.roles.includes('PATIENT') &&
                 <button onClick={() => setMode('patient-appointments')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Lịch hẹn của tôi</button>}
+              {account?.roles.includes('PATIENT') &&
+                <button onClick={() => { window.location.hash = 'medical-records'; setMode('patient-medical-records') }} aria-current={mode === 'patient-medical-records' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'patient-medical-records' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Lịch sử khám</button>}
               {account?.roles.some((role) => ['DOCTOR', 'LAB_STAFF'].includes(role)) &&
                 <button onClick={() => setMode(account.roles.includes('LAB_STAFF') ? 'lab-timetable' : 'doctor-appointments')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Lịch được giao</button>}
               {account?.roles.includes('DOCTOR') &&
-                <button onClick={() => setMode('doctor-encounters')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Khám trực tiếp</button>}
-              {account?.roles.includes('DOCTOR') &&
-                <button onClick={() => setMode('doctor-online-encounters')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Khám online</button>}
+                <button onClick={() => { setDoctorEntry(null); setMode('doctor-encounters') }} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Khám trực tiếp</button>}
               {account?.roles.includes('LAB_STAFF') &&
-                <button onClick={() => setMode('lab-workspace')} className='rounded-lg px-3 py-2 hover:bg-suncare-100'>Cận lâm sàng</button>}
+                <button onClick={() => { setLabEntry(null); setMode('lab-workspace') }} className='rounded-lg px-3 py-2 hover:bg-suncare-100'>Cận lâm sàng</button>}
               {account?.roles.includes('CASHIER') &&
-                <button onClick={() => setMode('cashier-payments')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Thu phí</button>}
-              {account?.roles.includes('CASHIER') && account?.permissions.includes('REFUND_PROCESS') &&
-                <button onClick={() => setMode('cashier-refunds')} className='rounded-lg px-3 py-2 hover:bg-suncare-100'>Hoàn tiền</button>}
+                <button onClick={() => { setCashierEntry(null); setMode('cashier-payments') }} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Thu phí</button>}
               <button onClick={openLogoutDialog} className="rounded-lg bg-suncare-100 px-3 py-2 hover:bg-suncare-200">Đăng xuất</button>
             </> : <>
               <button onClick={() => changeMode('login')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Đăng nhập</button>
@@ -223,12 +267,30 @@ function App() {
         </div>
       </header>
 
-      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['patient-appointments', 'doctor-appointments', 'doctor-encounters', 'doctor-online-encounters', 'online-booking', 'allergens', 'drugs', 'cashier-payments', 'cashier-refunds', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'w-full flex-1 px-3 py-5 sm:px-5 lg:px-8' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
+      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['head-dashboard', 'cashier-dashboard', 'lab-dashboard', 'doctor-dashboard', 'patient-dashboard', 'admin-dashboard', 'patient-medical-records', 'patient-appointments', 'doctor-appointments', 'doctor-encounters', 'allergens', 'drugs', 'cashier-payments', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'flex min-h-0 w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:overflow-hidden' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
         {authState === 'signedIn' && mode === 'drugs' && account?.permissions.includes('CATALOG_MANAGE') &&
           <Suspense fallback={<p role='status'>Đang tải danh mục thuốc...</p>}>
             <DrugManagement key={account.accountId} onSessionExpired={handleSessionExpired} />
           </Suspense>}
-        {authError && <div role="alert" className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-700">{authError}</div>}
+        {authState === 'signedIn' && mode === 'head-dashboard' && account?.roles.includes('DEPARTMENT_HEAD') &&
+          <Suspense fallback={<p role='status'>Dashboard...</p>}><HeadDashboard onSessionExpired={handleSessionExpired}
+            onNavigate={entry => { setHeadEntry(entry); setMode('department-schedule') }} /></Suspense>}
+        {authState === 'signedIn' && mode === 'cashier-dashboard' && account?.roles.includes('CASHIER') &&
+          <Suspense fallback={<p role='status'>Dashboard...</p>}><CashierDashboard onSessionExpired={handleSessionExpired}
+            onNavigate={entry => { setCashierEntry(entry); setMode('cashier-payments') }} /></Suspense>}
+        {authState === 'signedIn' && mode === 'lab-dashboard' && account?.roles.includes('LAB_STAFF') &&
+          <Suspense fallback={<p role='status'>Đang tải Dashboard...</p>}><LabDashboard onSessionExpired={handleSessionExpired}
+            onNavigate={(target, entry) => { setLabEntry(entry || null); setMode(target) }} /></Suspense>}
+        {authState === 'signedIn' && mode === 'doctor-dashboard' && account?.roles.includes('DOCTOR') &&
+          <Suspense fallback={<p role='status'>Đang tải Dashboard...</p>}><DoctorDashboard onSessionExpired={handleSessionExpired}
+            onNavigate={(target, entry) => { setDoctorEntry(entry || null); setMode(target) }} /></Suspense>}
+        {authState === 'signedIn' && mode === 'admin-dashboard' && account?.roles.includes('SYSTEM_ADMIN') &&
+          <Suspense fallback={<p role='status'>Đang tải Dashboard...</p>}><AdminDashboard onSessionExpired={handleSessionExpired} /></Suspense>}
+        {authState === 'signedIn' && mode === 'patient-dashboard' && account?.roles.includes('PATIENT') &&
+          <Suspense fallback={<p role='status'>Đang tải trang chủ...</p>}><PatientDashboard onSessionExpired={handleSessionExpired}
+            onNavigate={(target) => { if (target === 'patient-medical-records') window.location.hash = 'medical-records'; setMode(target) }}
+            onOpenRecord={(id, tab) => { window.location.hash = `medical-records?encounter=${encodeURIComponent(id)}&tab=${tab}`; setMode('patient-medical-records') }} /></Suspense>}
+        {authError && <div role={passwordChanged ? 'status' : 'alert'} className={`mb-6 rounded-xl border p-4 ${passwordChanged ? 'border-clinical-border bg-clinical-leaf-soft text-clinical-success' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>{authError}</div>}
         {authState === 'loading' && <p role="status" className="rounded-2xl bg-white p-6">Đang kiểm tra phiên đăng nhập...</p>}
         {authState === 'error' && <button onClick={() => window.location.reload()} className="rounded-xl bg-suncare-700 px-5 py-3 text-white">Thử kết nối lại</button>}
         {authState === 'guest' && (mode === 'login' || mode === 'register') &&
@@ -252,7 +314,7 @@ function App() {
             <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
               <div>
                 <h2 id="care-title" className="max-w-md text-3xl font-bold leading-tight sm:text-4xl">Một hành trình khám được thiết kế rõ từng bước</h2>
-                <p className="mt-4 max-w-md leading-7 text-clinical-muted">Suncare tập trung vào khám ngoại trú trực tiếp và trực tuyến. Các bước đặt lịch và thăm khám đang được phát triển.</p>
+                <p className="mt-4 max-w-md leading-7 text-clinical-muted">Đặt lịch qua Website hoặc Android và đến khám trực tiếp tại phòng khám Suncare.</p>
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
                 <article className="border-l-4 border-clinical-leaf pl-5">
@@ -260,8 +322,8 @@ function App() {
                   <p className="mt-3 leading-7 text-clinical-muted">Theo quy trình dự kiến, bệnh nhân chọn chuyên khoa, ngày và ca khám. Hệ thống phân bác sĩ phù hợp với lịch đã công bố.</p>
                 </article>
                 <article className="border-l-4 border-suncare-600 pl-5">
-                  <h3 className="text-xl font-bold">Khám trực tuyến</h3>
-                  <p className="mt-3 leading-7 text-clinical-muted">Theo quy trình dự kiến, bệnh nhân chọn giờ khám; lịch hẹn chỉ được xác nhận sau khi thanh toán được hệ thống kiểm tra.</p>
+                  <h3 className="text-xl font-bold">Thanh toán tại phòng khám</h3>
+                  <p className="mt-3 leading-7 text-clinical-muted">Thanh toán phí khám và cận lâm sàng bằng tiền mặt hoặc MoMo qua mã QR trên hóa đơn.</p>
                 </article>
               </div>
             </div>
@@ -296,13 +358,15 @@ function App() {
               <h2 className="text-lg font-bold">Điều hướng theo vai trò</h2>
               {availableLinks.length === 0 ? <p className="mt-3 text-sm text-clinical-muted">Chưa có mục phù hợp với vai trò hiện tại.</p> :
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">{availableLinks.map((link) => link.mode
-                  ? <button key={link.title} type="button" onClick={() => setMode(link.mode)} className="rounded-xl bg-clinical-canvas p-4 text-left text-sm hover:bg-suncare-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suncare-700"><FontAwesomeIcon icon={link.icon} className="mr-2 text-suncare-700" />{link.title}<p className="mt-1 text-xs text-clinical-muted">{link.description || 'Mở danh sách lịch khám được phân cho bạn'}</p></button>
+                  ? <button key={link.title} type="button" onClick={() => { if (link.mode === 'doctor-encounters') setDoctorEntry(null); if (link.mode === 'lab-workspace') setLabEntry(null); if (link.mode === 'cashier-payments') setCashierEntry(null); setMode(link.mode) }} className="rounded-xl bg-clinical-canvas p-4 text-left text-sm hover:bg-suncare-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suncare-700"><FontAwesomeIcon icon={link.icon} className="mr-2 text-suncare-700" />{link.title}<p className="mt-1 text-xs text-clinical-muted">{link.description || 'Mở danh sách lịch khám được phân cho bạn'}</p></button>
                   : <div key={link.title} className="rounded-xl bg-clinical-canvas p-4 text-sm"><FontAwesomeIcon icon={link.icon} className="mr-2 text-suncare-700" />{link.title}<p className="mt-1 text-xs text-clinical-muted">Sẽ triển khai ở bước sau</p></div>)}</div>}
             </article>
           </section>}
         </>}
         {authState === 'signedIn' && mode === 'account' &&
-          <PersonalProfile account={account} onSessionExpired={handleSessionExpired} />}
+          <><PersonalProfile account={account} onSessionExpired={handleSessionExpired} />
+            <ChangePassword key={account.accountId} account={account} onSessionExpired={handleSessionExpired}
+              onPasswordChanged={(message) => { handleSessionExpired(message); setPasswordChanged(true) }} /></>}
         {authState === 'signedIn' && mode === 'staff' && account?.permissions.includes('ACCOUNT_MANAGE') &&
           <StaffManagement currentAccountId={account.accountId} onSessionExpired={handleSessionExpired} />}
         {authState === 'signedIn' && mode === 'organization' && account?.permissions.includes('CATALOG_MANAGE') &&
@@ -321,17 +385,13 @@ function App() {
           <SchedulingCatalogManagement onSessionExpired={handleSessionExpired} />}
         {authState === 'signedIn' && mode === 'department-schedule' && account?.permissions.includes('SCHEDULE_PUBLISH_DEPARTMENT') &&
           <Suspense fallback={<p role="status" className="rounded-xl border border-clinical-border bg-white p-6">Đang tải màn hình phân lịch...</p>}>
-            <DepartmentScheduleManagement account={account} onSessionExpired={handleSessionExpired} />
+            <DepartmentScheduleManagement initialEntry={headEntry} account={account} onSessionExpired={handleSessionExpired} />
           </Suspense>}
+        {authState === 'signedIn' && mode === 'patient-medical-records' && account?.roles.includes('PATIENT') &&
+          <Suspense fallback={<p role='status'>Đang tải hồ sơ y tế...</p>}><PatientMedicalRecords onSessionExpired={handleSessionExpired} /></Suspense>}
         {authState === 'signedIn' && mode === 'onsite-search' && account?.roles.includes('PATIENT') &&
           <Suspense fallback={<p role='status' className='rounded-xl border border-clinical-border bg-white p-6'>Đang tải tìm lịch...</p>}>
-            <OnsiteAppointmentSearch onSessionExpired={handleSessionExpired} onOpenOnline={() => setMode('online-booking')} />
-          </Suspense>}
-        {authState === 'signedIn' && mode === 'online-booking' && account?.roles.includes('PATIENT') &&
-          <Suspense fallback={<p role='status'>Đang tải lịch khám online…</p>}>
-            <OnlineAppointmentBooking key={account.accountId} accountId={account.accountId}
-              onBack={() => setMode('onsite-search')} onAppointments={() => setMode('patient-appointments')}
-              onSessionExpired={handleSessionExpired} />
+            <OnsiteAppointmentSearch onSessionExpired={handleSessionExpired} />
           </Suspense>}
         {authState === 'signedIn' && mode === 'patient-appointments' && account?.roles.includes('PATIENT') &&
           <Suspense fallback={<p role='status' className='rounded-xl border border-clinical-border bg-white p-6'>Đang tải lịch hẹn...</p>}>
@@ -341,9 +401,9 @@ function App() {
           <Suspense fallback={<p role='status' className='rounded-xl border border-clinical-border bg-white p-6'>Đang tải lịch được giao...</p>}>
             <DoctorTimetable key={account.accountId} account={account} onSessionExpired={handleSessionExpired} />
           </Suspense>}
-        {authState === 'signedIn' && ['doctor-encounters', 'doctor-online-encounters'].includes(mode) && account?.roles.includes('DOCTOR') &&
+        {authState === 'signedIn' && mode === 'doctor-encounters' && account?.roles.includes('DOCTOR') &&
           <Suspense fallback={<p role='status' className='p-6'>Đang tải màn khám...</p>}>
-            <DoctorEncounters key={`${account.accountId}-${mode}`} online={mode === 'doctor-online-encounters'}
+            <DoctorEncounters key={`${account.accountId}-${JSON.stringify(doctorEntry)}`} initialEntry={doctorEntry}
               onSessionExpired={handleSessionExpired} />
           </Suspense>}
         {authState === 'signedIn' && mode === 'lab-timetable' && account?.roles.includes('LAB_STAFF') &&
@@ -352,15 +412,11 @@ function App() {
           </Suspense>}
         {authState === 'signedIn' && mode === 'lab-workspace' && account?.roles.includes('LAB_STAFF') &&
           <Suspense fallback={<p role='status'>Đang tải cận lâm sàng...</p>}>
-            <LabWorkspace key={account.accountId} account={account} onSessionExpired={handleSessionExpired} />
+            <LabWorkspace initialEntry={labEntry} key={`${account.accountId}-${JSON.stringify(labEntry)}`} account={account} onSessionExpired={handleSessionExpired} />
           </Suspense>}
         {authState === 'signedIn' && mode === 'cashier-payments' && account?.roles.includes('CASHIER') &&
           <Suspense fallback={<p role='status'>Đang tải màn thu phí...</p>}>
-            <CashierPayments key={account.accountId} accountId={account.accountId} onSessionExpired={handleSessionExpired} />
-          </Suspense>}
-        {authState === 'signedIn' && mode === 'cashier-refunds' && account?.roles.includes('CASHIER') && account?.permissions.includes('REFUND_PROCESS') &&
-          <Suspense fallback={<p role='status'>Đang tải màn hoàn tiền…</p>}>
-            <CashierRefunds key={account.accountId} accountId={account.accountId} onSessionExpired={handleSessionExpired} />
+            <CashierPayments initialEntry={cashierEntry} key={`${account.accountId}-${JSON.stringify(cashierEntry)}`} accountId={account.accountId} onSessionExpired={handleSessionExpired} />
           </Suspense>}
       </main>
       <dialog ref={logoutDialogRef} aria-labelledby="logout-title" aria-describedby="logout-description"

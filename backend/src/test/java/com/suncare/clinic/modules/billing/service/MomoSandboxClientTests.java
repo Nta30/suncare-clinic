@@ -67,11 +67,10 @@ class MomoSandboxClientTests {
     }
 
     @Test
-    void rejectsQueryResponseWithWrongAmount() {
+    void preservesUnexpectedQueryAmountForEvidenceInsteadOfReplacingItWithRequestAmount() {
         expectQuery("partner-test", 300_001);
-        var error = assertThrows(ApiException.class,
-                () -> client("fixture-secret").query("order-1", BigDecimal.valueOf(300_000)));
-        assertEquals("MOMO_QUERY_UNAVAILABLE", error.getCode());
+        var result = client("fixture-secret").query("order-1", BigDecimal.valueOf(300_000));
+        assertEquals(BigDecimal.valueOf(300_001), result.amount());
         server.verify();
     }
 

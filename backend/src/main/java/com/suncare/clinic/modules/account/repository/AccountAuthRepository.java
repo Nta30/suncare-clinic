@@ -22,7 +22,7 @@ public class AccountAuthRepository {
     public Account findByLogin(String loginName) {
         List<Account> rows = jdbc.query("""
                 SELECT id, login_name, password_hash, account_type, patient_id, staff_id, status
-                FROM dbo.[Account] WHERE login_name = ?
+                FROM dbo.[Account] WITH (UPDLOCK,HOLDLOCK) WHERE login_name = ?
                 """, (rs, row) -> new Account(rs.getLong("id"), rs.getString("login_name"),
                 rs.getString("password_hash"), rs.getString("account_type"),
                 rs.getObject("patient_id", Long.class), rs.getObject("staff_id", Long.class),
@@ -92,5 +92,22 @@ public class AccountAuthRepository {
     public void revokeToken(UUID id, long accountId) {
         jdbc.update("UPDATE dbo.AuthToken SET revoked_at = SYSUTCDATETIME() WHERE id = ? AND account_id = ? AND revoked_at IS NULL",
                 id, accountId);
+    }
+
+    public void lockAccount(long accountId) {
+        jdbc.queryForList("SELECT id FROM dbo.[Account] WITH (UPDLOCK,HOLDLOCK) WHERE id = ?", accountId);
+    }
+
+    public void changePassword(long accountId, String hash) {
+        jdbc.update("UPDATE dbo.[Account] SET password_hash = ? WHERE id = ?", hash, accountId);
+        jdbc.update("UPDATE dbo.AuthToken SET revoked_at = SYSUTCDATETIME() WHERE account_id = ? AND revoked_at IS NULL", accountId);
+        auditPasswordChange(accountId);
+    }
+
+    public void auditPasswordChange(long accountId) {
+        jdbc.update("""
+                INSERT dbo.AuditEvent(actor_id,actor_type,action,entity_type,entity_id,occurred_at,correlation_id)
+                VALUES (?,'USER','ACCOUNT_PASSWORD_CHANGED','Account',?,SYSUTCDATETIME(),?)
+                """, accountId, accountId, UUID.randomUUID().toString());
     }
 }

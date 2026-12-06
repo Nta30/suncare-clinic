@@ -340,7 +340,7 @@ public class ClinicalServiceRepository {
                 JOIN dbo.Staff d ON d.id = p.doctor_id
                 JOIN dbo.[Account] a ON a.id = p.created_by
                 LEFT JOIN dbo.Staff st ON st.id = a.staff_id
-                WHERE p.doctor_id IS NOT NULL AND p.visit_mode IS NOT NULL
+                WHERE p.doctor_id IS NOT NULL AND p.visit_mode = 'ONSITE'
                 """);
         List<Object> params = new ArrayList<>();
         if (serviceId != null) {

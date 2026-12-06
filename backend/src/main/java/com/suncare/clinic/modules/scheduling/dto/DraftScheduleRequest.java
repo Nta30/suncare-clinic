@@ -7,5 +7,6 @@ import java.time.LocalDate;
 public record DraftScheduleRequest(
         @NotNull Long departmentId,
         @NotNull LocalDate periodStart,
-        @NotNull LocalDate periodEnd
+        @NotNull LocalDate periodEnd,
+        Boolean confirmNonFuture
 ) { }

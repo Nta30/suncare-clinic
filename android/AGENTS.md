@@ -1,5 +1,11 @@
 # Quy tắc riêng cho Android
 
+## Phạm vi hiện hành R01 — 2026-12-04
+
+Chỉ khám trực tiếp; giữ đặt lịch trực tiếp trên Android. Online slot/hold/video/LiveKit và toàn bộ hoàn tiền là OUT_OF_SCOPE trên toàn hệ thống, không chuyển hoàn tiền sang Web. MoMo chỉ QR trên hóa đơn in tại phòng khám; không phát triển checkout đặt khám hoặc màn hình thu/hoàn tiền Android. Giữ tài khoản, lịch, bác sĩ/khám/đơn/hồ sơ theo quyền đã có; không coi HealthStatus.Online hay INTERNET là khám từ xa.
+
+Roadmap A00–A13 giữ mã và bằng chứng lịch sử. A04–A06 regression tìm/đặt/xem lịch trực tiếp; A07 MODIFY màn hình/ViewModel/Repository/DTO lịch bác sĩ bỏ slot remote; A09–A12 giữ API khám/hóa đơn/đơn với regression hợp đồng sau R02; A13 cần nghiệm thu lại completion khi backend đổi, ngoại lệ tài chính áp dụng F02–F04 đã chốt trong docs01. Các kế hoạch online/video/MoMo booking trước đây OUT_OF_SCOPE. Chưa sửa code hoặc chạy emulator trong R01. Phần lịch sử bên dưới không mở rộng scope mới; tiến độ Backend/DB chỉ theo PROGRESS.md.
+
 Các quy tắc root trong `../AGENTS.md` vẫn quản lý nghiệp vụ, bảo mật, dữ liệu, hợp đồng API và kiểm chứng. File này chỉ bổ sung quy ước cho ứng dụng Android trong thư mục `android/`.
 
 - Với các việc Android, làm việc, sửa tệp, chạy lệnh build và lưu kết quả kiểm thử trong `android/`. Chỉ đọc hợp đồng API hoặc tài liệu ngoài thư mục này khi cần đối chiếu. Mọi thay đổi ngoài `android/` cần yêu cầu riêng của chủ dự án.
@@ -8,6 +14,8 @@ Các quy tắc root trong `../AGENTS.md` vẫn quản lý nghiệp vụ, bảo m
 - Đồng bộ nhận diện màu **Sunflower Clinical** với `frontend/src/index.css` (nền warm ivory `#FFFDF8`, bề mặt trắng `#FFFFFF`, nút chính vàng hướng dương `#F4B942` + chữ đậm `#26342C`, xanh lá `#59744B`, không dùng chữ trắng trên nền vàng).
 - Khi thiết kế hoặc chỉnh sửa màn hình trong `android/`, sử dụng skill `../.agents/skills/mobile-app-ui-design/SKILL.md` cho bố cục mobile (lưới 8dp, thumb-zone, phân cấp chữ, trạng thái loading/empty/error, chuyển động gọn). Chỉ áp dụng phần phù hợp với Kotlin + Jetpack Compose + Material 3 và không ghi đè quy tắc nghiệp vụ của Suncare Clinic.
 - Mọi màn hình gắn API phải gọi Backend Spring Boot thật (dùng profile `migrationtest` khi thử ghi dữ liệu; Emulator/máy thật gọi `http://127.0.0.1:8080/` kèm `adb reverse tcp:8080 tcp:8080`). Theo dõi tiến độ Android riêng tại `ANDROID_PROGRESS.md` (`A00`–`Axx`).
+
+## Lịch sử phạm vi trước R01 (bị hợp đồng đầu tài liệu thay thế)
 
 ## Phạm vi chức năng & Quy tắc UX Mobile (loại trừ các phần chỉ dành cho Web)
 

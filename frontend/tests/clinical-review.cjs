@@ -58,7 +58,9 @@ function fixtureSql(sql) {
     await expect(first).toBeVisible()
     await expect(page.getByText('Kết quả và đánh giá chưa khả dụng.', { exact: false })).toHaveCount(0)
     await expect(page.getByText('Có kết quả', { exact: true }).locator('..').locator('dd')).toHaveText('1')
-    if (f.type === 'IMAGING') await page.route(`**${api}/${f.resultId}/attachments/*/content`, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Fixture image unavailable' }) }), { times: 1 })
+    // Dev mode may load the image more than once; hold the failure until explicit retry.
+    const imageRoute = `**${api}/${f.resultId}/attachments/*/content`
+    if (f.type === 'IMAGING') await page.route(imageRoute, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Fixture image unavailable' }) }))
     await first.click()
     let detail = page.getByRole('region', { name: 'Chi tiết kết quả CLS', exact: true })
     await expect(detail.getByText('Báo cáo demo P28.b', { exact: true })).toBeVisible()
@@ -70,6 +72,7 @@ function fixtureSql(sql) {
       await expect(detail.getByText('Kết luận demo P28.b', { exact: true })).toBeVisible()
       const gallery = detail.getByRole('region', { name: 'Ảnh kết quả đã phát hành' })
       await expect(gallery.getByText('Fixture image unavailable', { exact: true })).toBeVisible()
+      await page.unroute(imageRoute)
       await gallery.getByRole('button', { name: 'Thử xem lại', exact: true }).click()
       await detail.getByRole('button', { name: 'Phóng to ảnh demo-review.png', exact: true }).click()
       await expect(page.getByRole('dialog').getByRole('img')).toBeVisible()

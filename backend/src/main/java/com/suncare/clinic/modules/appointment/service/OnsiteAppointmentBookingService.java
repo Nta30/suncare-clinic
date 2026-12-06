@@ -27,6 +27,7 @@ import java.util.UUID;
 
 @Service
 public class OnsiteAppointmentBookingService {
+    private final com.suncare.clinic.modules.scheduling.repository.WorkScheduleRepository scheduling;
     private static final String COMMAND_TYPE = "ONSITE_APPOINTMENT_BOOKING";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Saigon");
     private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.ofPattern("yyMMdd");
@@ -35,7 +36,8 @@ public class OnsiteAppointmentBookingService {
     private final OnsiteAppointmentSearchRepository searchRepository;
 
     public OnsiteAppointmentBookingService(OnsiteAppointmentBookingRepository repository,
-                                          OnsiteAppointmentSearchRepository searchRepository) {
+                                          OnsiteAppointmentSearchRepository searchRepository, com.suncare.clinic.modules.scheduling.repository.WorkScheduleRepository scheduling) {
+        this.scheduling=scheduling;
         this.repository = repository;
         this.searchRepository = searchRepository;
     }
@@ -43,6 +45,7 @@ public class OnsiteAppointmentBookingService {
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public BookingResult book(CurrentAccountResponse account, OnsiteAppointmentBookingRequest request,
                               String suppliedKey) {
+        scheduling.lockMutation();
         requirePatient(account);
         String idempotencyKey = normalizeKey(suppliedKey);
         String symptoms = normalizeSymptoms(request.symptoms());
@@ -65,9 +68,9 @@ public class OnsiteAppointmentBookingService {
         }
 
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        if (request.date().isBefore(today) || request.date().getDayOfWeek().getValue() == 7) {
+        if (request.date().isBefore(today)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_WORK_DATE",
-                    "Ngày khám phải từ hôm nay trở đi và nằm trong khoảng thứ Hai đến thứ Bảy.");
+                    "Ngày khám phải từ hôm nay trở đi.");
         }
         if (!searchRepository.activeSpecialty(request.specialtyId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SPECIALTY", "Chuyên khoa không còn hoạt động.");
