@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRotateRight, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
@@ -33,7 +34,7 @@ function CatalogForm({ kind, item, busy, error, fieldErrors, onCancel, onSubmit 
         <p className='mt-1 text-sm text-clinical-muted'>Thông tin được dùng khi phân công nhân viên và đặt lịch.</p>
       </div>
       <div className='space-y-5 px-5 py-5 sm:px-6'>
-      {error && <p role='alert' className='rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</p>}
+      {error && <Notification as='p' type='error' inline role='alert' className='rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</Notification>}
       <div className='grid gap-4 sm:grid-cols-2'>
         <label className='block text-sm font-semibold'>Mã <span className='text-clinical-danger'>*</span>
           <input name='code' value={form.code} onChange={change} maxLength={40} className={inputClass} aria-invalid={Boolean(fieldErrors.code)} />
@@ -214,9 +215,9 @@ export default function OrganizationManagement({ onSessionExpired }) {
         </div>
         <Button onClick={() => void load()} disabled={loading || busy}><FontAwesomeIcon icon={faArrowRotateRight} aria-hidden='true' /> Tải lại</Button>
       </header>
-      {message && <p role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</p>}
-      {listError && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{listError} <button type='button' onClick={() => void load()} className='font-bold underline'>Thử lại</button></p>}
-      {actionError && !editing && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{actionError}</p>}
+      {message && <Notification as='p' type='success' role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</Notification>}
+      {listError && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{listError} <button type='button' onClick={() => void load()} className='font-bold underline'>Thử lại</button></Notification>}
+      {actionError && !editing && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{actionError}</Notification>}
       <div aria-label='Loại danh mục' className='flex gap-2 border-b border-clinical-border pb-2'>
         {[['department', 'Khoa'], ['specialty', 'Chuyên khoa']].map(([kind, label]) => (
           <button key={kind} type='button' aria-pressed={tab === kind} onClick={() => { setTab(kind); closeForm() }}
@@ -258,8 +259,8 @@ export default function OrganizationManagement({ onSessionExpired }) {
                     <td className='px-4 py-3'>{department.departmentType === 'CLINICAL' ? 'Khoa khám' : 'Khoa cận lâm sàng'}</td>
                     <td className='px-4 py-3'><CatalogStatus active={department.isActive} /></td>
                     <td className='space-x-3 whitespace-nowrap px-4 py-3 text-right'>
-                      {department.departmentType === 'CLINICAL' && <button type='button' aria-expanded={expanded} onClick={() => setExpandedDepartmentId(expanded ? null : department.id)} className='font-semibold text-suncare-700 underline'>Liên kết ({links.filter((link) => link.isActive).length})</button>}
-                      <button type='button' onClick={() => openForm('department', department)} className='font-semibold text-suncare-700 underline'>Chỉnh sửa</button>
+                      {department.departmentType === 'CLINICAL' && <Button aria-expanded={expanded} onClick={() => setExpandedDepartmentId(expanded ? null : department.id)}>Liên kết ({links.filter((link) => link.isActive).length})</Button>}
+                      <Button onClick={() => openForm('department', department)}>Chỉnh sửa</Button>
                     </td>
                   </tr>
                   {expanded && <tr><td colSpan={5} className='bg-clinical-canvas px-4 py-4'>
@@ -282,7 +283,7 @@ export default function OrganizationManagement({ onSessionExpired }) {
             }) : items.map((specialty) => <tr key={specialty.id} className='hover:bg-suncare-50/50'>
               <td className='px-4 py-3 font-mono text-xs'>{specialty.code}</td><td className='px-4 py-3 font-semibold'>{specialty.name}</td>
               <td className='px-4 py-3'><CatalogStatus active={specialty.isActive} /></td>
-              <td className='px-4 py-3 text-right'><button type='button' onClick={() => openForm('specialty', specialty)} className='font-semibold text-suncare-700 underline'>Chỉnh sửa</button></td>
+              <td className='px-4 py-3 text-right'><Button onClick={() => openForm('specialty', specialty)}>Chỉnh sửa</Button></td>
             </tr>)}
             </tbody>
           </table>

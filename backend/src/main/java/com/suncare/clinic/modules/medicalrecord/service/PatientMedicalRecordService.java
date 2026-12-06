@@ -55,7 +55,7 @@ public class PatientMedicalRecordService {
     public ClinicalAttachmentRepository.Content image(CurrentAccountResponse account, long encounterId, long resultId, long fileId) {
         imageScope(account, encounterId, resultId);
         var image = images.content(resultId, fileId);
-        if (image == null || image.bytes() == null) {
+        if (image == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, "MEDICAL_RECORD_NOT_FOUND", "Không tìm thấy ảnh được công bố.");
         }
         return image;

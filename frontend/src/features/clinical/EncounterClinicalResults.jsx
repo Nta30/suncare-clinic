@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import Button from '../../components/ui/Button'
 import { getClinicalResult, getClinicalResults, readDoctorClinicalImage, reviewClinicalResult } from '../../services/encounterApi'
@@ -112,8 +113,8 @@ function ResultDetail({ encounterId, resultId, writable, onSessionExpired, onGua
   const canReview = writable && !writeBlocked && data?.current && !data.review
   return <section className={`${box} scroll-mt-32`} aria-label='Chi tiết kết quả CLS' aria-busy={busy || state.loading}>
     <h3 ref={heading} tabIndex={-1} className='text-lg font-bold'>Kết quả đã phát hành</h3>
-    {notice && <p role='status' className='text-sm font-semibold text-clinical-success'>{notice}</p>}
-    {failure && <div role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{failure.message}</p>{uncertain && <p>Kiểm tra trạng thái trên máy chủ trước khi thử gửi lại. Nhận xét đang soạn được giữ lại.</p>}</div>}
+    {notice && <Notification as='p' type='success' role='status' className='text-sm font-semibold text-clinical-success'>{notice}</Notification>}
+    {failure && <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{failure.message}</p>{uncertain && <p>Kiểm tra trạng thái trên máy chủ trước khi thử gửi lại. Nhận xét đang soạn được giữ lại.</p>}</Notification>}
     {writeBlocked && <p className='text-sm text-clinical-warning'>Quyền hoặc trạng thái lượt khám đã thay đổi. Bỏ nhận xét đang soạn và mở lại hồ sơ để kiểm tra.</p>}
     <Button disabled={busy} onClick={refresh}>{busy ? 'Đang kiểm tra...' : 'Kiểm tra trạng thái review'}</Button>
     {state.loading ? <p role='status'>Đang tải kết quả...</p> : !data ? <p className='text-sm text-clinical-muted'>Chưa tải được kết quả. Hãy kiểm tra lại trạng thái.</p> : <>
@@ -183,7 +184,7 @@ export default function EncounterClinicalResults({ encounterId, active, writable
     <section className={box} aria-label='Kết quả và review CLS'>
       <header className='flex flex-wrap items-center justify-between gap-3'><div><h2 className='text-lg font-bold'>Kết quả và review CLS</h2><p className='mt-1 text-sm text-clinical-muted'>Chỉ hiển thị kết quả đã phát hành. Review được lưu riêng cho từng phiên bản.</p></div><Button disabled={guarded || state.loading} onClick={refresh}>Tải lại kết quả</Button></header>
       {guarded && <p className='text-sm text-clinical-warning'>Lưu, kiểm tra hoặc bỏ nhận xét đang soạn trước khi chuyển kết quả hay rời mục này.</p>}
-      {state.loading ? <p role='status'>Đang tải danh sách kết quả...</p> : state.error ? <div role='alert' className='space-y-2'><p className='text-sm text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử tải lại kết quả</Button></div> : state.items.length === 0 ? <p className='text-sm text-clinical-muted'>Chưa có kết quả CLS đã phát hành trong lượt khám này.</p> : <ul className='divide-y divide-clinical-border'>{state.items.map((row) => <li key={row.resultId} className='flex flex-wrap items-center justify-between gap-3 py-3'>
+      {state.loading ? <p role='status'>Đang tải danh sách kết quả...</p> : state.error ? <Notification as='div' type='error' inline role='alert' className='space-y-2'><p className='text-sm text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử tải lại kết quả</Button></Notification> : state.items.length === 0 ? <p className='text-sm text-clinical-muted'>Chưa có kết quả CLS đã phát hành trong lượt khám này.</p> : <ul className='divide-y divide-clinical-border'>{state.items.map((row) => <li key={row.resultId} className='flex flex-wrap items-center justify-between gap-3 py-3'>
         <div className='min-w-0'><p className='break-words font-semibold'>{row.serviceName}</p><p className='mt-1 text-xs text-clinical-muted'>{row.orderCode} · {row.resultType} · Phiên bản {row.versionNo} · {time(row.publishedAt)}</p><p className={`mt-1 text-sm font-semibold ${row.review ? 'text-clinical-success' : 'text-clinical-warning'}`}>{row.current ? 'Hiện hành' : 'Bản cũ'} · {row.review ? 'Đã review' : 'Chưa review'}</p></div>
         <Button aria-pressed={selected === row.resultId} disabled={guarded} onClick={() => { if (!guard.current) setSelected(row.resultId) }}>Xem kết quả · phiên bản {row.versionNo}</Button>
       </li>)}</ul>}

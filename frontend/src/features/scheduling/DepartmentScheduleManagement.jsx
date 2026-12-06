@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import './schedulingWorkspace.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -178,16 +179,16 @@ export default function DepartmentScheduleManagement({ onSessionExpired, initial
       setConfirmation({ title: 'Công bố lịch', message: 'Điều kiện công bố hiện hợp lệ. Máy chủ sẽ kiểm tra lại khi xác nhận.', warnings: result.warnings, accept: () => write('PUBLISH', {}, result.warnings.length > 0) })
     } catch (failure) { fail(failure) } finally { setBusy(false) }
   }
-  const errorBox = error && <div role='alert' className='rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>
+  const errorBox = error && <Notification as='div' type='error' inline role='alert' className='rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>
     <strong>{error.message}</strong>{Object.entries(error.fieldErrors || {}).map(([key, value]) => <p key={key}>{key}: {value}</p>)}
     {error.details?.conflicts?.slice(0, 5).map((c, n) => <p key={n}>Xung đột #{c.assignmentId || c.id || '—'} · {c.resourceCode || c.roomId || ''} · {c.startsAt || c.starts_at || ''} – {c.endsAt || c.ends_at || ''}</p>)}
     <p className='mt-1'>Giữ lại dữ liệu đã nhập. {error.code === 'NETWORK_ERROR' ? 'Thử lưu lại cùng nội dung để kiểm tra kết quả, không tạo lệnh mới.' : 'Sửa dữ liệu đang vướng hoặc tải lại trước khi thử lại.'}</p>
     {retryCommand && (!error.status || error.status >= 500) && <button type='button' disabled={busy} className='mr-3 mt-2 underline' onClick={retryCommand}>{'Th\u1eed l\u1ea1i l\u1ec7nh tr\u01b0\u1edbc'}</button>}
     <button type='button' disabled={busy} className='mt-2 underline' onClick={refresh}>Tải lại dữ liệu</button>
-  </div>
+  </Notification>
   return <section aria-labelledby='schedule-title' className='schedule-workspace min-w-0 space-y-3 text-clinical-ink'>
     <header className='flex flex-wrap items-center justify-between gap-3'><div><p className='text-xs font-bold uppercase tracking-wider text-suncare-700'>Điều phối khoa / Lịch làm việc</p><h1 id='schedule-title' className='text-2xl font-bold'>Phân lịch làm việc</h1><p className='text-sm text-clinical-muted'>Lập lịch theo phòng, cân đối nhân sự và theo dõi lịch công bố.</p></div><div className='flex gap-2'><Button disabled={busy} onClick={() => setModal('HISTORY')}>Quản lý đợt lịch</Button><Button variant='primary' disabled={!department || busy} onClick={() => openPeriod('CREATE')}><FontAwesomeIcon icon={faPlus} /> Tạo đợt lịch</Button></div></header>
-    {errorBox}{success && <p role='status' className='rounded-lg bg-emerald-50 p-3 text-sm text-clinical-success'>{success}</p>}
+    {errorBox}{success && <Notification as='p' type='success' role='status' className='rounded-lg bg-emerald-50 p-3 text-sm text-clinical-success'>{success}</Notification>}
     <section className={panel} aria-label='Bộ lọc lịch'><div className='flex flex-wrap items-end gap-3 p-3'>
       <label className='text-xs font-semibold'>Khoa<select className={field} value={department} disabled={busy} onChange={e => { ++detailSequence.current; setDepartment(e.target.value); setId(''); setSchedule(null); setPage(0); setCell(null); setRoomFilter('') }}>{base.departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
       <label className='min-w-0 flex-1 text-xs font-semibold'>Đợt lịch đang mở<select className={field} value={id} disabled={busy} onChange={e => { setId(e.target.value); setSchedule(null); setCell(null); const item = catalog.items.find(s => String(s.id) === e.target.value); if (item) setWeek(monday(item.periodStart)) }}><option value=''>Chọn đợt lịch</option>{schedule && !catalog.items.some(s => s.id === schedule.id) && <option value={schedule.id}>#{schedule.id} · {statusLabel[schedule.status]}</option>}{catalog.items.map(s => <option key={s.id} value={s.id}>#{s.id} · {s.periodStart} – {s.periodEnd} · {statusLabel[s.status]}</option>)}</select></label>

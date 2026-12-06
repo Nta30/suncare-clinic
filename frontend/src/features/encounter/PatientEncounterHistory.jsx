@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import Button from '../../components/ui/Button'
 import { getPreviousEncounters, getPreviousEncounter } from '../../services/encounterApi'
@@ -59,7 +60,7 @@ export default function PatientEncounterHistory({ encounterId, active, onSession
   return <div className='space-y-4'>
     <div className={box}><h2 className='text-lg font-bold'>Lịch sử khám</h2><p className='text-sm text-clinical-muted'>Các lần khám đã hoàn tất của bệnh nhân, gồm cả lần khám với bác sĩ khác. Nội dung chỉ để xem.</p>{selected != null && <Button onClick={() => setSelected(null)}>Quay lại lịch sử khám</Button>}</div>
     {current.loading && <p role='status'>Đang tải lịch sử khám...</p>}
-    {current.error && <div role='alert' className={box}><p className='text-clinical-danger'>{current.error}</p><Button onClick={retry}>Thử lại</Button></div>}
+    {current.error && <Notification as='div' type='error' inline role='alert' className={box}><p className='text-clinical-danger'>{current.error}</p><Button onClick={retry}>Thử lại</Button></Notification>}
     {selected == null && state.data && <><p role='status' className='text-sm'>{state.data.totalElements} lần khám đã hoàn tất</p><ul className='space-y-3'>{state.data.items.map((item) => <li key={item.encounterId} className={box}><p className='font-bold'>{time(item.completedAt)} · {item.encounterCode}</p><p className='text-sm'>{item.doctorName} · {item.specialtyName} · {item.departmentName} · {item.visitMode === 'ONLINE' ? 'Online' : 'Trực tiếp'}</p><Text>{item.primaryDiagnosis}</Text><Button onClick={() => { setDetail({ loading: true }); setSelected(item.encounterId) }}>Xem lần khám này</Button></li>)}</ul>{state.data.totalPages > 1 && <nav aria-label='Phân trang lịch sử khám' className='flex flex-wrap items-center gap-3'><Button disabled={state.data.page <= 1} onClick={() => { setState({ loading: true }); setPage(state.data.page - 1) }}>Trước</Button><span>Trang {state.data.page}/{state.data.totalPages}</span><Button disabled={state.data.page >= state.data.totalPages} onClick={() => { setState({ loading: true }); setPage(state.data.page + 1) }}>Sau</Button></nav>}</>}
     {selected != null && detail.data && <><div className={box}><h3 className='font-bold'>{detail.data.encounter.encounterCode} · {time(detail.data.encounter.completedAt)}</h3><p className='text-sm'>{detail.data.encounter.doctorName} · {detail.data.encounter.specialtyName}</p></div><PreviousDetail data={detail.data} /></>}
   </div>

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCalendarCheck, faUsers, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -35,7 +36,7 @@ export default function HeadDashboard({ onSessionExpired, onNavigate }) {
   return <section className='w-full min-w-0 space-y-5' aria-labelledby='head-dashboard-title'>
     <header className='flex flex-wrap items-end justify-between gap-4'><div><p className='text-xs font-semibold text-suncare-700'>Trưởng khoa · Điều phối hoạt động</p><h1 id='head-dashboard-title' className='mt-1 text-2xl font-bold'>Dashboard trưởng khoa</h1><p className='mt-2 text-sm text-clinical-muted'>Lịch, nhân sự và hoạt động thuộc khoa đang quản lý.</p></div><Button onClick={refresh} disabled={state.loading}><FontAwesomeIcon icon={faRotateRight} aria-hidden='true' />Làm mới</Button></header>
     {state.loading && <p className={panel} role='status'>Đang tải Dashboard trưởng khoa...</p>}
-    {state.error && <div className={panel} role='alert'><p className='mb-3 text-clinical-danger'>{state.error}</p><div className='flex flex-wrap gap-2'><Button onClick={refresh}>Thử lại</Button><Button onClick={() => { setState({ loading: true }); setDepartmentId(''); setRevision(value => value + 1) }}>Chọn lại khoa</Button></div></div>}
+    {state.error && <Notification as='div' type='error' inline className={panel} role='alert'><p className='mb-3 text-clinical-danger'>{state.error}</p><div className='flex flex-wrap gap-2'><Button onClick={refresh}>Thử lại</Button><Button onClick={() => { setState({ loading: true }); setDepartmentId(''); setRevision(value => value + 1) }}>Chọn lại khoa</Button></div></Notification>}
     {data && <>
       <label className={`${panel} flex flex-wrap items-center gap-3 text-sm font-semibold`}>Khoa đang quản lý<select value={data.departmentId || ''} disabled={!data.departments.length} onChange={event => { setState({ loading: true }); setDepartmentId(event.target.value) }} className='min-h-11 min-w-0 rounded-lg border border-clinical-border-strong bg-white px-3'>{data.departments.length ? data.departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>) : <option value=''>Chưa có nhiệm kỳ đang hiệu lực</option>}</select><span className='text-xs font-normal text-clinical-muted'>Hôm nay {date(data.today)}</span></label>
       {!current ? <p className={panel}>Bạn chưa có khoa thuộc nhiệm kỳ quản lý hiện tại. Liên hệ quản trị viên để kiểm tra phân công.</p> : <>

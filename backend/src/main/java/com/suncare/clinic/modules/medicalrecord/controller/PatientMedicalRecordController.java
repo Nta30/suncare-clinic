@@ -4,6 +4,7 @@ import com.suncare.clinic.modules.account.dto.CurrentAccountResponse;
 import com.suncare.clinic.modules.medicalrecord.dto.PatientMedicalRecordResponse.Page;
 import com.suncare.clinic.modules.medicalrecord.dto.PatientMedicalRecordResponse.Detail;
 import com.suncare.clinic.modules.medicalrecord.service.PatientMedicalRecordService;
+import com.suncare.clinic.modules.clinical.service.ClinicalStoredImageReader;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.CacheControl;
@@ -16,8 +17,12 @@ import java.util.List;
 @RequestMapping("/api/patient/medical-records")
 public class PatientMedicalRecordController {
     private final PatientMedicalRecordService service;
+    private final ClinicalStoredImageReader imageReader;
 
-    public PatientMedicalRecordController(PatientMedicalRecordService service) { this.service = service; }
+    public PatientMedicalRecordController(PatientMedicalRecordService service,
+            ClinicalStoredImageReader imageReader) {
+        this.service = service; this.imageReader=imageReader;
+    }
 
     @GetMapping
     public Page list(@AuthenticationPrincipal CurrentAccountResponse account,
@@ -41,7 +46,7 @@ public class PatientMedicalRecordController {
     @GetMapping("/{encounterId}/results/{resultId}/attachments/{fileId}/content")
     public ResponseEntity<byte[]> image(@AuthenticationPrincipal CurrentAccountResponse account,
             @PathVariable long encounterId, @PathVariable long resultId, @PathVariable long fileId) {
-        var image = service.image(account, encounterId, resultId, fileId);
+        var image = imageReader.read(service.image(account, encounterId, resultId, fileId));
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.mime())).cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff").header("Content-Disposition", "inline").body(image.bytes());
     }

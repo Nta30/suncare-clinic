@@ -1,3 +1,9 @@
+## Ảnh CLS mới trên Cloudinary — quyết định2026-12-07
+
+- Thay quyết định SQL-only: ghi mới FileObject với IMAGE/authenticated/MEDICAL, public_id/url khác NULL, binary_data NULL, sha256/byte_size của ảnh đã chuẩn hóa; ResultAttachment giữ nguyên. V25 đã hỗ trợ nhánh này nên không thêm migration, không sửa CHECK hoặc dữ liệu cũ.
+- Ảnh database cũ vẫn đọc qua API. Không DROP cột binary_data hoặc tự di chuyển ảnh hiện hữu; các mô tả ảnh SQL dưới đây là lịch sử triển khai V25.
+- Ghi audit intent trước provider; attach/receipt/version cùng transaction sau upload. Xóa remote giữ metadata QUARANTINED không còn liên kết cho đến khi xác nhận destroy ngoài transaction; lỗi provider/commit giữ audit/metadata để đối soát thủ công, chưa bật job dọn.
+
 ## V30 — SePay/VietQR cho hóa đơn ONSITE, 2026-12-06
 
 - Mở rộng CHECK provider của PaymentRequest/PaymentEvent và method của Payment để thêm SEPAY, giữ nguyên CASH/MOMO và dữ liệu lịch sử. Tái dùng request/event/receipt/allocation cùng unique key hiện hữu, không thêm bảng hoặc sửa migration cũ.

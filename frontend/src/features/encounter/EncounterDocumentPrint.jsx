@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import Button from '../../components/ui/Button'
@@ -82,7 +83,7 @@ export default function EncounterDocumentPrint({ encounterId, prescriptionId, di
   }
   return <div className='space-y-2'>
     <Button onClick={() => load()} disabled={disabled || busy}>{busy ? 'Đang tải bản in...' : `Xem / in ${title}`}</Button>
-    {state.error && <p role='alert' className='text-sm text-clinical-danger'>{state.error}</p>}
+    {state.error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{state.error}</Notification>}
     {createPortal(<>
       <dialog ref={dialog} className={`logout-dialog ${styles.dialog}`} aria-label={`Bản in ${title}`}
         onCancel={event => { event.preventDefault(); close() }}>

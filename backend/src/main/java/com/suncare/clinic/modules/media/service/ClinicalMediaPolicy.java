@@ -12,5 +12,4 @@ public class ClinicalMediaPolicy {
         if (maxBytes<1 || maxBytes>5242880 || maxImages<1 || maxImages>5) throw new IllegalArgumentException("Invalid image policy");
         this.maxBytes=maxBytes; this.maxImages=maxImages;
     }
-    public boolean available() { return true; }
 }

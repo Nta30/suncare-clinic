@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCalendarCheck, faCheck, faFileMedical, faPrescription, faUser, faPlus, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -62,7 +63,7 @@ export default function PatientDashboard({ onSessionExpired, onNavigate, onOpenR
       <div className='flex flex-wrap gap-2'><button className={`${action} flex items-center gap-2 border border-clinical-border-strong bg-white disabled:opacity-50`} disabled={state.loading} onClick={refresh}><FontAwesomeIcon icon={faRotateRight} />Làm mới</button><button className={`${action} bg-suncare-400 text-clinical-ink hover:bg-suncare-500`} onClick={() => onNavigate('onsite-search')}>＋ Đặt lịch khám</button></div>
     </div>
     {state.loading && <p role='status' className={card}>Đang tải thông tin cá nhân...</p>}
-    {state.error && <div role='alert' className={`${card} text-clinical-danger`}><p>{state.error}</p><button className={`${action} mt-3 border border-clinical-border-strong`} onClick={refresh}>Thử lại</button></div>}
+    {state.error && <Notification as='div' type='error' inline role='alert' className={`${card} text-clinical-danger`}><p>{state.error}</p><button className={`${action} mt-3 border border-clinical-border-strong`} onClick={refresh}>Thử lại</button></Notification>}
     {data && <>
       <div className='grid grid-cols-1 gap-3 min-[375px]:grid-cols-2 xl:grid-cols-4'>{stats.map(([label, count, caption, icon], index) => <article key={label} className={card}><div className='flex items-center justify-between gap-2'><h2 className='text-sm text-clinical-muted'>{label}</h2><Icon icon={icon} /></div><strong className='mt-3 block text-3xl' data-testid={`patient-kpi-${index}`}>{number(count)}</strong><p className='mt-1 text-xs text-clinical-muted'>{caption}</p></article>)}</div>
       <div className='grid items-start gap-4 xl:grid-cols-[1.55fr_1fr]'>

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import Button from '../../components/ui/Button'
 import { getToken } from '../../services/accountApi'
@@ -31,7 +32,7 @@ export default function EncounterBookingSymptoms({ appointmentId, onSessionExpir
     <h3 className='font-semibold'>Triệu chứng / lý do đặt khám</h3>
     {state.loading ? <p role='status' className='text-clinical-muted'>Đang tải triệu chứng đặt lịch…</p>
       : state.error ? <>
-        <p role='alert' className='text-clinical-danger'>{state.error}</p>
+        <Notification as='p' type='error' inline role='alert' className='text-clinical-danger'>{state.error}</Notification>
         <Button onClick={() => { setState({ loading: true }); setReload(value => value + 1) }}>Thử lại triệu chứng</Button>
       </> : <>
         <p className='whitespace-pre-wrap break-words'>{state.symptoms?.trim() || 'Bệnh nhân chưa khai triệu chứng khi đặt lịch.'}</p>

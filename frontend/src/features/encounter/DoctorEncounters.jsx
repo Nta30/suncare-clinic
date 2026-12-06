@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowLeft, faChevronRight, faCircleCheck, faNotesMedical, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -38,7 +39,7 @@ const dateTime = (value) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/S
 const snapshotText = (value) => (value || '').replace(/^(PERSONAL|FAMILY|SURGERY):/gm, (_, type) => `${historyTypes[type]}:`).replace(/\[(UNKNOWN|MILD|MODERATE|SEVERE)\]/g, (_, severity) => `[${severities[severity]}]`)
 
 function ErrorBox({ message, onRetry }) {
-  return <div role='alert' className='space-y-3 rounded-xl border border-clinical-danger/40 bg-white p-4'><p className='text-sm text-clinical-danger'>{message}</p>{onRetry && <Button onClick={onRetry}>Tải lại</Button>}</div>
+  return <Notification as='div' type='error' inline role='alert' className='space-y-3 rounded-xl border border-clinical-danger/40 bg-white p-4'><p className='text-sm text-clinical-danger'>{message}</p>{onRetry && <Button onClick={onRetry}>Tải lại</Button>}</Notification>
 }
 
 function Field({ label, error, children }) {
@@ -114,11 +115,11 @@ function HistorySection({ kind, items, editable, busy, onSave, onDirtyChange, al
           <Field label='Nội dung *' error={errors.description}><textarea name='description' value={form.description} onChange={change} maxLength={2000} required rows={3} className={inputClass} aria-invalid={Boolean(errors.description)} /></Field>
         </>}
         <label className='flex min-h-11 items-center gap-2 text-sm'><input type='checkbox' name='isActive' checked={form.isActive} onChange={change} className='h-4 w-4 accent-suncare-700' />Đang áp dụng</label>
-        {errors.version && <p role='alert' className='text-sm text-clinical-danger'>{errors.version}</p>}
+        {errors.version && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{errors.version}</Notification>}
         <div className='flex flex-wrap gap-2'><Button type='submit' variant='primary'>{busy ? 'Đang lưu...' : allergy && !editing ? 'Lưu và thêm chất khác' : 'Lưu thông tin'}</Button><Button onClick={reset}>{editing ? 'Bỏ chỉnh sửa' : 'Xóa nội dung chưa lưu'}</Button></div>
       </fieldset>
     </form></details>}
-    {message && <p role='status' className='text-sm font-semibold text-clinical-success'>{message}</p>}
+    {message && <Notification as='p' type='success' role='status' className='text-sm font-semibold text-clinical-success'>{message}</Notification>}
   </section>
 }
 
@@ -309,7 +310,7 @@ function EncounterPanel({ encounterId, onSessionExpired, onChanged, onGuardChang
     <EncounterPatientHeader patientName={item.patientName} status={statuses[item.status] || item.status} allergies={activeAllergies}>
       <div className='flex flex-wrap items-start justify-between gap-3'><div className='flex min-w-0 items-start gap-3'><span className='grid h-11 w-11 shrink-0 place-items-center rounded-full bg-clinical-leaf-soft text-clinical-leaf'><FontAwesomeIcon icon={faNotesMedical} /></span><div className='min-w-0'><h2 className='break-words text-xl font-bold'>{item.patientName}</h2><p className='mt-1 break-words text-xs text-clinical-muted'>Người bệnh: {item.patientCode} · Lượt khám: {item.encounterCode}</p></div></div><span className='rounded-full bg-clinical-leaf-soft px-3 py-1 text-xs font-bold text-clinical-success'>{statuses[item.status] || item.status}</span></div>
       <dl className='grid grid-cols-2 gap-3 border-t border-clinical-border pt-3 text-sm sm:grid-cols-3'><div><dt className='text-xs text-clinical-muted'>Chuyên khoa</dt><dd className='break-words font-semibold'>{item.specialtyName}</dd></div><div><dt className='text-xs text-clinical-muted'>Phòng khám</dt><dd className='break-words font-semibold'>{item.roomName}</dd></div><div><dt className='text-xs text-clinical-muted'>Ngày và ca khám</dt><dd className='text-xs'>{dateTime(item.startsAt)} – {time(item.endsAt)}</dd></div></dl>
-      <div className={`rounded-lg px-3 py-2 text-sm ${activeAllergies.length ? 'bg-suncare-100 text-clinical-warning' : 'bg-clinical-canvas text-clinical-muted'}`} role={activeAllergies.length ? 'note' : undefined}><p className='font-semibold'>{activeAllergies.length ? 'Cảnh báo dị ứng' : 'Chưa ghi nhận thông tin dị ứng đang áp dụng'}</p>{activeAllergies.length > 0 ? <ul className='mt-1 max-h-16 space-y-1 overflow-y-auto text-xs'>{activeAllergies.map((allergy) => <li key={allergy.id} className='break-words'>{allergy.substance || allergy.otherNote || 'Chất chưa đối chiếu'} · {severities[allergy.severity]}{allergy.reaction ? ` · ${allergy.reaction}` : ''}</li>)}</ul> : <p className='mt-1 text-xs'>Cần khai thác trực tiếp; không đồng nghĩa không có dị ứng.</p>}</div>
+      <Notification as='div' type='warning' inline className={`rounded-lg px-3 py-2 text-sm ${activeAllergies.length ? 'bg-suncare-100 text-clinical-warning' : 'bg-clinical-canvas text-clinical-muted'}`} role={activeAllergies.length ? 'note' : undefined}><p className='font-semibold'>{activeAllergies.length ? 'Cảnh báo dị ứng' : 'Chưa ghi nhận thông tin dị ứng đang áp dụng'}</p>{activeAllergies.length > 0 ? <ul className='mt-1 max-h-16 space-y-1 overflow-y-auto text-xs'>{activeAllergies.map((allergy) => <li key={allergy.id} className='break-words'>{allergy.substance || allergy.otherNote || 'Chất chưa đối chiếu'} · {severities[allergy.severity]}{allergy.reaction ? ` · ${allergy.reaction}` : ''}</li>)}</ul> : <p className='mt-1 text-xs'>Cần khai thác trực tiếp; không đồng nghĩa không có dị ứng.</p>}</Notification>
       <div className='flex flex-wrap items-center justify-between gap-2 text-xs'><p className='text-clinical-muted'>Viện phí khám bệnh</p><button type='button' disabled={startPending || completionLocked || navigationLocked} onClick={openInvoices} className='min-h-9 rounded-lg border border-clinical-border px-3 font-semibold hover:bg-suncare-50 disabled:opacity-50'>Xem viện phí</button></div>
       {!data.editable && <p className='text-xs text-clinical-muted'>Lượt khám chỉ đọc.</p>}
     </EncounterPatientHeader>
@@ -323,7 +324,7 @@ function EncounterPanel({ encounterId, onSessionExpired, onChanged, onGuardChang
     {item.status === 'PLANNED' && startPending && !busy && <Button onClick={begin}>Thử lại bắt đầu khám</Button>}
     {workflowError && <ErrorBox message={workflowError} onRetry={() => setBillingRevision(value => value + 1)} />}
     {actionError && <ErrorBox message={actionError} onRetry={!hasUnsaved && !startPending && !busy ? refresh : undefined} />}
-    {message && <p ref={messageRef} tabIndex={-1} role='status' className='rounded-lg border border-clinical-success/30 bg-white p-3 text-sm font-semibold text-clinical-success'>{message}</p>}
+    {message && <Notification as='p' type='success' ref={messageRef} tabIndex={-1} role='status' className='rounded-lg border border-clinical-success/30 bg-white p-3 text-sm font-semibold text-clinical-success'>{message}</Notification>}
     <div role='tablist' aria-label='Các mục trong lượt khám' className={`grid gap-2 rounded-2xl border border-clinical-border bg-clinical-canvas p-2 ${encounterSections.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
       {encounterSections.map(([code, label], index) => <button type='button' key={code} role='tab' id={`encounter-tab-${code}`} aria-controls={`encounter-panel-${code}`} aria-selected={activeSection === code} tabIndex={activeSection === code ? 0 : -1} disabled={startPending || completionLocked || (navigationLocked && activeSection !== code)} onClick={() => { if (!navigationLocked && !completionLocked) setActiveSection(code) }} onKeyDown={(event) => navigateSection(event, index)} className={`min-h-14 rounded-xl border px-2 py-3 text-xs font-semibold sm:text-sm disabled:cursor-not-allowed disabled:opacity-50 ${activeSection === code ? 'border-suncare-700 bg-suncare-100 text-suncare-900' : 'border-clinical-border bg-white text-clinical-muted hover:bg-suncare-50'}`}>{label}</button>)}
     </div>
@@ -356,7 +357,7 @@ export default function DoctorEncounters({ onSessionExpired, initialEntry }) {
     setToast(`Đã hoàn tất lượt khám lúc ${dateTime(result.completedAt)}.`)
     refresh()
   }
-  const completionToast = toast && <div role='status' className='fixed right-4 top-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-xl border border-clinical-success/30 bg-white px-4 py-3 text-sm font-semibold text-clinical-success shadow-lg'><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' />{toast}</div>
+  const completionToast = toast && <Notification as='div' type='success' role='status' className='fixed right-4 top-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-xl border border-clinical-success/30 bg-white px-4 py-3 text-sm font-semibold text-clinical-success shadow-lg'><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' />{toast}</Notification>
   const searchTimer = useRef(null)
   useEffect(() => () => window.clearTimeout(searchTimer.current), [])
   useEffect(() => {

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { cloneElement, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FlaskConical } from 'lucide-react'
@@ -60,7 +61,7 @@ function Vitals({ data, disabled, perform, encounterId, errors, onGuardChange })
           <Field label='Thời điểm đo (giờ Việt Nam) *' error={errors.measuredAt}><input type='datetime-local' step='1' required value={form.measuredAt} onChange={(event) => setForm({ ...form, measuredAt: event.target.value })} className={inputClass} /></Field>
           <div className='grid grid-cols-2 gap-3'>{vitalFields.map(([name, label, step, max]) => <Field key={name} label={label} error={errors[name]}><input type='number' min={step} max={max} step={step} value={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.value })} className={inputClass} aria-invalid={Boolean(errors[name])} /></Field>)}</div>
           <div className='flex flex-wrap gap-2'><Button type='submit' variant='primary'>Lưu lần đo</Button><Button onClick={() => { setForm(initial()); setError('') }}>Bỏ số đo chưa lưu</Button></div>
-        </fieldset>{error && <p role='alert' className='text-sm text-clinical-danger'>{error}</p>}</form>
+        </fieldset>{error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{error}</Notification>}</form>
       </details>
       <details className='encounter-fold'><summary className='cursor-pointer text-sm font-semibold'>Các lần đo trước ({data.vitals.length})</summary><ul className='mt-3 space-y-3 text-sm'>{data.vitals.map((item) => <li key={item.id} className='border-t border-clinical-border pt-2'><p className='font-semibold'>{showTime(item.measuredAt)}</p>{vitalFields.filter(([name]) => item[name] != null).map(([name, label]) => <p key={name}>{label}: {item[name]}</p>)}</li>)}</ul></details>
     </div>
@@ -107,7 +108,7 @@ function DiagnosisEditor({ type, data, disabled, encounterId, perform, errors, o
       {editing?.diagnosisCode && !editing.diagnosisConceptId && <p className='text-sm text-clinical-warning'>Mã cũ: {editing.diagnosisCode}. Cần chọn lại mã từ danh mục nếu lưu chẩn đoán xác định.</p>}
       <div className='flex flex-wrap gap-2'><Button type='submit' variant='primary'>{editing ? 'Lưu chẩn đoán' : 'Thêm chẩn đoán'}</Button>{dirty && <Button onClick={clear}>Bỏ chỉnh sửa</Button>}</div>
     </fieldset></form>
-    {error && <p role='alert' className='text-sm text-clinical-danger'>{error}</p>}
+    {error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{error}</Notification>}
     {items.length === 0 ? <p className='rounded-lg bg-clinical-canvas p-3 text-sm text-clinical-muted'>Chưa ghi nhận {title.toLowerCase()}.</p> : <ul className='divide-y divide-clinical-border'>{items.map((item) => <li key={item.id} className='flex flex-wrap items-start justify-between gap-3 py-3'><div className='min-w-0 flex-1'><p className='whitespace-pre-wrap break-words font-semibold'>{item.description}</p><p className='mt-1 text-sm'>{item.diagnosisCode || 'Chưa chọn mã'} · {item.isPrimary ? 'Bệnh chính' : 'Bệnh kèm theo'}</p></div>{data.editable && <Button disabled={disabled} onClick={() => edit(item)}>Sửa</Button>}</li>)}</ul>}
   </section>
 }
@@ -152,7 +153,7 @@ function ClinicalWorkspace({ data, encounterId, section, footerProps, locked, si
       <aside className='order-2 min-w-0 space-y-3 lg:order-1' aria-label='Thông tin lâm sàng liên tục'><Vitals data={data} disabled={disabled} perform={perform} encounterId={encounterId} errors={fields('vitals')} onGuardChange={onGuardChange} />{sidebar}</aside>
       <div className='order-1 min-w-0 space-y-4 lg:order-2'>
         <div id='encounter-panel-clinical' role='tabpanel' aria-labelledby='encounter-tab-clinical' hidden={section !== 'clinical'} className='space-y-4'>
-          <section className={box} aria-label='Hỏi bệnh'><h3 className='border-b border-clinical-border pb-3 font-bold'>Hỏi bệnh</h3>{noteField('chiefComplaint')}<SymptomMultiSelect value={symptoms} onChange={setSymptoms} disabled={disabled} onSessionExpired={onSessionExpired} />{fields('notes').symptoms && <p role='alert' className='text-sm text-clinical-danger'>{fields('notes').symptoms}</p>}{noteField('historyOfPresentIllness')}<p className='text-xs text-clinical-muted'>Bệnh sử ghi nhận thời điểm khởi phát, diễn biến, đặc điểm triệu chứng và điều trị trước đó. Chọn “Lưu hồ sơ khám” để lưu thay đổi.</p></section>
+          <section className={box} aria-label='Hỏi bệnh'><h3 className='border-b border-clinical-border pb-3 font-bold'>Hỏi bệnh</h3>{noteField('chiefComplaint')}<SymptomMultiSelect value={symptoms} onChange={setSymptoms} disabled={disabled} onSessionExpired={onSessionExpired} />{fields('notes').symptoms && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{fields('notes').symptoms}</Notification>}{noteField('historyOfPresentIllness')}<p className='text-xs text-clinical-muted'>Bệnh sử ghi nhận thời điểm khởi phát, diễn biến, đặc điểm triệu chứng và điều trị trước đó. Chọn “Lưu hồ sơ khám” để lưu thay đổi.</p></section>
           <section className={box}><h3 className='border-b border-clinical-border pb-3 font-bold'>Khám thực thể</h3>{noteField('examinationNote')}</section>
           <DiagnosisEditor type='PRELIMINARY' {...{ data, encounterId, disabled, perform, onSessionExpired, onGuardChange }} errors={fields('diagnosis')} />
           {onActivateOrders && <section className={box} aria-label='Chỉ định cận lâm sàng'><h3 className='flex items-center gap-2 font-bold'><FlaskConical size={18} className='text-clinical-leaf' />Cận lâm sàng</h3><p className='text-sm text-clinical-muted'>Chỉ định xét nghiệm và chẩn đoán hình ảnh khi cần bổ sung thông tin cho lượt khám.</p><Button variant='primary' disabled={locked} onClick={onActivateOrders}>+ Thêm chỉ định CLS</Button></section>}
@@ -214,11 +215,11 @@ export default function EncounterClinical({ encounterId, onSessionExpired, secti
     } finally { commandBusy.current = false; setBusy('') }
   }
   if (state.loading) return <p role='status' className='p-4'>Đang tải hồ sơ lâm sàng...</p>
-  if (state.error) return <div className={box}><p role='alert' className='text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử lại dữ liệu khám</Button></div>
+  if (state.error) return <div className={box}><Notification as='p' type='error' inline role='alert' className='text-clinical-danger'>{state.error}</Notification><Button onClick={refresh}>Thử lại dữ liệu khám</Button></div>
   return <div className='min-w-0 space-y-4'>
-    {error && <div role='alert' className='space-y-2 rounded-lg border border-clinical-danger/40 bg-white p-3 text-sm text-clinical-danger'><p>{error}</p>{errors.conflict && <Button disabled={Boolean(busy) || locked} onClick={() => { if (window.confirm('Đọc lại sẽ bỏ nội dung khám chưa lưu. Tiếp tục?')) refresh() }}>Đọc lại bản mới</Button>}</div>}
+    {error && <Notification as='div' type='error' inline role='alert' className='space-y-2 rounded-lg border border-clinical-danger/40 bg-white p-3 text-sm text-clinical-danger'><p>{error}</p>{errors.conflict && <Button disabled={Boolean(busy) || locked} onClick={() => { if (window.confirm('Đọc lại sẽ bỏ nội dung khám chưa lưu. Tiếp tục?')) refresh() }}>Đọc lại bản mới</Button>}</Notification>}
     {message && createPortal(<div className='fixed right-4 top-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-xl border border-clinical-success/30 bg-white p-3 text-sm font-semibold text-clinical-success shadow-lg'>
-      <p role='status' className='flex min-w-0 items-center gap-2'><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' /><span>{message}</span></p>
+      <Notification as='p' type='success' role='status' className='flex min-w-0 items-center gap-2'><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' /><span>{message}</span></Notification>
       <Button onClick={() => setMessage('')} aria-label='Đóng thông báo lưu thành công' className='shrink-0 border-transparent px-3'><FontAwesomeIcon icon={faXmark} aria-hidden='true' /></Button>
     </div>, document.body)}
     {!state.data.editable && <p className='text-sm text-clinical-muted'>Phần ghi nhận khám lâm sàng đang chỉ đọc.</p>}

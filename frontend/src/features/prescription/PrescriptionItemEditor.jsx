@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useId, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus, faCheck } from '@fortawesome/free-solid-svg-icons'
@@ -49,9 +50,9 @@ export default function PrescriptionItemEditor({ item, items, index, disabled, o
       <h4 className='break-words text-sm font-bold'>{item.drugName} {item.strength || ''}</h4>
       <p className='mt-1 break-words text-xs text-clinical-muted'>{item.dosageForm}</p>
     </div><Button disabled={disabled} onClick={onCancel} className='min-h-9 px-3 py-1.5'>Bỏ chỉnh sửa</Button></div>
-    {duplicates.length > 0 && <div role='status' className='space-y-1 text-xs text-clinical-warning'>{duplicates.map((text) => <p key={text}>{text} Kiểm tra trước khi kê.</p>)}</div>}
+    {duplicates.length > 0 && <Notification as='div' type='warning' inline role='status' className='space-y-1 text-xs text-clinical-warning'>{duplicates.map((text) => <p key={text}>{text} Kiểm tra trước khi kê.</p>)}</Notification>}
     <fieldset disabled={disabled} className='min-w-0 space-y-3'>
-      {errors.drugId && <p role='alert' className='text-xs text-clinical-danger'>{errors.drugId}</p>}
+      {errors.drugId && <Notification as='p' type='error' inline role='alert' className='text-xs text-clinical-danger'>{errors.drugId}</Notification>}
       <div className='grid gap-3 sm:grid-cols-2'>
         {definitions.map(([key, label]) => <Field key={key} label={label} error={errors[key]}>{(fieldId, description) =>
           key === 'route' ? <RouteLookup {...propsFor(key, fieldId, description)} value={item.route}

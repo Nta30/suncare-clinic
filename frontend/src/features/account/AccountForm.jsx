@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRight, faHeartPulse } from '@fortawesome/free-solid-svg-icons'
@@ -169,8 +170,8 @@ export default function AccountForm({ mode, closing, onLogin, onRegister, onMode
             {field('loginName', 'text', registering ? 'Bắt buộc * · 3–100 ký tự không dấu, không có khoảng trắng.' : '')}
             {field('password', 'password', registering ? 'Bắt buộc * · Từ 8 đến 72 ký tự.' : '')}
           </div>
-          {message && <div role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite"
-            className={`auth-form-message rounded-xl border px-4 py-3 text-sm font-medium ${message.type === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{message.text}</div>}
+          {message && <Notification as='div' type={message.type === 'error' ? 'error' : 'success'} inline={message.type === 'error'} role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite"
+            className={`auth-form-message rounded-xl border px-4 py-3 text-sm font-medium ${message.type === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{message.text}</Notification>}
           <button disabled={busy} className="auth-submit flex w-full items-center justify-center gap-3 rounded-xl bg-suncare-400 px-5 py-3.5 font-bold text-clinical-ink transition hover:bg-suncare-500 disabled:cursor-wait disabled:opacity-60">
             {busy ? 'Đang xử lý...' : registering ? 'Tạo tài khoản' : 'Đăng nhập'}
             {!busy && <FontAwesomeIcon icon={faArrowRight} />}

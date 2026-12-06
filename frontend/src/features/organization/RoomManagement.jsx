@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRotateRight, faPlus } from '@fortawesome/free-solid-svg-icons'
@@ -25,7 +26,7 @@ function RoomForm({ item, departments, busy, error, fieldErrors, onCancel, onSub
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(form) }} noValidate className='rounded-2xl border border-suncare-200 bg-suncare-50 p-4 sm:p-5'>
       <h2 className='text-lg font-bold'>{item ? 'Chỉnh sửa phòng' : 'Thêm phòng'}</h2>
       {item && <p className='mt-1 text-sm text-clinical-muted'>Khoa và loại phòng được giữ nguyên để bảo toàn lịch sử sử dụng.</p>}
-      {error && <p role='alert' className='mt-3 rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</p>}
+      {error && <Notification as='p' type='error' inline role='alert' className='mt-3 rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</Notification>}
       <div className='mt-4 grid gap-4 sm:grid-cols-2'>
         <label className='block text-sm font-semibold'>Mã phòng <span className='text-clinical-danger'>*</span>
           <input name='code' value={form.code} onChange={change} maxLength={40} aria-invalid={Boolean(fieldErrors.code)} className={inputClass} />
@@ -148,9 +149,9 @@ export default function RoomManagement({ onSessionExpired }) {
           <p className='mt-2 text-sm text-clinical-muted'>Phòng khám thuộc khoa khám; phòng CLS thuộc khoa cận lâm sàng.</p></div>
         <Button onClick={() => void load()} disabled={loading || busy}><FontAwesomeIcon icon={faArrowRotateRight} aria-hidden='true' /> Tải lại</Button>
       </header>
-      {message && <p role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</p>}
-      {listError && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{listError} <button type='button' onClick={() => void load()} className='font-bold underline'>Thử lại</button></p>}
-      {actionError && !editing && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{actionError}</p>}
+      {message && <Notification as='p' type='success' role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</Notification>}
+      {listError && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{listError} <button type='button' onClick={() => void load()} className='font-bold underline'>Thử lại</button></Notification>}
+      {actionError && !editing && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{actionError}</Notification>}
       {editing && <RoomForm key={editing.item?.id || 'new'} item={editing.item} departments={departments} busy={busy} error={actionError} fieldErrors={fieldErrors} onCancel={() => setEditing(null)} onSubmit={(form) => void save(form)} />}
       <div className='flex justify-end'><Button variant='primary' onClick={() => openForm()}><FontAwesomeIcon icon={faPlus} aria-hidden='true' /> Thêm phòng</Button></div>
       <div className='grid gap-3 rounded-2xl border border-clinical-border bg-white p-4 sm:grid-cols-3'>

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -277,7 +278,7 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
           <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Đang tải chi tiết lịch khám...</p>
         </div>}
         {detailState === 'error' && <div className='space-y-4 rounded-xl border border-clinical-danger/40 bg-white p-5'>
-          <p role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được chi tiết lịch khám</p>
+          <Notification as='p' type='error' inline role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được chi tiết lịch khám</Notification>
           <p className='text-sm text-clinical-muted'>{detailError}</p>
           <div className='flex flex-wrap gap-3'>
             <Button onClick={closeAppointment}><FontAwesomeIcon icon={faArrowLeft} aria-hidden='true' />Quay lại danh sách</Button>
@@ -319,7 +320,7 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
 
       {viewState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Đang tải lịch hẹn...</p>}
       {viewState === 'error' && <div className='rounded-xl border border-clinical-danger/40 bg-white p-5'>
-        <p role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được lịch hẹn</p>
+        <Notification as='p' type='error' inline role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được lịch hẹn</Notification>
         <p className='mt-1 text-sm text-clinical-muted'>{errorMessage}</p>
         <Button className='mt-4' onClick={reloadAppointments}>Thử lại</Button>
       </div>}

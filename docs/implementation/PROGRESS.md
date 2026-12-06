@@ -1,3 +1,85 @@
+## P40.cloud — 2026-12-07 — ảnh CLS mới Cloudinary authenticated, IN_PROGRESS
+
+- Chủ dự án yêu cầu chuyển ảnh CLS sang Cloudinary, thay quyết định SQL-only2026-11-29. Phạm vi code: upload mới trên Cloudinary private delivery authenticated, giữ đọc ảnh SQL cũ; không tự di chuyển/xóa ảnh hiện hữu, không thay avatar public. Dùng ba biến CLOUDINARY hiện có, không thêm secret/dependency/preset hoặc migration; V25 đã cho phép metadata cloud khi binary_data NULL.
+- Thêm CloudinaryClinicalClient: signed upload/type authenticated/overwrite=false, asset ID ngẫu nhiên không chứa thông tin bệnh nhân, kiểm public_id/type/resource/format/size/HTTPS cloud URL; tải qua private_download_url ký có hạn chỉ backend dùng, giới hạn bytes; destroy authenticated có xác nhận. ClinicalStoredImageReader kiểm hash/size trước trả ảnh cloud. Không mở URL công khai, không chuyển provider URL/token xuống UI.
+- ClinicalAttachmentService/Transactions/Repository: kiểm trước provider rồi kiểm lại quyền/LAB/phòng/ca/DRAFT/order/queue/version/số lượng dưới khóa trước commit; FileObject metadata + attachment + audit + receipt nguyên tử. Audit intent bền vững trước upload lưu public_id để xử lý timeout/crash/commit chưa rõ; request đã commit replay theo key/hash. Provider upload/read/destroy đều ngoài transaction SQL.
+- Xóa DRAFT gỡ attachment, giữ metadata cloud QUARANTINED; chỉ destroy khi metadata đó không còn ResultAttachment tham chiếu, xóa metadata sau provider xác nhận. Provider lỗi giữ metadata/audit/log cho đối soát thủ công; chưa thêm job tự retry. Provider timeout/DB lỗi không tự xóa khi chưa rõ commit. FileObject/bytes SQL cũ vẫn đọc/xóa theo quy tắc cũ, không tự chuyển dữ liệu.
+- Đồng bộ cả LAB API, doctor review và patient EMR: giữ kiểm quyền ở service trong transaction, chỉ tải cloud sau khi service trả về. Giữ API/DTO frontend, JPG/JPEG/PNG,5 MiB/ảnh,5 ảnh/kết quả và CONFIRMED/PUBLISHED bất biến. media-policy.available phản ánh có cấu hình Cloudinary, không phải kết quả kiểm provider thực.
+- Cập nhật AGENTS/D21/dictionary/quyền/transaction/AT47/SCHEMA_PLAN và tài liệu API. Giữ nguyên thay đổi UI/.env của các yêu cầu trước; không commit/push.
+- Kiểm chứng: Java21, `backend/.\\mvnw.cmd -o -DskipTests compile` BUILD SUCCESS,276 source files,exit0. Không chạy test, test-compile, lint/build/browser hoặc upload/destroy thật, không kết nối/ghi DB trong lượt này theo yêu cầu không kiểm thử. Các SQL IT ảnh lịch sử chưa được chuyển sang provider double/contract Cloudinary, không dùng chúng làm bằng chứng hiện hành hoặc chạy lại với secret thật khi chưa điều chỉnh fixture.
+- P40.cloud **IN_PROGRESS**, không đánh dấu DONE hoặc kế thừa PASS SQL cũ. Bước tiếp theo duy nhất: khởi động lại backend và nghiệm thu luồng LAB upload/xem/xóa, doctor/patient read và quyền/race/provider failures khi chủ dự án cho phép kiểm chứng.
+
+## P20.facility-demo — 2026-12-07 — cấu hình cơ sở minh họa
+
+- Theo yêu cầu đồ án, điền riêng hai khóa cơ sở hóa đơn trong `.env`: Phòng khám Suncare (DEMO), Số12 đường Mỹ Đình, Hà Nội (địa chỉ minh họa). Dùng Unicode escape tương thích Java properties; giữ mọi cấu hình/secret khác. Bổ sung khóa trống vào .env.example; giữ kiểm tra cấu hình và snapshot chứng từ trong code.
+- Không gọi phát hành hoặc ghi DB, không chạy kiểm thử. Backend cần khởi động lại để nạp cấu hình; bước tiếp theo: người dùng restart backend rồi thử phát hành hóa đơn trên UI.
+
+## SePay LIVE readiness — 2026-12-07,03:02 — kiểm tra chỉ đọc
+
+- `.env` có enabled=true/mode=LIVE/MB/prefixSC, account đúng định dạng, name có giá trị, secret đủ32 ký tự; không in thông tin nhận tiền/secret. Backend8080 PID17016 khởi động03:01:42 sau .env02:59:28; health UP. Tunnel người dùng mở `https://editions-summaries-favor-arrival.trycloudflare.com/health` trả UP qua proxy18082.
+- Đọc SQL ở127.0.0.1:1433/SuncareClinic: ba CHECK provider/method đã cho SEPAY, ClinicalQueueEntry.checked_in_by nullable. Không thấy bản ghi version30 trong flyway_schema_history, không tự repair/migrate; trạng thái schema này chưa chứng minh backend đang kết nối đúng instance (truy vấn session theo PID không có dòng).
+- Không POST webhook giả hoặc ghi thanh toán/DB. Chưa quan sát webhook SePay thực, QR trên hóa đơn hay phân bổ tiền thật; bước tiếp theo duy nhất: người dùng mở hóa đơn đã phát hành còn nợ, xem QR và thực hiện thanh toán thật đã được họ chấp thuận, rồi đối chiếu log/số dư nếu cần.
+
+## SePay LIVE tunnel — 2026-12-07 — chờ mở tunnel thủ công
+
+- Người dùng yêu cầu LIVE và tạo tunnel. Backend8080 health UP. Tải cloudflared2026.12.0 từ GitHub Cloudflare, đối chiếu SHA256 với release digest; binary và log nằm ignored `backend/target/sepay-tunnel/`.
+- Node proxy PID32244 trên127.0.0.1:18082 đã chạy, GET /health UP; chỉ forward POST /api/payments/sepay/live/webhook tới8080, giữ raw body và header HMAC, giới hạn64KiB; các route khác404. Không gọi webhook hoặc ghi thanh toán/DB, không thay .env hay restart backend.
+- Lệnh Start-Process cloudflared bị tool policy chặn với thông báo blocked by policy, chưa có URL HTTPS. Proxy giữ chạy để người dùng mở cloudflared thủ công; không tuyên bố tunnel hoạt động. Tiếp theo duy nhất: người dùng chạy cloudflared trỏ18082 và lấy URL để khai báo webhook SePay. Chưa nghiệm thu LIVE/payment.
+
+## P04.password-dialog — 2026-12-07 — nút đổi mật khẩu
+
+- Component ChangePassword dùng chung mọi tài khoản: chỉ hiện nút Đổi mật khẩu, bấm mở FormDialog chứa form hiện có. Hủy/×/Escape xóa dữ liệu mật khẩu và trạng thái hiện mật khẩu; chặn đóng khi đang gửi. Giữ validation, API, lỗi/toast và đăng xuất các phiên sau khi đổi thành công. Không chạy test/lint/build/browser hoặc ghi DB theo yêu cầu hiện hành. Tiếp theo: nghiệm thu form đổi mật khẩu khi được phép kiểm thử.
+
+## P19.allergen / P22.drug — 2026-12-07 — form danh mục dạng hộp thoại
+
+- Thêm nút Thêm mới ở header danh mục chất gây dị ứng và thuốc; bỏ cột form luôn hiện bên cạnh, danh sách dùng toàn chiều ngang. Thêm mới mở form trống, Sửa mở form dữ liệu đã chọn trong hộp thoại; Hủy/×/Escape đóng, lưu thành công đóng và cập nhật danh sách/toast, lỗi giữ form để sửa. Giữ API, version, validation và mã bất biến khi sửa.
+- Thêm `FormDialog.jsx` dùng chung: giới hạn chiều cao/cuộn nội dung, focus vào trường nhập, giữ Tab trong form, trả focus về nút mở khi đóng, khóa cuộn nền, chặn đóng trong lúc lưu. Không thêm dependency hoặc đổi backend/DB.
+- Không chạy test/lint/build/browser hoặc ghi DB theo yêu cầu hiện hành. Bước tiếp theo: nghiệm thu mở/thêm/sửa/hủy và lỗi trong hai form khi được phép kiểm thử.
+
+## P08.buttons — 2026-12-07 — nút thao tác khoa/chuyên khoa
+
+- Đổi Liên kết và Chỉnh sửa khoa, Chỉnh sửa chuyên khoa từ chữ gạch chân sang component Button dùng chung; giữ handler và aria-expanded. Không chạy test/lint/build/browser theo yêu cầu hiện hành. Tiếp theo: kiểm tra giao diện khi được phép kiểm thử.
+
+## P39.staff-avatar — 2026-12-07 — hiển thị ảnh trong quản lý nhân viên
+
+- Sửa component `Avatar` của `StaffManagement.jsx`: dùng `avatarUrl` API đã trả thay vì luôn hiển thị chữ viết tắt; áp dụng danh sách desktop/mobile và phần chi tiết dùng chung component. Ảnh cắt vừa khung, chỉ fallback chữ khi thiếu URL hoặc tải ảnh lỗi; URL mới được thử lại độc lập URL lỗi cũ.
+- Không đổi API/DB, không chạy test/lint/build/browser theo yêu cầu hiện hành. Bước tiếp theo: nghiệm thu hiển thị ảnh nhân viên khi được phép kiểm thử.
+
+## P05.portal — 2026-12-07 — bỏ giới thiệu trong các portal
+
+- Bỏ menu Giới thiệu khi đã đăng nhập và toàn bộ trang home giới thiệu/điều hướng vai trò cũ trong `App.jsx`; dọn dữ liệu/menu/hàm làm mới quyền chỉ dùng tại trang đã bỏ. Giữ dashboard nghiệp vụ của từng vai trò. Tài khoản không khớp dashboard vào hồ sơ cá nhân thay vì home cũ. Trang giới thiệu công khai trước đăng nhập vẫn giữ.
+- Không chạy test/lint/build/browser hoặc ghi DB theo yêu cầu hiện hành. Chưa nghiệm thu runtime; bước tiếp theo: kiểm tra điều hướng các portal khi được phép kiểm thử.
+
+## P01.toast — 2026-12-07 — thông báo chung trên Web, IN_PROGRESS
+
+- Sửa overflow vùng toast thành hidden để không sinh thanh cuộn khi trượt; thêm thanh đếm ngược 3 giây ở đáy toast, hết thời gian thì dùng hiệu ứng thu về phải đã có. Không chạy kiểm thử theo yêu cầu hiện hành.
+
+- Bổ sung theo phản hồi: khi hết 3 giây hoặc bấm ×, toast chuyển sang trạng thái closing, trượt về bên phải và mờ dần trong 250 ms rồi mới xóa. Giữ reduced motion; không chạy kiểm thử theo yêu cầu hiện hành.
+
+- Theo yêu cầu áp dụng toàn Web: thêm `services/toast.js`, `Notification.jsx`, `ToastViewport.jsx` và CSS module; gắn viewport một lần tại `main.jsx`, portal vào body để hiện trên modal. Toast góc trên bên phải, trượt từ phải vào, tự đóng sau 3 giây, có nút ×, màu xanh lá/đỏ/vàng/xanh dương cho success/error/warning/info. Hỗ trợ màn nhỏ, live region và reduced motion; không thêm dependency.
+- Chuyển thông báo kết quả thao tác và lỗi hiện có ở các nhóm account, appointment, organization, scheduling, encounter, clinical, prescription, billing, medicalrecord, reporting qua component chung. Không dùng MutationObserver hoặc chặn toàn bộ fetch để suy đoán thành công. Chống trùng cùng nội dung/loại đang hiển thị, giữ toast khi điều hướng.
+- Lỗi/cảnh báo quan trọng, nội dung cần sửa và nút retry/tải lại vẫn giữ trên trang khi toast đã đóng; trạng thái tải, preview, dữ liệu rỗng, số kết quả và hộp xác nhận không bị chuyển thành thông báo thành công. Sao chép VietQR gọi toast trực tiếp để hỗ trợ bấm nhiều lần.
+- Không chạy test/lint/build/browser, không gọi API/provider, không tạo DB hoặc ghi DB chính theo yêu cầu hiện hành. Rà cú pháp 101 file JS/JSX bằng parser sẵn có đạt (đã sửa một closing tag khi chuyển component); chưa có bằng chứng runtime, chưa đánh dấu DONE.
+- Tiếp theo duy nhất: nghiệm thu toast trên Web (thành công/lỗi/cảnh báo, modal, mobile, đóng ngay và hết 3 giây) khi chủ dự án cho phép kiểm thử.
+
+## P39 — 2026-12-07 — xem trước ngay tại ảnh đại diện
+
+- Theo yêu cầu từ ảnh chụp: chuyển ảnh xem trước vào chính vòng tròn avatar (thay chữ viết tắt/ảnh hiện tại), bỏ thumbnail riêng. Chọn ảnh chỉ đổi preview tại máy; Lưu mới gọi API, Hủy hoặc ảnh không hợp lệ trả về ảnh đã lưu. Dùng chung cho hồ sơ cá nhân và quản lý nhân viên.
+- Chỉ kiểm tra sự hiện diện của ba giá trị Cloudinary trong `.env` (đều đã điền), không in secret. Backend đọc cấu hình lúc khởi động; cần khởi động lại backend để nạp `.env` mới. Chưa xác minh cấu hình của process đang chạy.
+- Không chạy test/lint/build/browser, không gọi provider hoặc ghi DB theo yêu cầu trước. P39 vẫn IN_PROGRESS; bước tiếp theo là nghiệm thu upload/AT46 khi được phép.
+
+## P39 — 2026-12-07 — hoàn thiện code avatar, chưa nghiệm thu runtime
+
+- Chủ dự án đã điền Cloudinary trong `.env`, thông báo đã xóa DB kiểm thử và yêu cầu chỉ code, không kiểm thử. Không tạo lại DB, không chạy test/lint/build/browser, không gọi Cloudinary hoặc API và không ghi DB chính trong lượt này. Chưa xác minh thông tin Cloudinary hoặc upload thực tế.
+- Rà soát luồng hiện có: `POST /api/accounts/profile/avatar` cho hồ sơ bản thân Patient/Staff; admin thay ảnh nhân viên qua endpoint riêng. Backend kiểm nội dung JPEG/PNG, tối đa 5 MiB/4.096 px mỗi chiều, quyền/version; gọi Cloudinary ngoài transaction và chỉ lưu URL/public_id. Giữ xử lý DB lỗi không xóa ảnh cũ và kiểm tham chiếu trước dọn ảnh.
+- Sửa `ProfileAvatar.jsx`: chặn lưu khi đang upload; báo trạng thái bận cho công cụ hỗ trợ; khi conflict hoặc không xác minh được phản hồi do lỗi mạng/timeout thì yêu cầu tải lại trước khi gửi tiếp. Không hiển thị thành công khi chưa có URL/version xác nhận. Nút tải lại dùng nhãn chung cho hồ sơ bản thân và nhân viên.
+- Sửa `PersonalProfile.jsx`: nối nút tải lại vào vùng avatar, khởi tạo lại trạng thái chọn ảnh/lỗi theo code/version/lần tải lại để không bị kẹt sau conflict. Giữ chọn ảnh, preview, hủy chọn, giới hạn tệp và thông báo thành công đã có.
+- Bổ sung ba khóa Cloudinary trống vào `.env.example`; không đọc/in giá trị bí mật hoặc sửa `.env`. Không thêm dependency/migration. Thay đổi UI chỉ ở logic/trạng thái của component hiện có; skill frontend được repo tham chiếu không tồn tại tại đường dẫn đã chỉ định hoặc các thư mục skills đã tìm.
+- Trạng thái P39 vẫn **IN_PROGRESS**: code đã bổ sung, chưa có bằng chứng live Cloudinary/browser/AT46 cho phiên này theo yêu cầu không kiểm thử. Không dùng kết quả cũ để tuyên bố DONE.
+- Việc tiếp theo duy nhất: nghiệm thu P39/AT46 trên môi trường kiểm thử khi chủ dự án cho phép kiểm thử trở lại.
+
+---
+
 ## DEMO.RELEASE.INVOICE.inspect — 2026-12-06 — đối chiếu giao diện/khả năng phát hành, chưa gửi lệnh issue
 
 - Người dùng báo5190 khác giao diện và không phát hành hóa đơn. Đối chiếu HTTP source App.jsx, EncounterInvoices.jsx, index.css giữa localhost5173 và127.0.0.1:5190: giống nhau sau chuẩn hóa cache hash Vite;5189 cũng trả cùng module. Không có bằng chứng5190 dùng giao diện cũ. Phiên đăng nhập/Portal/dữ liệu theo origin khác nhau cần đối chiếu đúng tài khoản.
@@ -3119,7 +3201,8 @@ Chi tiết và điều kiện nghiệm thu của từng mã nằm trong `AGENTS.
 | P37 | OUT_OF_SCOPE | R01: bỏ khám online/hoàn tiền; bằng chứng và kết quả cũ giữ trong nhật ký lịch sử, không đồng nghĩa chức năng được giữ đã DONE.  P37.a–d đã chọn LiveKit Cloud, cấp token, nối Web và ghi lịch sử kết nối lại. Còn kiểm thử cuộc gọi thật và AT44. |
 | P38 | OUT_OF_SCOPE | R01: bỏ khám online/hoàn tiền; bằng chứng và kết quả cũ giữ trong nhật ký lịch sử, không đồng nghĩa chức năng được giữ đã DONE.  Theo lộ trình trong AGENTS.md. |
 | P39 | IN_PROGRESS | Đã có API/UI Cloudinary avatar từ main; R04.a kiểm6 avatar SQL với provider spy và hồi quy account, giữ version/owner/admin/rollback/ảnh cũ. Chưa Cloudinary live hoặc browser trong lượt này, không DONE từ mock |
-| P40 | IN_PROGRESS | P40.a làm sớm và chuyển sang ảnh SQL theo quyết định2026-11-29; còn phạm vi đính chính theo successor/quy trình sau phát hành ở bước riêng. |
+| P40 | IN_PROGRESS | P40.cloud2026-12-07 đổi upload mới sang Cloudinary authenticated, giữ SQL cũ; compile đạt, chưa nghiệm thu provider/browser/quyền/race. P40.a SQL là bằng chứng lịch sử; đính chính vẫn riêng. |
+| P40.cloud | IN_PROGRESS | Cloudinary signed/authenticated + metadata FileObject, đọc qua API LAB/doctor/patient ngoài transaction, audit intent/quarantine cho cleanup; Java21 compile PASS, không test/provider/DB theo yêu cầu. |
 | P40.a | DONE | Ảnh SQL LAB/IMAGING, giới hạn/quyền/DRAFT/rowversion/retry/rollback/race đạt;40 Backend +4 browser/lint/build PASS. V25 thử trước main, checksum2016199512; server default/Flyway false. Chưa avatar/đính chính/phát hành. |
 | P41 | IN_PROGRESS | P41.patient.a–d / UC03 Web bệnh nhân DONE: API list/detail/ảnh + UI thật, tìm/lọc/phân trang/chỉ định/FINAL/kết quả PUBLISHED/đơn ISSUED; PASS36 kiểm tra đích/default/browser DB Test 2026-12-06. Lịch sử bác sĩ trước đó đã có; chưa đánh DONE toàn P41/Android hoặc toàn AT37/38/48. Xem bàn giao P41.patient.d. |
 | P42 | IN_PROGRESS | R03.b QR hiện hành trên bản in A4 đã có API/owner/cashier print, số dư/hạn/stale/paid, browser/PDF/provider spy đạt; chưa Sandbox/quét QR thật. Giữ snapshot/F02–F04 và lịch sử P42.a |

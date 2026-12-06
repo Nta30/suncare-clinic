@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faMoneyBill, faFileInvoice, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -42,7 +43,7 @@ export default function CashierDashboard({ onSessionExpired, onNavigate }) {
       <p className='w-full text-xs text-clinical-muted'>Tối đa 93 ngày Việt Nam. Lọc giao dịch và thống kê phương thức; công nợ hiện tại tính mọi ngày, thực thu hôm nay giữ nguyên ngày hôm nay.</p>
     </form>
     {state.loading && <p className={panel} role='status'>Đang tải Dashboard thu ngân...</p>}
-    {state.error && <div className={panel} role='alert'><p className='mb-3 text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử lại</Button></div>}
+    {state.error && <Notification as='div' type='error' inline className={panel} role='alert'><p className='mb-3 text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử lại</Button></Notification>}
     {data && <>
       <div className='grid gap-3 min-[375px]:grid-cols-2 xl:grid-cols-4'>{[
         ['Hóa đơn chờ thanh toán', String(data.pendingCount), 'Mọi ngày · gồm thanh toán một phần', faFileInvoice],

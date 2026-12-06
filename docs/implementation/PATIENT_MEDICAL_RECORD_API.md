@@ -1,5 +1,7 @@
 # API hồ sơ bệnh án bệnh nhân
 
+> Cập nhật2026-12-07: nội dung ảnh hỗ trợ Cloudinary authenticated cho ảnh mới và binary SQL cho ảnh cũ. Service kiểm quyền patient/owner/Encounter/ResultVersion công bố trước, controller tải nội dung qua ClinicalStoredImageReader sau khi transaction đã kết thúc. Giữ nguyên endpoint, MIME, Cache-Control no-store và phản hồi bytes; không trả URL Cloudinary/token cho bệnh nhân. Quyết định thay storage không mở quyền đọc DRAFT hoặc hồ sơ người khác.
+
 ## P41.patient.d — UC03 Web end-to-end, hợp đồng hiện hành 2026-12-06
 
 - Giữ bốn endpoint GET bên dưới và quyền PATIENT/owner ở mỗi request. Danh sách bổ sung `search` (mặc định rỗng, tối đa100 ký tự) và `filter=ALL|WITH_CLS|WITHOUT_CLS|WITH_PRESCRIPTION`. Tìm chứa theo mã Encounter, tên bác sĩ/chuyên khoa/khoa trên toàn bộ dữ liệu đủ điều kiện trước phân trang; SQL tham số hóa và escape ký tự LIKE, không lọc riêng trang đang hiển thị. Filter không hợp lệ400 `INVALID_MEDICAL_RECORD_FILTER`.

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowLeft, faChevronRight, faFlask, faFilePrescription, faMagnifyingGlass, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -24,7 +25,7 @@ function navigate(value) {
 function Empty({ children }) { return <p className='rounded-xl border border-dashed border-clinical-border bg-white p-7 text-center text-sm text-clinical-muted'>{children}</p> }
 function Text({ children }) { return <p className='whitespace-pre-wrap break-words text-sm leading-6'>{children || 'Chưa ghi nhận.'}</p> }
 function Badge({ children, positive = true }) { return <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${positive ? 'border-clinical-success/25 bg-clinical-leaf-soft text-clinical-success' : 'border-clinical-border bg-clinical-canvas text-clinical-muted'}`}>{children}</span> }
-function ErrorState({ error, onRetry }) { return <div role='alert' className={`${card} space-y-3`}><p className='text-sm text-clinical-danger'>{error}</p><Button onClick={onRetry}>Thử tải lại</Button></div> }
+function ErrorState({ error, onRetry }) { return <Notification as='div' type='error' inline role='alert' className={`${card} space-y-3`}><p className='text-sm text-clinical-danger'>{error}</p><Button onClick={onRetry}>Thử tải lại</Button></Notification> }
 
 function RecordHeader({ item, list = false, onOpen }) {
   return <article className={card}>

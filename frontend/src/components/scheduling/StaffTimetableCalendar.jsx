@@ -1,3 +1,4 @@
+import Notification from '../ui/Notification'
 import Button from '../ui/Button'
 import { time, dateLabel, addDays, currentWeek } from '../../utils/timetable'
 
@@ -17,7 +18,7 @@ export default function StaffTimetableCalendar({ week, onWeekChange, onRefresh, 
       <span className='text-sm font-semibold'>{dateLabel(week)} – {dateLabel(days[6])}, {week.slice(0, 4)}</span>
     </div>
     {state.loading ? <p role='status' className='py-4 text-clinical-muted'>Đang tải...</p> : state.error ?
-      <div role='alert' className='space-y-3 py-4'><p className='text-clinical-danger'>{state.error}</p><Button onClick={onRefresh}>Thử lại</Button></div> :
+      <Notification as='div' type='error' inline role='alert' className='space-y-3 py-4'><p className='text-clinical-danger'>{state.error}</p><Button onClick={onRefresh}>Thử lại</Button></Notification> :
       state.data.length === 0 ? <p className='rounded-xl border border-dashed border-clinical-border-strong bg-white p-6'>Chưa có ca làm việc được công bố trong tuần này. Hãy chọn tuần khác hoặc tải lại.</p> :
         <div className='max-w-full overflow-x-auto rounded-xl border border-clinical-border bg-white' tabIndex={0} role='region' aria-label='Thời khóa biểu theo ngày và ca'>
           <table className='w-full min-w-[960px] table-fixed text-sm'>

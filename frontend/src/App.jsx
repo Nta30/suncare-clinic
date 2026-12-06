@@ -1,6 +1,7 @@
+import Notification from './components/ui/Notification'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faHeartPulse, faCalendarCheck, faClipboard, faMoneyBill, faGear, faRightFromBracket } from '@fortawesome/free-solid-svg-icons'
+import { faHeartPulse, faClipboard, faRightFromBracket } from '@fortawesome/free-solid-svg-icons'
 import AccountForm from './features/account/AccountForm'
 import PersonalProfile from './features/account/PersonalProfile'
 import ChangePassword from './features/account/ChangePassword'
@@ -31,19 +32,6 @@ const DrugManagement = lazy(() => import('./features/prescription/DrugManagement
 const LabWorkspace = lazy(() => import('./features/clinical/LabWorkspace'))
 const CashierPayments = lazy(() => import('./features/billing/CashierPayments'))
 
-const roleLabels = {
-  PATIENT: 'Bệnh nhân', DOCTOR: 'Bác sĩ', LAB_STAFF: 'Nhân viên cận lâm sàng',
-  DEPARTMENT_HEAD: 'Trưởng khoa', CASHIER: 'Thu ngân', SYSTEM_ADMIN: 'Quản trị viên',
-}
-
-const plannedLinks = [
-  { title: 'Lịch khám được giao', icon: faCalendarCheck, roles: ['DOCTOR', 'DEPARTMENT_HEAD'], mode: 'doctor-appointments' },
-  { title: 'Khám trực tiếp', icon: faClipboard, roles: ['DOCTOR'], mode: 'doctor-encounters' },
-  { title: 'Tiếp nhận cận lâm sàng', icon: faClipboard, roles: ['LAB_STAFF'], mode: 'lab-workspace' },
-  { title: 'Thu phí', icon: faMoneyBill, roles: ['CASHIER'], mode: 'cashier-payments', description: 'Tra cứu hóa đơn và xác nhận thanh toán tiền mặt' },
-  { title: 'Quản trị', icon: faGear, roles: ['SYSTEM_ADMIN'] },
-]
-
 function selectedClinicalPortal(account) {
   try { return sessionStorage.getItem(`suncare.portal.${account.accountId}`) === 'doctor' ? 'doctor' : 'head' } catch { return 'head' }
 }
@@ -56,7 +44,7 @@ function signedInMode(account) {
   if (account.roles.includes('DEPARTMENT_HEAD') && selectedClinicalPortal(account) === 'head') return 'head-dashboard'
   if (account.roles.includes('DOCTOR')) return 'doctor-dashboard'
   if (account.roles.includes('CASHIER')) return 'cashier-dashboard'
-  return 'home'
+  return 'account'
 }
 
 function App() {
@@ -171,21 +159,6 @@ function App() {
     }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180)
   }
 
-  async function refreshAccount() {
-    setAuthError('')
-    try {
-      setAccount(await getCurrentAccount(getToken()))
-    } catch (error) {
-      if (error.status === 401) {
-        clearToken()
-        setAccount(null)
-        setAuthState('guest')
-        setMode('home')
-      }
-      setAuthError(error.message)
-    }
-  }
-
   const handleSessionExpired = useCallback((message = 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.') => {
     setPasswordChanged(false)
     clearToken()
@@ -201,7 +174,6 @@ function App() {
     setMode(portal === 'head' ? 'head-dashboard' : 'doctor-dashboard')
   }
 
-  const availableLinks = plannedLinks.filter((link) => account?.roles.some((role) => link.roles.includes(role)))
 
   return (
       <div className={`flex flex-col bg-clinical-canvas text-clinical-ink ${authState === 'signedIn' && ['onsite-search', 'department-schedule'].includes(mode) ? 'min-h-svh xl:h-svh xl:overflow-hidden' : 'min-h-svh'}`}>
@@ -212,7 +184,7 @@ function App() {
             <span className="text-lg font-extrabold tracking-wide">SUNCARE <span className="text-clinical-leaf">CLINIC</span></span>
           </div>
           <nav className="flex w-full flex-wrap items-center gap-1 text-sm font-semibold sm:w-auto sm:gap-3" aria-label="Điều hướng tài khoản">
-            <button onClick={() => changeMode('home')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Giới thiệu</button>
+            {authState === 'guest' && <button onClick={() => changeMode('home')} className="rounded-lg px-3 py-2 hover:bg-suncare-100">Giới thiệu</button>}
             {authState === 'signedIn' ? <>
               {account?.roles.includes('DEPARTMENT_HEAD') && <>
                 <button onClick={() => chooseClinicalPortal('head')} aria-current={mode === 'head-dashboard' ? 'page' : undefined} className={`rounded-lg px-3 py-2 hover:bg-suncare-100 ${mode === 'head-dashboard' ? 'bg-suncare-100 text-suncare-700' : ''}`}>Dashboard trưởng khoa</button>
@@ -290,7 +262,7 @@ function App() {
           <Suspense fallback={<p role='status'>Đang tải trang chủ...</p>}><PatientDashboard onSessionExpired={handleSessionExpired}
             onNavigate={(target) => { if (target === 'patient-medical-records') window.location.hash = 'medical-records'; setMode(target) }}
             onOpenRecord={(id, tab) => { window.location.hash = `medical-records?encounter=${encodeURIComponent(id)}&tab=${tab}`; setMode('patient-medical-records') }} /></Suspense>}
-        {authError && <div role={passwordChanged ? 'status' : 'alert'} className={`mb-6 rounded-xl border p-4 ${passwordChanged ? 'border-clinical-border bg-clinical-leaf-soft text-clinical-success' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>{authError}</div>}
+        {authError && <Notification as='div' type={passwordChanged ? 'success' : 'error'} inline={!passwordChanged} role={passwordChanged ? 'status' : 'alert'} className={`mb-6 rounded-xl border p-4 ${passwordChanged ? 'border-clinical-border bg-clinical-leaf-soft text-clinical-success' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>{authError}</Notification>}
         {authState === 'loading' && <p role="status" className="rounded-2xl bg-white p-6">Đang kiểm tra phiên đăng nhập...</p>}
         {authState === 'error' && <button onClick={() => window.location.reload()} className="rounded-xl bg-suncare-700 px-5 py-3 text-white">Thử kết nối lại</button>}
         {authState === 'guest' && (mode === 'login' || mode === 'register') &&
@@ -340,28 +312,6 @@ function App() {
               <p className="mt-3 max-w-lg leading-7 text-clinical-muted">Thông tin bác sĩ và lịch làm việc đang được cập nhật. Suncare sẽ hiển thị danh sách sau khi có dữ liệu được xác nhận.</p>
             </section>
           </div>
-        </>}
-        {authState === 'signedIn' && mode === 'home' && <>
-          <section className="rounded-2xl border border-suncare-200 bg-suncare-100 p-7 text-clinical-ink sm:p-10">
-            <p className="text-sm font-semibold text-suncare-700">Suncare Clinic</p>
-            <h1 className="mt-3 text-3xl font-bold sm:text-4xl">{account ? `Xin chào, ${account.loginName}` : 'Chào mừng đến Suncare Clinic'}</h1>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-clinical-muted">Các chức năng dành cho tài khoản của bạn sẽ xuất hiện tại đây khi được triển khai.</p>
-          </section>
-          {account && <section className="mt-8 grid gap-5 lg:grid-cols-[1fr_1.3fr]">
-            <article className="rounded-2xl border border-clinical-border bg-white p-6">
-              <h2 className="text-lg font-bold">Tài khoản hiện tại</h2>
-              <p className="mt-3 text-sm text-clinical-muted">Mã tài khoản: {account.accountId}</p>
-              <p className="mt-2 text-sm text-clinical-muted">Vai trò: {account.roles.map((role) => roleLabels[role] || role).join(', ') || 'Chưa được cấp vai trò'}</p>
-              <button onClick={refreshAccount} className="mt-5 text-sm font-semibold text-suncare-700 hover:underline">Làm mới quyền</button>
-            </article>
-            <article className="rounded-2xl border border-clinical-border bg-white p-6">
-              <h2 className="text-lg font-bold">Điều hướng theo vai trò</h2>
-              {availableLinks.length === 0 ? <p className="mt-3 text-sm text-clinical-muted">Chưa có mục phù hợp với vai trò hiện tại.</p> :
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">{availableLinks.map((link) => link.mode
-                  ? <button key={link.title} type="button" onClick={() => { if (link.mode === 'doctor-encounters') setDoctorEntry(null); if (link.mode === 'lab-workspace') setLabEntry(null); if (link.mode === 'cashier-payments') setCashierEntry(null); setMode(link.mode) }} className="rounded-xl bg-clinical-canvas p-4 text-left text-sm hover:bg-suncare-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suncare-700"><FontAwesomeIcon icon={link.icon} className="mr-2 text-suncare-700" />{link.title}<p className="mt-1 text-xs text-clinical-muted">{link.description || 'Mở danh sách lịch khám được phân cho bạn'}</p></button>
-                  : <div key={link.title} className="rounded-xl bg-clinical-canvas p-4 text-sm"><FontAwesomeIcon icon={link.icon} className="mr-2 text-suncare-700" />{link.title}<p className="mt-1 text-xs text-clinical-muted">Sẽ triển khai ở bước sau</p></div>)}</div>}
-            </article>
-          </section>}
         </>}
         {authState === 'signedIn' && mode === 'account' &&
           <><PersonalProfile account={account} onSessionExpired={handleSessionExpired} />
@@ -431,7 +381,7 @@ function App() {
               <p id="logout-description" className="mt-2 text-sm leading-6 text-clinical-muted">Bạn có thể đăng nhập lại bất cứ lúc nào để tiếp tục sử dụng tài khoản.</p>
             </div>
           </div>
-          {logoutError && <p role="alert" className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{logoutError}</p>}
+          {logoutError && <Notification as='p' type='error' inline role="alert" className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{logoutError}</Notification>}
         </div>
         <div className="grid grid-cols-2 gap-3 border-t border-clinical-border bg-clinical-canvas px-6 py-4 sm:px-7">
           <button type="button" autoFocus disabled={logoutBusy} onClick={closeLogoutDialog} className="min-h-11 rounded-xl border border-clinical-border-strong bg-white px-3 font-semibold hover:bg-suncare-50 disabled:opacity-60">Ở lại</button>

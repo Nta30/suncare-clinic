@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -367,7 +368,7 @@ export default function ClinicalServiceManagement({ onSessionExpired }) {
 
       {/* Alerts */}
       {successMsg && (
-        <div className="flex items-center justify-between rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-4 text-sm font-medium text-clinical-success">
+        <Notification as='div' type='success' className="flex items-center justify-between rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-4 text-sm font-medium text-clinical-success">
           <div className="flex items-center gap-2">
             <FontAwesomeIcon icon={faCheck} />
             <span>{successMsg}</span>
@@ -375,16 +376,16 @@ export default function ClinicalServiceManagement({ onSessionExpired }) {
           <button onClick={() => setSuccessMsg('')} className="text-clinical-leaf hover:opacity-80">
             <FontAwesomeIcon icon={faXmark} />
           </button>
-        </div>
+        </Notification>
       )}
 
       {error && (
-        <div className="flex items-center justify-between rounded-xl border border-clinical-danger bg-rose-50 p-4 text-sm text-clinical-danger">
+        <Notification as='div' type='error' inline className="flex items-center justify-between rounded-xl border border-clinical-danger bg-rose-50 p-4 text-sm text-clinical-danger">
           <span>{error}</span>
           <button onClick={() => setError('')} className="text-clinical-danger hover:opacity-80">
             <FontAwesomeIcon icon={faXmark} />
           </button>
-        </div>
+        </Notification>
       )}
 
       {/* Filter and Search Bar */}

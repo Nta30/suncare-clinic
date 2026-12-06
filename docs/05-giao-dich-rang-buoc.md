@@ -141,21 +141,22 @@ Không có yêu cầu/duyệt/chi/xác nhận hoàn tiền hoặc quyền REFUND
 
 Để request retry không tạo lại lịch/hóa đơn/hoàn tiền, dùng bảng `CommandReceipt`: `id bigint IDENTITY PK`, `account_id? FK Account`, `command_type varchar(60)`, `idempotency_key varchar(100)`, `request_hash char(64)`, `resource_type varchar(60)`, `resource_id bigint`, `created_at datetime2(3)`. UNIQUE(command_type,idempotency_key); key gắn identity phía server, không cho đọc kết quả command của tài khoản khác. Cùng key khác hash trả xung đột, không ghi nghiệp vụ. Ghi receipt cùng transaction thành công; lỗi rollback không để receipt thành công giả. Hold/payment/refund vẫn giữ key tại bảng nguồn để đối soát.
 
-## Ảnh CLS lưu SQL Server — quyết định 2026-11-29
+## Ảnh CLS Cloudinary authenticated — quyết định 2026-12-07
 
-- FileObject.binary_data VARBINARY(MAX) + ResultAttachment hiện có; không Cloudinary/Base64/URL công khai cho CLS. JPG/JPEG/PNG, tối đa5 MiB/ảnh và5 ảnh/ResultVersion, ảnh không bắt buộc. Binary chỉ qua API nội dung có xác thực, không nằm trong JSON danh sách.
+- Ảnh mới dùng Cloudinary authenticated + FileObject metadata + ResultAttachment hiện có; không URL công khai/Base64 cho CLS. JPG/JPEG/PNG, tối đa5 MiB/ảnh và5 ảnh/ResultVersion, ảnh không bắt buộc. Giữ đọc FileObject.binary_data/database cũ. Nội dung chỉ qua API bytes có xác thực, không nằm trong JSON danh sách.
 - Backend kiểm quyền trước giải mã MultipartFile, đối chiếu MIME/đuôi với định dạng thật, kích thước, giải mã/re-encode bỏ metadata/payload ngoài ảnh. Giới hạn an toàn25 triệu pixel để tránh ảnh nén gây cạn bộ nhớ; kiểm cả kích thước đầu vào và sau chuẩn hóa. Xử lý ảnh ngoài transaction SQL.
-- Trong transaction: khóa Encounter→Staff→Order→ResultVersion, kiểm lại LAB_STAFF hoạt động/người phụ trách/phòng/ca/Order-queue, DRAFT và rowversion. Đếm ảnh dưới khóa trước INSERT để không vượt5 khi cạnh tranh. Ghi bytes/FileObject/liên kết/audit/idempotency cùng transaction; lỗi rollback toàn bộ, không có tệp mồ côi ở ngoài SQL. START hợp lệ vẫn được tiếp tục sau hạn.
-- Xóa chỉ DRAFT và đúng version, gỡ liên kết rồi xóa FileObject khi không còn tham chiếu. CONFIRMED/PUBLISHED khóa upload/xóa; đọc ảnh vẫn cần quyền theo ResultVersion. Không ghi đè ảnh, không đính chính ở P40.a. Phát hành P27.e và EMR P41 phải tiếp tục dùng cùng kiểm quyền, không đưa binary vào danh sách hoặc lộ draft.
-- P39 avatar là phạm vi riêng bên dưới, không phải phụ thuộc bắt buộc để lưu ảnh CLS bằng SQL. V25 không thay Patient/Staff/avatar hay các bảng nghiệp vụ P25–P27.
+- Trước upload: transaction kiểm quyền/ca/phòng/trạng thái/version/giới hạn/idempotency và ghi AuditEvent CLINICAL_CLOUD_UPLOAD_PENDING chứa public_id ngẫu nhiên. Gọi provider ngoài transaction, không dùng tên bệnh nhân làm asset ID. Sau upload: khóa Encounter→Staff→Order→ResultVersion, kiểm lại mọi điều kiện và giới hạn5, ghi FileObject/liên kết/audit/receipt nguyên tử. Chỉ lưu URL HTTPS được xác minh thuộc cloud cấu hình và delivery type authenticated. START hợp lệ vẫn được tiếp tục sau hạn.
+- Timeout/provider hoặc DB lỗi: không tuyên bố lưu thành công, giữ audit intent để đối soát; không xóa asset khi chưa rõ commit. Cùng key/hash đã commit replay kết quả cũ; asset dư do hai request đồng thời chỉ destroy ngoài transaction khi chắc không được tham chiếu. Xóa DRAFT: transaction gỡ liên kết, chuyển FileObject remote sang QUARANTINED; ngoài transaction destroy, sau xác nhận mới xóa metadata không tham chiếu. Destroy lỗi giữ metadata để xử lý lại, không mất dấu. Không có job tự dọn được bật trong bước này.
+- CONFIRMED/PUBLISHED khóa upload/xóa; đọc ảnh LAB/bác sĩ/patient kiểm quyền và trạng thái trong transaction trước, tải bytes Cloudinary ngoài transaction qua URL ký có hạn chỉ backend biết. Kiểm lại kích thước/hash nội dung trước trả; không trả URL/token provider ra browser. Không ghi đè ảnh, không đính chính ở bước này.
+- P39 avatar dùng cùng ba biến Cloudinary nhưng client/public asset riêng; không dùng avatar client public cho bệnh án. V25 vẫn hỗ trợ cả hai nhánh lưu trữ, không cần migration mới hoặc chuyển dữ liệu cũ.
 
 ## Upload avatar Cloudinary — P39, chưa triển khai trong P40.a
 
 - Patient.avatar_url và Staff.avatar_url lưu link HTTPS trả về sau upload thành công, public_id lưu để quản lý asset. NULL nghĩa chưa có ảnh, UI dùng ảnh mặc định; không lưu binary/base64 vào SQL Server.
-- Nhân viên sửa ảnh bản thân, bệnh nhân sửa ảnh bản thân; admin được cập nhật ảnh staff. Các quy tắc avatar này không áp dụng cho ảnh CLS đã chuyển sang lưu SQL ở phần trên.
+- Nhân viên sửa ảnh bản thân, bệnh nhân sửa ảnh bản thân; admin được cập nhật ảnh staff. Các quy tắc avatar này không thay quyền hoặc delivery type authenticated của ảnh CLS ở phần trên.
 - Upload ngoài transaction DB. Backend kiểm tra asset thuộc upload được cấp quyền, loại tệp/kích thước và URL thuộc cấu hình Cloudinary của dự án; không tin URL bất kỳ do client gửi. Sau thành công mới transaction ghi URL/public_id. Ghi DB thất bại thì ghi log để dọn asset mồ côi.
 - Thay avatar: upload mới → cập nhật DB có kiểm tra version → dọn ảnh cũ sau commit nếu không còn tham chiếu. Không xóa asset y tế của version cũ khi đính chính. Cấu hình giới hạn dung lượng/định dạng và cloud được chốt khi triển khai.
-- Metadata Cloudinary cũ của FileObject vẫn được bảo toàn; ảnh CLS SQL không có URL Cloudinary và không xuất binary vào CSV thống kê.
+- Metadata Cloudinary cũ và ảnh CLS SQL vẫn được bảo toàn; không xuất bytes hoặc URL ký vào CSV thống kê.
 
 ## Chỉ mục đề xuất
 

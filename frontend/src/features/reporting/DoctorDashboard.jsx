@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCalendarCheck, faClipboard, faFlask, faRotateRight, faUserClock } from '@fortawesome/free-solid-svg-icons'
@@ -51,7 +52,7 @@ export default function DoctorDashboard({ onSessionExpired, onNavigate }) {
       <div className='flex flex-wrap items-center gap-3'>{data && <span className='text-sm text-clinical-leaf'>{date(data.today)}</span>}<Button onClick={refresh} disabled={state.loading}><FontAwesomeIcon icon={faRotateRight} aria-hidden='true' />Làm mới</Button></div>
     </header>
     {state.loading && <p role='status' className={panel}>Đang tải công việc của bác sĩ...</p>}
-    {state.error && <div role='alert' className={panel}><p className='mb-3 text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử lại</Button></div>}
+    {state.error && <Notification as='div' type='error' inline role='alert' className={panel}><p className='mb-3 text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử lại</Button></Notification>}
     {data && <>
       <div className='grid grid-cols-1 gap-3 min-[375px]:grid-cols-2 xl:grid-cols-4'>
         {[

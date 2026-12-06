@@ -129,7 +129,15 @@ Kiểm trình duyệt cần Node, Edge và Playwright được cài riêng trong
 
 Test mở server thử8081/profile migrationtest/Flyway tắt, dùng fixture P25/P27.c và cleanup theo tài khoản fixture; script frontend/tests/lab-results.cjs thực hiện luồng UI/API thật. Server thường8080 và DB chính không nhận dữ liệu giả. Log target/p27d-browser-LAB.log, target/p27d-browser-IMAGING.log và ảnh target/p27d-{LAB|IMAGING}-{320|375|768|1280}.png.
 
-## P40.a — ảnh SQL Server (quyết định thay thế Cloudinary ngày2026-11-29)
+## P40.cloud — ảnh mới Cloudinary authenticated (2026-12-07)
+
+Quyết định này thay storage SQL-only bên dưới cho upload mới. Giữ nguyên endpoint/DTO và thao tác frontend. Dùng CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET cùng avatar, không unsigned preset. Client y tế upload signed/type=authenticated/overwrite=false, xác minh metadata/url; avatar public vẫn tách client. API LAB media-policy và attachments.available phản ánh cấu hình Cloudinary có đủ hay không, không phải bằng chứng đã gọi provider thành công.
+
+Backend kiểm quyền trước xử lý ảnh, ghi audit intent chứa public_id ngẫu nhiên trước provider; upload ngoài transaction; transaction sau upload kiểm lại quyền/ca/phòng/DRAFT/version/số ảnh và ghi metadata/liên kết/receipt. DB chỉ ghi URL/public_id/hash/size, không bytes mới. Dùng [Cloudinary authenticated và signed download](https://cloudinary.com/documentation/control_access_to_media); tải bytes giới hạn5MiB và kiểm hash/size qua backend sau kiểm quyền, không đưa signed URL ra browser. Controller LAB, doctor review và patient EMR cùng hỗ trợ ảnh Cloudinary và ảnh database cũ.
+
+Upload timeout/commit lỗi giữ CLINICAL_CLOUD_UPLOAD_PENDING trong AuditEvent.reason (public_id) để đối soát với CLINICAL_CLOUD_UPLOAD_ATTACHED/CLINICAL_CLOUD_ASSET_CLEANED và FileObject. Không tự destroy khi chưa biết commit. Xóa DRAFT gỡ liên kết và giữ FileObject QUARANTINED; destroy ngoài transaction rồi xóa metadata sau xác nhận. Destroy lỗi giữ metadata để vận hành đối soát; chưa có job retry tự động. Không dùng migration hoặc tự chuyển ảnh SQL cũ. Không coi kết quả kiểm thử SQL lịch sử là PASS Cloudinary; cần hồi quy provider/race và browser khi chủ dự án cho phép kiểm thử lại.
+
+## P40.a — lịch sử ảnh SQL Server (quyết định2026-11-29, ảnh mới đã được thay bởi P40.cloud)
 
 V25 phải được áp dụng trước. Không cần credentials Cloudinary, không làm avatar. Ảnh tùy chọn, tối đa5 ảnh/ResultVersion,5 MiB/ảnh JPG/JPEG/PNG. Component ClinicalResultImages dùng chung LAB/IMAGING, chọn nhiều tệp, preview/phóng to bằng Blob URL trong bộ nhớ (thu hồi URL khi unmount), tải tuần tự với XMLHttpRequest progress và xử lý retry/lỗi. Nếu chưa có ResultVersion, thao tác Lưu nháp và tải ảnh sẽ lưu nháp thật trước để có ID. Ảnh chưa upload giữ trạng thái chưa lưu; Tiếp tục bị khóa tới khi tải xong hoặc bỏ lựa chọn.
 

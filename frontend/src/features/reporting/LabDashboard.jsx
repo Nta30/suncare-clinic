@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFlask, faUserCheck, faClock, faClipboardCheck, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -49,7 +50,7 @@ export default function LabDashboard({ onSessionExpired, onNavigate }) {
   return <section className='w-full min-w-0 space-y-5' aria-labelledby='lab-dashboard-title'>
     <header className='flex flex-wrap items-end justify-between gap-4'><div><p className='text-xs font-semibold text-suncare-700'>Cận lâm sàng · Công việc của tôi</p><h1 id='lab-dashboard-title' className='mt-1 text-2xl font-bold'>Dashboard cận lâm sàng</h1><p className='mt-2 text-sm text-clinical-muted'>Theo dõi ca trực, chỉ định và tiến độ kết quả trong phạm vi phụ trách.</p></div><Button onClick={refresh} disabled={state.loading}><FontAwesomeIcon icon={faRotateRight} aria-hidden='true' />Làm mới</Button></header>
     {state.loading && <p className={panel} role='status'>Đang tải Dashboard LAB...</p>}
-    {state.error && <div className={panel} role='alert'><p className='mb-3 text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử lại</Button></div>}
+    {state.error && <Notification as='div' type='error' inline className={panel} role='alert'><p className='mb-3 text-clinical-danger'>{state.error}</p><Button onClick={refresh}>Thử lại</Button></Notification>}
     {data && <>
       <div className='grid gap-3 min-[375px]:grid-cols-2 xl:grid-cols-4'>{[
         ['Chờ tiếp nhận', data.readyCount, 'Đủ điều kiện tại phòng đang trực', faClock],

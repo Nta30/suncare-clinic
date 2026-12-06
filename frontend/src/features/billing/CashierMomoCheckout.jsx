@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useRef, useState } from 'react'
 import Button from '../../components/ui/Button'
 import InvoiceDetailModal from './InvoiceDetailModal'
@@ -32,8 +33,8 @@ export default function CashierMomoCheckout({ invoiceId, disabled, onReconciled,
       <Button onClick={() => setOpen(true)} disabled={disabled || view.loading}>Xem / in hóa đơn</Button>
       <Button onClick={reconcile} disabled={disabled || view.loading}>{view.loading ? 'Đang đối soát…' : 'Đối soát MoMo'}</Button>
     </div>
-    {view.error && <p role='alert' className='text-sm text-clinical-danger'>{view.error}</p>}
-    {view.message && <p role='status' className='text-sm'>{view.message}</p>}
+    {view.error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{view.error}</Notification>}
+    {view.message && <Notification type='info'>{view.message}</Notification>}
     {open && <InvoiceDetailModal invoiceId={invoiceId} onClose={() => {
       setOpen(false)
       onDetailClosed?.(invoiceId)

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -106,11 +107,11 @@ export default function EncounterCompletion({ encounterId, patientName, encounte
           const status = statusStyle[check.loading ? 'warning' : row.status]
           return <li key={row.name} className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 py-3'><h3 className='text-sm font-semibold'>{row.name}</h3><span className={`flex items-center gap-1.5 text-xs font-bold ${status.className}`}><FontAwesomeIcon icon={status.icon} aria-hidden='true' />{check.loading ? 'Đang kiểm tra' : status.label}</span><p className='col-span-2 text-xs leading-5 text-clinical-muted'>{check.loading ? 'Đang lấy dữ liệu từ máy chủ.' : row.detail}</p></li>
         })}</ul>
-        {actualStatus !== 'IN_PROGRESS' && <p role='alert' className='text-sm text-clinical-warning'>{actualStatus === 'WAITING_CLS' ? 'Lượt khám đang chờ CLS. Đóng hộp thoại và chọn Tiếp tục khám sau khi xác nhận người bệnh có mặt.' : 'Lượt khám hiện không ở trạng thái Đang khám, chưa thể gửi lệnh hoàn tất.'}</p>}
+        {actualStatus !== 'IN_PROGRESS' && <Notification as='p' type='warning' inline role='alert' className='text-sm text-clinical-warning'>{actualStatus === 'WAITING_CLS' ? 'Lượt khám đang chờ CLS. Đóng hộp thoại và chọn Tiếp tục khám sau khi xác nhận người bệnh có mặt.' : 'Lượt khám hiện không ở trạng thái Đang khám, chưa thể gửi lệnh hoàn tất.'}</Notification>}
         {!check.loading && <Button onClick={() => { setRejectionCode(''); setError(''); load() }} disabled={busy || pending}>Kiểm tra lại điều kiện</Button>}
-        {check.error && <div role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{check.error}</p><Button onClick={load} disabled={busy || pending}>Kiểm tra lại</Button></div>}
-        {error && <p role='alert' className='text-sm text-clinical-danger'>{error}</p>}
-        {pending && !busy && <p role='status' className='text-sm text-clinical-warning'>Thử lại sẽ xác minh cùng lượt khám, không tạo lịch sử hoàn tất trùng.</p>}
+        {check.error && <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{check.error}</p><Button onClick={load} disabled={busy || pending}>Kiểm tra lại</Button></Notification>}
+        {error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{error}</Notification>}
+        {pending && !busy && <Notification as='p' type='warning' inline role='status' className='text-sm text-clinical-warning'>Thử lại sẽ xác minh cùng lượt khám, không tạo lịch sử hoàn tất trùng.</Notification>}
         <p className='text-xs leading-5 text-clinical-muted'>Máy chủ kiểm tra lại toàn bộ điều kiện khi xác nhận. Hoàn tất không tự lưu nội dung đang soạn; hồ sơ sau hoàn tất chuyển sang chỉ đọc.</p>
       </div>
       <footer className='flex flex-wrap justify-end gap-2 border-t border-clinical-border bg-clinical-canvas p-4 sm:px-6'><Button disabled={busy} onClick={close}>Đóng</Button><Button variant='primary' disabled={busy || (!pending && !ready)} onClick={complete} aria-busy={busy}><FontAwesomeIcon icon={faCircleCheck} aria-hidden='true' />{busy ? 'Đang hoàn tất…' : pending ? 'Thử lại hoàn tất' : 'Hoàn tất lượt khám'}</Button></footer>

@@ -3,6 +3,7 @@ package com.suncare.clinic.modules.clinical.controller;
 import com.suncare.clinic.modules.account.dto.CurrentAccountResponse;
 import com.suncare.clinic.modules.clinical.dto.*;
 import com.suncare.clinic.modules.clinical.service.ClinicalReviewService;
+import com.suncare.clinic.modules.clinical.service.ClinicalStoredImageReader;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -16,8 +17,12 @@ import java.util.List;
 @RequestMapping("/api/doctor/encounters/{encounterId}/clinical-results")
 public class ClinicalReviewController {
     private final ClinicalReviewService reviews;
+    private final ClinicalStoredImageReader imageReader;
 
-    public ClinicalReviewController(ClinicalReviewService reviews) { this.reviews=reviews; }
+    public ClinicalReviewController(ClinicalReviewService reviews,
+            ClinicalStoredImageReader imageReader) {
+        this.reviews=reviews; this.imageReader=imageReader;
+    }
 
     @GetMapping
     public List<DoctorClinicalResultSummary> list(@AuthenticationPrincipal CurrentAccountResponse actor,@PathVariable long encounterId) {
@@ -40,7 +45,7 @@ public class ClinicalReviewController {
     @GetMapping("/{resultId}/attachments/{fileId}/content")
     public ResponseEntity<byte[]> image(@AuthenticationPrincipal CurrentAccountResponse actor,
             @PathVariable long encounterId,@PathVariable long resultId,@PathVariable long fileId) {
-        var image=reviews.image(actor,encounterId,resultId,fileId);
+        var image=imageReader.read(reviews.image(actor,encounterId,resultId,fileId));
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.mime())).cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options","nosniff").header("Content-Disposition","inline").body(image.bytes());
     }

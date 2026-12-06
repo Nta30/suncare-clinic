@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -143,7 +144,7 @@ export default function OnsiteDateRangePicker({ dateFrom, dateTo, minDate, disab
               }} disabled={disabled} className={dateInputClass} />
             </label>
           </div>
-          {error && <p role='alert' className='text-sm text-clinical-danger'>{error}</p>}
+          {error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{error}</Notification>}
           <div className='flex flex-wrap items-center justify-between gap-2 border-t border-clinical-border pt-3'>
             <button type='button' disabled={disabled} onClick={() => {
               clearRange()

@@ -1,15 +1,27 @@
+import Notification from '../../components/ui/Notification'
 import { useRef, useState } from 'react'
 import { changePassword, getToken } from '../../services/accountApi'
+import Button from '../../components/ui/Button'
+import FormDialog from '../../components/ui/FormDialog'
 
 const emptyForm = { currentPassword: '', newPassword: '', confirmPassword: '' }
 
 export default function ChangePassword({ account, onSessionExpired, onPasswordChanged }) {
   const [form, setForm] = useState(emptyForm)
+  const [open, setOpen] = useState(false)
   const [visible, setVisible] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const submitting = useRef(false)
   const minimum = account.accountType === 'STAFF' ? 12 : 8
+
+  function close() {
+    if (submitting.current) return
+    setOpen(false)
+    setForm(emptyForm)
+    setVisible(false)
+    setError('')
+  }
 
   async function submit(event) {
     event.preventDefault()
@@ -32,6 +44,8 @@ export default function ChangePassword({ account, onSessionExpired, onPasswordCh
     try {
       await changePassword(getToken(), form)
       setForm(emptyForm)
+      setVisible(false)
+      setOpen(false)
       onPasswordChanged('Đã đổi mật khẩu thành công. Tất cả phiên cũ đã được đăng xuất. Vui lòng đăng nhập lại bằng mật khẩu mới.')
     } catch (failure) {
       if (failure.status === 401) {
@@ -46,10 +60,12 @@ export default function ChangePassword({ account, onSessionExpired, onPasswordCh
   }
 
   return (
-    <section className='mt-6 rounded-2xl border border-clinical-border bg-white p-4 sm:p-6' aria-labelledby='change-password-heading'>
-      <h2 id='change-password-heading' className='text-xl font-semibold text-clinical-ink'>Đổi mật khẩu</h2>
-      <p className='mt-2 text-sm text-clinical-muted'>Cập nhật mật khẩu để bảo vệ tài khoản của bạn. Sau khi đổi, bạn cần đăng nhập lại trên mọi thiết bị.</p>
-      <form onSubmit={submit} className='mt-5 max-w-2xl space-y-4' aria-busy={saving}>
+    <div className='mt-6'>
+      <Button onClick={() => setOpen(true)}>Đổi mật khẩu</Button>
+      {open && <FormDialog titleId='change-password-heading' busy={saving} onClose={close}>
+      <h2 id='change-password-heading' className='pr-12 text-xl font-semibold text-clinical-ink'>Đổi mật khẩu</h2>
+      <p className='mt-2 text-sm text-clinical-muted'>Sau khi đổi, bạn cần đăng nhập lại trên mọi thiết bị.</p>
+      <form onSubmit={submit} className='mt-5 space-y-4' aria-busy={saving}>
         <fieldset disabled={saving} className='min-w-0 space-y-4'>
           {[
             ['currentPassword', 'Mật khẩu hiện tại', 'current-password'],
@@ -70,11 +86,12 @@ export default function ChangePassword({ account, onSessionExpired, onPasswordCh
           </label>
         </fieldset>
         <p id='password-policy' className='rounded-xl bg-clinical-canvas p-4 text-sm text-clinical-muted'>Tối thiểu {minimum} ký tự, tối đa 72 ký tự và 72 byte UTF-8. Mật khẩu mới phải khác mật khẩu hiện tại.</p>
-        {error && <p role='alert' className='rounded-xl bg-rose-50 p-3 text-sm text-rose-700'>{error}</p>}
-        <button type='submit' disabled={saving} className='rounded-xl bg-suncare-500 px-6 py-3 font-semibold text-clinical-ink hover:bg-suncare-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suncare-700 disabled:cursor-wait disabled:opacity-60'>
+        {error && <Notification as='p' type='error' inline role='alert' className='rounded-xl bg-rose-50 p-3 text-sm text-rose-700'>{error}</Notification>}
+        <div className='flex flex-wrap gap-2'><Button type='submit' variant='primary' disabled={saving}>
           {saving ? 'Đang cập nhật…' : 'Cập nhật mật khẩu'}
-        </button>
+        </Button><Button disabled={saving} onClick={close}>Hủy</Button></div>
       </form>
-    </section>
+      </FormDialog>}
+    </div>
   )
 }

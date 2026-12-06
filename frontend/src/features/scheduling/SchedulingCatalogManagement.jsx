@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -334,15 +335,15 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
 
       {/* Global Alert / Toast */}
       {error && (
-        <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <Notification as='div' type='error' inline className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <div>{error}</div>
           <button onClick={() => setError('')} className="text-red-500 hover:text-red-700">
             <FontAwesomeIcon icon={faXmark} />
           </button>
-        </div>
+        </Notification>
       )}
       {successMsg && (
-        <div className="mb-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+        <Notification as='div' type='success' className="mb-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
           <div className="flex items-center gap-2">
             <FontAwesomeIcon icon={faCheck} />
             <span>{successMsg}</span>
@@ -350,7 +351,7 @@ export default function SchedulingCatalogManagement({ onSessionExpired }) {
           <button onClick={() => setSuccessMsg('')} className="text-emerald-600 hover:text-emerald-800">
             <FontAwesomeIcon icon={faXmark} />
           </button>
-        </div>
+        </Notification>
       )}
 
       {/* Tabs */}

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Button from '../../components/ui/Button'
@@ -153,10 +154,10 @@ export default function ClinicalOrderCancellation({ encounterId, order, writable
       <div className='min-w-0 text-sm'><p className='break-words font-semibold'>{order.serviceName}</p><p className='mt-1 break-all text-clinical-muted'>Mã chỉ định: {order.code}</p></div>
       {state.loading && <p role='status' className='text-sm'>Đang kiểm tra trạng thái chỉ định…</p>}
       {data && <p className='text-sm'>Trạng thái: <strong>{labels[data.status]}</strong> · Giá gốc: {money(order.amount)}</p>}
-      {state.error && <p role='alert' className='text-sm text-clinical-danger'>{state.error} Chưa xác minh lại dữ liệu hiện tại.</p>}
-      {error && <p role='alert' className='text-sm text-clinical-danger'>{error}</p>}
-      {notice && <p ref={noticeRef} tabIndex={-1} role='status' className='text-sm text-clinical-success'>{notice}</p>}
-      {pending && <p role='status' className='rounded-lg bg-suncare-100 p-3 text-sm text-clinical-warning'>Chưa xác minh được kết quả gửi. Giữ nguyên nội dung và màn hình; kiểm tra trạng thái hoặc thử lại cùng yêu cầu. Chưa thể đóng hộp thoại.</p>}
+      {state.error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{state.error} Chưa xác minh lại dữ liệu hiện tại.</Notification>}
+      {error && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{error}</Notification>}
+      {notice && <Notification as='p' type='success' ref={noticeRef} tabIndex={-1} role='status' className='text-sm text-clinical-success'>{notice}</Notification>}
+      {pending && <Notification as='p' type='warning' inline role='status' className='rounded-lg bg-suncare-100 p-3 text-sm text-clinical-warning'>Chưa xác minh được kết quả gửi. Giữ nguyên nội dung và màn hình; kiểm tra trạng thái hoặc thử lại cùng yêu cầu. Chưa thể đóng hộp thoại.</Notification>}
       {cancelled ? <div className='space-y-3 text-sm'>
         <p>Lý do: <strong>{reasons[data.reason] || 'Chưa xác minh'}</strong></p>
         <p className='whitespace-pre-wrap break-words'>{data.note || 'Không có ghi chú.'}</p>

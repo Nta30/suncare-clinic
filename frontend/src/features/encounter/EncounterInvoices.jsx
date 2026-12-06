@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import Button from '../../components/ui/Button'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -193,27 +194,27 @@ export default function EncounterInvoices({
       </div>
       {state.loading && <p role='status'>Đang tải hóa đơn...</p>}
       {state.error && (
-        <div role='alert' className='space-y-2 text-sm text-clinical-danger'>
+        <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'>
           <p>{state.error}</p>
           <Button onClick={refresh}>Thử lại danh sách hóa đơn</Button>
-        </div>
+        </Notification>
       )}
       {error && (
-        <div
+        <Notification as='div' type='error' inline
           role='alert'
           className='space-y-2 rounded-lg border border-clinical-danger/30 p-3 text-sm text-clinical-danger'
         >
           <p>{error.message}</p>
           {error.conflict && <p>Chọn “Tải lại hóa đơn” để cập nhật.</p>}
-        </div>
+        </Notification>
       )}
       {message && (
-        <p
+        <Notification as='p' type='success'
           role='status'
           className='rounded-lg border border-clinical-success/30 p-3 text-sm font-semibold text-clinical-success'
         >
           {message}
-        </p>
+        </Notification>
       )}
       {state.data && (
         <>

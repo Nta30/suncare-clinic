@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faUsers, faCalendarCheck, faCoins, faClock, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -87,7 +88,7 @@ export default function AdminDashboard({ onSessionExpired }) {
       <button className={`${input} bg-suncare-400 font-semibold`} type='submit'>Áp dụng</button><span className='text-xs text-clinical-muted'>Tối đa 93 ngày</span>
     </form>}
     {busy && <p role='status' className={panel}>Đang tải số liệu Dashboard...</p>}
-    {error && <div role='alert' className={`${panel} text-clinical-danger`}><p>{error}</p><button className={`${input} mt-3 text-clinical-ink`} onClick={() => refresh()}>Thử lại</button></div>}
+    {error && <Notification as='div' type='error' inline role='alert' className={`${panel} text-clinical-danger`}><p>{error}</p><button className={`${input} mt-3 text-clinical-ink`} onClick={() => refresh()}>Thử lại</button></Notification>}
     {data && <>
       <p className='text-xs text-clinical-muted'>Kỳ thống kê: {shortDate(data.from)}/{data.from.slice(0, 4)} – {shortDate(data.to)}/{data.to.slice(0, 4)} · Ngày khám và giờ hiển thị theo Việt Nam.</p>
       <div className='grid grid-cols-1 gap-3 min-[375px]:grid-cols-2 xl:grid-cols-4'>

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -202,7 +203,7 @@ export default function InvoiceDetailModal({
             </p>
           )}
           {state.error && (
-            <div
+            <Notification as='div' type='error' inline
               role='alert'
               className='space-y-3 p-5 text-sm text-clinical-danger'
             >
@@ -215,7 +216,7 @@ export default function InvoiceDetailModal({
               >
                 Thử lại chi tiết hóa đơn
               </Button>
-            </div>
+            </Notification>
           )}
           {state.data && (
             <>
@@ -229,7 +230,7 @@ export default function InvoiceDetailModal({
           )}
         </div>
         <footer className={styles.modalFooter}>
-          {actionError && <p role='alert' className='w-full text-sm text-clinical-danger'>{actionError}</p>}
+          {actionError && <Notification as='p' type='error' inline role='alert' className='w-full text-sm text-clinical-danger'>{actionError}</Notification>}
           {printable && (!sepayStatus || sepayStatus === 'DISABLED') && !['PAID', 'NOT_PAYABLE'].includes(state.data?.payment?.qrStatus) && !qrImage && <Button onClick={prepareQr} disabled={printing || preparing}>
             {preparing ? 'Đang chuẩn bị QR…' : 'Chuẩn bị QR MoMo'}
           </Button>}

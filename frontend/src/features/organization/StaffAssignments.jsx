@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faMagnifyingGlass, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -77,7 +78,7 @@ function AssignmentForm({ form, kind, staff, departments, specialties, assignmen
         </div>
       </div>
 
-      {error && <p role='alert' className='mt-4 rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</p>}
+      {error && <Notification as='p' type='error' inline role='alert' className='mt-4 rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</Notification>}
 
       <div className='mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
         <label className='text-sm font-semibold'>Nhân viên
@@ -111,10 +112,10 @@ function AssignmentForm({ form, kind, staff, departments, specialties, assignmen
       </div>
 
       {selected && <p className='mt-3 text-xs text-clinical-muted'>Vai trò tài khoản: {selected.roles.map((role) => roleLabels[role] || role).join(', ') || 'Chưa có'}</p>}
-      {kind === 'head' && form.staffId && !hasDoctorRole && <p role='alert' className='mt-2 text-sm text-clinical-danger'>Trưởng khoa phải có vai trò bác sĩ. Hãy cấp role DOCTOR trước.</p>}
-      {kind === 'head' && form.staffId && hasDoctorRole && !hasHeadRole && <p role='alert' className='mt-2 text-sm text-clinical-danger'>Bác sĩ cần có quyền trưởng khoa trước khi tạo phân công nhiệm kỳ.</p>}
-      {kind === 'head' && form.staffId && hasDoctorRole && hasHeadRole && form.departmentId && !coversMembership && <p role='alert' className='mt-2 text-sm text-clinical-danger'>Nhiệm kỳ trưởng khoa phải nằm trọn trong phân khoa của nhân viên. Hãy tạo hoặc kiểm tra phân khoa trước.</p>}
-      {kind === 'specialty' && form.staffId && !hasDoctorRole && <p role='alert' className='mt-2 text-sm text-clinical-danger'>Chỉ bác sĩ có role DOCTOR mới được gán chuyên khoa.</p>}
+      {kind === 'head' && form.staffId && !hasDoctorRole && <Notification as='p' type='error' inline role='alert' className='mt-2 text-sm text-clinical-danger'>Trưởng khoa phải có vai trò bác sĩ. Hãy cấp role DOCTOR trước.</Notification>}
+      {kind === 'head' && form.staffId && hasDoctorRole && !hasHeadRole && <Notification as='p' type='error' inline role='alert' className='mt-2 text-sm text-clinical-danger'>Bác sĩ cần có quyền trưởng khoa trước khi tạo phân công nhiệm kỳ.</Notification>}
+      {kind === 'head' && form.staffId && hasDoctorRole && hasHeadRole && form.departmentId && !coversMembership && <Notification as='p' type='error' inline role='alert' className='mt-2 text-sm text-clinical-danger'>Nhiệm kỳ trưởng khoa phải nằm trọn trong phân khoa của nhân viên. Hãy tạo hoặc kiểm tra phân khoa trước.</Notification>}
+      {kind === 'specialty' && form.staffId && !hasDoctorRole && <Notification as='p' type='error' inline role='alert' className='mt-2 text-sm text-clinical-danger'>Chỉ bác sĩ có role DOCTOR mới được gán chuyên khoa.</Notification>}
 
       <div className='mt-4 flex justify-end border-t border-clinical-border pt-4'>
         <button type='submit' disabled={disabled} className='min-h-11 rounded-xl bg-suncare-400 px-5 text-sm font-bold text-clinical-ink hover:bg-suncare-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-suncare-700 disabled:cursor-not-allowed disabled:opacity-50'>
@@ -310,8 +311,8 @@ export default function StaffAssignments({ onSessionExpired }) {
         </button>
       </header>
 
-      {error && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</p>}
-      {message && <p role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</p>}
+      {error && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</Notification>}
+      {message && <Notification as='p' type='success' role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</Notification>}
       <AssignmentForm form={form} kind={kind} staff={staff} departments={catalog.departments} specialties={catalog.specialties} assignments={assignments} busy={busy} error='' onChange={changeForm} onKindChange={changeKind} onSubmit={submit} />
 
       <section className='overflow-hidden rounded-2xl border border-clinical-border bg-white shadow-sm' aria-labelledby='history-title'>
@@ -383,7 +384,7 @@ export default function StaffAssignments({ onSessionExpired }) {
             <p className='mt-1 text-sm text-clinical-muted'>{ending.item.staffName} · {ending.item.departmentName}</p>
             <p className='mt-1 text-xs text-clinical-muted'>Thời hạn hiện tại: {displayDate(ending.item.validFrom)} → {displayDate(ending.item.validTo)}</p>
           </div>
-          {endingError && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{endingError}</p>}
+          {endingError && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{endingError}</Notification>}
           <label className='block text-sm font-semibold'>Thời điểm kết thúc · giờ Việt Nam
             <input className={inputClass} required type='datetime-local' step='1' name='endingAt' value={endingAt} onChange={(event) => setEndingAt(event.target.value)} />
           </label>

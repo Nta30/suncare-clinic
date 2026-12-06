@@ -1,5 +1,7 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import Button from '../../components/ui/Button'
+import FormDialog from '../../components/ui/FormDialog'
 import { getDrugs, saveDrug } from '../../services/drugApi'
 
 const empty = { code: '', name: '', ingredient: '', strength: '', dosageForm: '', doseUnit: '', dispensingUnit: '', isActive: true }
@@ -15,6 +17,7 @@ export default function DrugManagement({ onSessionExpired }) {
   const [state, setState] = useState({ loading: true, items: [] })
   const [reload, setReload] = useState(0)
   const [editing, setEditing] = useState(null)
+  const [formOpen, setFormOpen] = useState(false)
   const [form, setForm] = useState(empty)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -24,7 +27,6 @@ export default function DrugManagement({ onSessionExpired }) {
   const [page, setPage] = useState(1)
   const commandRef = useRef(false)
   const aliveRef = useRef(false)
-  const nameRef = useRef(null)
 
   useEffect(() => {
     aliveRef.current = true
@@ -42,6 +44,7 @@ export default function DrugManagement({ onSessionExpired }) {
   }, [reload, onSessionExpired])
 
   function reset() {
+    setFormOpen(false)
     setEditing(null)
     setForm(empty)
     setFailure(null)
@@ -59,10 +62,15 @@ export default function DrugManagement({ onSessionExpired }) {
   function edit(item) {
     if (editing && !window.confirm('Bỏ nội dung đang sửa để chọn thuốc khác?')) return
     setEditing(item)
+    setFormOpen(true)
     setForm(Object.fromEntries(Object.keys(empty).map((key) => [key, item[key] ?? ''])))
     setFailure(null)
     setMessage('')
-    nameRef.current?.focus()
+  }
+  function create() {
+    reset()
+    setMessage('')
+    setFormOpen(true)
   }
 
   async function submit(event) {
@@ -103,10 +111,10 @@ export default function DrugManagement({ onSessionExpired }) {
     <header className='flex flex-wrap items-center justify-between gap-3'>
       <div><h1 id='drug-title' className='text-2xl font-bold'>Danh mục thuốc</h1>
         <p className='mt-1 text-sm text-clinical-muted'>Quản lý thông tin thuốc dùng khi kê đơn ngoại trú.</p></div>
-      <Button onClick={refresh} disabled={busy || state.loading}>Tải lại</Button>
+      <div className='flex flex-wrap gap-2'><Button onClick={refresh} disabled={busy || state.loading}>Tải lại</Button><Button variant='primary' onClick={create} disabled={locked}>Thêm mới</Button></div>
     </header>
-    {message && <p role='status' className='text-clinical-success'>{message}</p>}
-    <div className='grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]'>
+    {message && <Notification as='p' type='success' role='status' className='text-clinical-success'>{message}</Notification>}
+    <div className='space-y-5'>
       <div className='min-w-0 space-y-4'>
         <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]'>
           <label className='text-sm font-semibold'>Tìm mã, tên hoặc hoạt chất
@@ -117,7 +125,7 @@ export default function DrugManagement({ onSessionExpired }) {
             </select></label>
         </div>
         {state.loading && <p role='status'>Đang tải danh mục thuốc...</p>}
-        {state.error && <div role='alert' className='space-y-3 text-clinical-danger'><p>{state.error}</p><Button onClick={refresh}>Thử lại danh mục</Button></div>}
+        {state.error && <Notification as='div' type='error' inline role='alert' className='space-y-3 text-clinical-danger'><p>{state.error}</p><Button onClick={refresh}>Thử lại danh mục</Button></Notification>}
         {!state.loading && !state.error && <>
           <p className='text-sm text-clinical-muted' role='status'>{visible.length} thuốc phù hợp</p>
           {rows.length === 0 ? <p className='rounded-xl border border-dashed border-clinical-border-strong p-5'>
@@ -142,13 +150,14 @@ export default function DrugManagement({ onSessionExpired }) {
           </nav>}
         </>}
       </div>
-      <form onSubmit={submit} className='space-y-4 rounded-xl border border-clinical-border bg-white p-5' aria-labelledby='drug-form-title'>
-        <h2 id='drug-form-title' className='text-lg font-bold'>{editing ? 'Sửa thuốc' : 'Thêm thuốc'}</h2>
-        {failure && <div role='alert' className='text-sm text-clinical-danger'>{failure.message}</div>}
+      {formOpen && <FormDialog titleId='drug-form-title' busy={busy} onClose={reset}>
+      <form onSubmit={submit} className='space-y-4' aria-labelledby='drug-form-title'>
+        <h2 id='drug-form-title' className='pr-12 text-lg font-bold'>{editing ? 'Chỉnh sửa thuốc' : 'Thêm thuốc'}</h2>
+        {failure && <Notification as='div' type='error' inline role='alert' className='text-sm text-clinical-danger'>{failure.message}</Notification>}
         <fieldset disabled={locked} className='space-y-4'>
           {fields.map(([key, label, maxLength, required]) => <div key={key}>
             <label htmlFor={`drug-${key}`} className='block text-sm font-semibold'>{label}{required ? ' *' : ''}</label>
-            <input id={`drug-${key}`} ref={key === 'name' ? nameRef : undefined} required={required} maxLength={maxLength}
+            <input id={`drug-${key}`} required={required} maxLength={maxLength}
               pattern={key === 'code' ? '[A-Za-z0-9_-]{1,40}' : undefined} readOnly={key === 'code' && Boolean(editing)}
               value={form[key]} onChange={(event) => setForm((previous) => ({ ...previous, [key]: event.target.value }))}
               aria-invalid={Boolean(failure?.fieldErrors?.[key])}
@@ -162,10 +171,10 @@ export default function DrugManagement({ onSessionExpired }) {
           <p className='text-xs leading-5 text-clinical-muted'>Ngừng sử dụng giữ lại thuốc và lịch sử đơn đã kê. Thay đổi danh mục không sửa nội dung đơn thuốc đã lưu.</p>
           <div className='flex flex-wrap gap-2'>
             <Button type='submit' variant='primary'>{busy ? 'Đang lưu...' : 'Lưu thuốc'}</Button>
-            {editing && <Button onClick={reset}>Bỏ chỉnh sửa</Button>}
+            <Button onClick={reset}>Hủy</Button>
           </div>
         </fieldset>
-      </form>
+      </form></FormDialog>}
     </div>
   </section>
 }
