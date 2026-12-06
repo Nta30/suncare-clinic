@@ -4,7 +4,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faMoneyBill, faSearch, faRotateRight } from '@fortawesome/free-solid-svg-icons'
 import Button from '../../components/ui/Button'
 import CashierConfirmDialog from './CashierConfirmDialog'
-import CashierMomoCheckout from './CashierMomoCheckout'
+import FormDialog from '../../components/ui/FormDialog'
+import InvoiceDetailModal from './InvoiceDetailModal'
 import { collectCashPayment, getCashierWorkspace, getCashInvoiceDetail } from '../../services/billingApi'
 
 const money = (value) => value == null ? '—' : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(BigInt(value))
@@ -31,20 +32,20 @@ export default function CashierPayments({ accountId, onSessionExpired, initialEn
   const [query, setQuery] = useState({ search: '', status: initialEntry?.status || 'PENDING', page: 1, pageSize: 10 })
   const [list, setList] = useState({ loading: true })
   const [reload, setReload] = useState(0)
-  const [view, setView] = useState({})
+  const [view, setView] = useState({ loading: Boolean(pending || initialEntry?.id) })
+  const [detailOpen, setDetailOpen] = useState(Boolean(pending || initialEntry?.id))
+  const [printInvoiceId, setPrintInvoiceId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState(null)
   const [receipt, setReceipt] = useState(null)
-  const [momoChecking, setMomoChecking] = useState(false)
-  const [momoNotice, setMomoNotice] = useState(null)
   const commandBusy = useRef(false)
   const detailReads = useRef(0)
   const mounted = useRef(true)
-  const detailSection = useRef(null)
   const payButton = useRef(null)
   const paymentLocked = busy || Boolean(pending) || confirmOpen
-  const locked = paymentLocked || momoChecking
+  const locked = paymentLocked || printInvoiceId != null
+  const balanceUnverified = Boolean(view.refreshing || view.stale)
 
   useEffect(() => {
     mounted.current = true
@@ -81,12 +82,6 @@ export default function CashierPayments({ accountId, onSessionExpired, initialEn
     return () => { current = false }
   }, [query, reload, onSessionExpired])
 
-  useEffect(() => {
-    if (!view.data) return
-    detailSection.current?.querySelector('h2')?.focus({ preventScroll: true })
-    detailSection.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
-  }, [view.data])
-
   function changeQuery(changes) {
     if (locked) return
     setList({ loading: true })
@@ -96,11 +91,11 @@ export default function CashierPayments({ accountId, onSessionExpired, initialEn
   async function selectInvoice(id, refresh = false) {
     if (commandBusy.current || confirmOpen || (!refresh && pending)) return
     const generation = ++detailReads.current
+    setDetailOpen(true)
     if (!refresh) {
       setView({ loading: true, id })
       setReceipt(null)
-      setMomoNotice(null)
-    }
+    } else setView((previous) => ({ ...previous, id, refreshing: true, error: undefined }))
     setError(null)
     try {
       const data = await getCashInvoiceDetail(id)
@@ -108,25 +103,25 @@ export default function CashierPayments({ accountId, onSessionExpired, initialEn
     } catch (failure) {
       if (!mounted.current || generation !== detailReads.current) return
       if (failure.status === 401) onSessionExpired(failure.message)
-      else setView({ error: failure.message, id })
+      else setView((previous) => ({ ...previous, loading: false, refreshing: false, stale: true, error: failure.message, id }))
     }
-  }
-  function refreshAfterMomo(id) {
-    if (!mounted.current) return
-    setMomoNotice({ code: view.data.invoice.code })
-    refreshList()
-    selectInvoice(id, true)
   }
   function refreshAfterInvoiceClose(id) {
     if (!mounted.current) return
-    // Hide the previous balance/collect action until the server confirms the current debt.
-    setView({ loading: true, id })
-    refreshList()
+    // Keep the layout stable while locking collection until fresh balances arrive.
+    setReload((value) => value + 1)
     selectInvoice(id, true)
+  }
+  function closeDetail() {
+    if (commandBusy.current || pending || confirmOpen || printInvoiceId != null) return
+    detailReads.current += 1
+    setDetailOpen(false)
+    setView({})
+    setError(null)
   }
   async function collect() {
     if (commandBusy.current) return
-    const command = pending || (view.data?.canCollect && confirmOpen ? {
+    const command = pending || (view.data?.canCollect && !balanceUnverified && confirmOpen ? {
       invoiceId: view.data.invoice.id, code: view.data.invoice.code,
       amount: view.data.paymentAmount, key: crypto.randomUUID(),
     } : null)
@@ -189,12 +184,7 @@ export default function CashierPayments({ accountId, onSessionExpired, initialEn
       else return
       event.preventDefault(); changeQuery({ status: tabs[target][0], page: 1 }); document.getElementById(`cashier-tab-${tabs[target][0]}`)?.focus()
     }} className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-50 ${query.status === status ? 'border-suncare-200 bg-suncare-100 text-suncare-900' : 'border-clinical-border bg-white hover:bg-suncare-50'}`}>{label}</button>)}</div>
-    {pending && <Notification as='div' type='warning' inline role='status' className='space-y-2 rounded-xl border border-clinical-warning/30 bg-suncare-50 p-4 text-sm'><p className='font-semibold'>Khoản thu cần xác minh: {money(pending.amount)} · <span className='break-all'>{pending.code}</span></p><p>Chưa nhận được kết quả chắc chắn. Thử lại để xác minh khoản thu; không nhận tiền lần nữa.</p><Button disabled={busy} onClick={collect}>{busy ? 'Đang xác minh…' : 'Thử lại khoản thu'}</Button></Notification>}
-    {error && <Notification as='div' type='error' inline role='alert' className='rounded-xl border border-clinical-danger/30 bg-white p-3 text-sm text-clinical-danger'><p>{error.message}</p>{error.conflict && <Button className='mt-2' disabled={busy} onClick={() => { refreshList(); selectInvoice(view.data?.invoice.id || view.id, true) }}>Tải lại hóa đơn</Button>}</Notification>}
     {receipt && <Notification as='div' type='success' role='status' className='rounded-xl border border-clinical-success/30 bg-white p-4 text-sm'><p className='font-semibold text-clinical-success'>{receipt.replayed ? 'Đã lấy lại khoản thu đã ghi nhận' : 'Đã ghi nhận thanh toán'}: {money(receipt.amount)}</p><p className='mt-1 break-all'>{receipt.code} · {time(receipt.paidAt)}</p></Notification>}
-    {momoNotice && <Notification as='p' type='success' role='status' className='rounded-xl border border-clinical-success/30 bg-white p-4 text-sm font-semibold text-clinical-success'>
-      Đã đối soát MoMo và cập nhật số dư hóa đơn <span className='break-all'>{momoNotice.code}</span> từ máy chủ.
-    </Notification>}
     <div id='cashier-invoice-list' role='tabpanel' aria-labelledby={`cashier-tab-${query.status}`} className={panelClass} aria-busy={Boolean(list.loading)}>
       {list.loading && <p role='status'>Đang tải danh sách hóa đơn…</p>}
       {list.error && <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{list.error}</p><Button onClick={refreshList}>Thử lại danh sách</Button></Notification>}
@@ -203,20 +193,30 @@ export default function CashierPayments({ accountId, onSessionExpired, initialEn
         <div className='mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-clinical-border pt-3 text-sm'><label className='flex items-center gap-2'>Mỗi trang<select value={query.pageSize} disabled={locked} onChange={(event) => changeQuery({ pageSize: Number(event.target.value), page: 1 })} className='min-h-11 rounded-lg border border-clinical-border px-2'>{[10, 20, 50].map((size) => <option key={size} value={size}>{size}</option>)}</select></label><span>{list.data.totalElements} hóa đơn · Trang {list.data.page}/{Math.max(1, list.data.totalPages)}</span><div className='flex gap-2'><Button disabled={locked || list.data.page <= 1} onClick={() => changeQuery({ page: list.data.page - 1 })}>Trước</Button><Button disabled={locked || list.data.page >= list.data.totalPages} onClick={() => changeQuery({ page: list.data.page + 1 })}>Sau</Button></div></div>
       </>}
     </div>
+    {detailOpen && <FormDialog titleId='cashier-payment-title' maxWidth='max-w-4xl' busy={locked} onClose={closeDetail}>
+    <h2 id='cashier-payment-title' tabIndex={-1} className='mb-4 pr-12 text-xl font-bold'>Thu viện phí{invoice ? ` – ${invoice.code}` : ''}</h2>
+    <div className='space-y-4'>
+    {pending && <Notification as='div' type='warning' inline role='status' className='space-y-2 rounded-xl border border-clinical-warning/30 bg-suncare-50 p-4 text-sm'><p className='font-semibold'>Khoản thu cần xác minh: {money(pending.amount)} · <span className='break-all'>{pending.code}</span></p><p>Chưa nhận được kết quả chắc chắn. Thử lại để xác minh khoản thu; không nhận tiền lần nữa.</p><Button disabled={busy} onClick={collect}>{busy ? 'Đang xác minh…' : 'Thử lại khoản thu'}</Button></Notification>}
+    {error && <Notification as='div' type='error' inline role='alert' className='rounded-xl border border-clinical-danger/30 bg-white p-3 text-sm text-clinical-danger'><p>{error.message}</p>{error.conflict && <Button className='mt-2' disabled={busy} onClick={() => { refreshList(); selectInvoice(view.data?.invoice.id || view.id, true) }}>Tải lại hóa đơn</Button>}</Notification>}
     {view.loading && <p role='status'>Đang tải chi tiết thanh toán…</p>}
+    <p role='status' className='min-h-5 text-sm text-clinical-muted'>{view.refreshing ? 'Đang cập nhật số dư hóa đơn…' : ''}</p>
     {view.error && <Notification as='div' type='error' inline role='alert' className={`${panelClass} space-y-2 text-sm text-clinical-danger`}><p>{view.error}</p><Button disabled={busy} onClick={() => selectInvoice(view.id, true)}>Thử lại chi tiết</Button></Notification>}
-    {data && <section ref={detailSection} className={`${panelClass} scroll-mt-4 space-y-4`} aria-label='Chi tiết thanh toán'>
-      <div className='flex flex-wrap items-center justify-between gap-2'><h2 tabIndex={-1} className='min-w-0 break-all text-lg font-bold'>Chi tiết thanh toán – {invoice.code}</h2><span className={`rounded-full px-3 py-1 text-xs font-semibold ${data.paymentStatus === 'PAID' ? 'bg-clinical-leaf-soft text-clinical-success' : 'bg-suncare-100 text-clinical-warning'}`}>{data.paymentStatus === 'PAID' ? 'Đã thanh toán' : data.paymentStatus === 'PENDING' ? 'Chờ thanh toán' : 'Không có khoản cần thu'}</span></div>
+    {data && <section className='space-y-4' aria-label='Chi tiết thanh toán'>
+      <div className='flex flex-wrap items-center justify-between gap-2'><h3 className='text-lg font-bold'>Chi tiết thanh toán</h3><span className={`rounded-full px-3 py-1 text-xs font-semibold ${data.paymentStatus === 'PAID' ? 'bg-clinical-leaf-soft text-clinical-success' : 'bg-suncare-100 text-clinical-warning'}`}>{data.paymentStatus === 'PAID' ? 'Đã thanh toán' : data.paymentStatus === 'PENDING' ? 'Chờ thanh toán' : 'Không có khoản cần thu'}</span></div>
       <dl className='grid gap-3 text-sm sm:grid-cols-2'><div><dt className='text-clinical-muted'>Người bệnh</dt><dd className='break-words font-semibold'>{invoice.patientName}</dd><dd className='mt-1 text-xs text-clinical-muted'>{data.patientCode}</dd></div><div><dt className='text-clinical-muted'>Số điện thoại</dt><dd>{data.phone || 'Chưa ghi nhận'}</dd></div></dl>
       <div className='overflow-x-auto' role='region' aria-label='Dịch vụ thanh toán' tabIndex={0}><table className='w-full min-w-[30rem] text-left text-sm'><thead className='text-xs text-clinical-muted'><tr><th className='py-3 pr-3'>Dịch vụ</th><th className='p-3'>SL</th><th className='p-3 text-right'>Đơn giá</th><th className='py-3 pl-3 text-right'>Thành tiền</th></tr></thead><tbody>{invoice.lines.map((line) => <tr key={line.id} className='border-t border-clinical-border'><td className='py-3 pr-3'><p className='font-semibold'>{line.serviceName}</p>{line.status === 'CANCELLED' && <p className='text-xs text-clinical-muted'>Đã hủy</p>}</td><td className='whitespace-nowrap p-3'>{line.quantity} {line.unitName}</td><td className='whitespace-nowrap p-3 text-right tabular-nums'>{money(line.unitPrice)}</td><td className='whitespace-nowrap py-3 pl-3 text-right font-semibold tabular-nums'>{money(line.amount)}</td></tr>)}</tbody></table></div>
       <div className='flex flex-wrap items-center justify-between gap-2 border-t border-clinical-border pt-4'><p className='font-semibold'>Tổng tiền thanh toán</p><p className='break-words text-2xl font-bold tabular-nums'>{money(data.paymentStatus === 'PENDING' ? data.paymentAmount : invoice.totalAmount)}</p></div>
       <p className='text-sm'><FontAwesomeIcon icon={faMoneyBill} className='mr-2 text-clinical-leaf' />Phương thức: Tiền mặt</p>
-      {data.canCollect ? <Button ref={payButton} variant='primary' className='w-full' disabled={locked || Boolean(error?.conflict)} onClick={() => setConfirmOpen(true)}>Xác nhận đã thu tiền</Button> : data.paymentStatus === 'PENDING' && <p className='text-sm text-clinical-warning'>Khoản thu này chưa hỗ trợ thanh toán tiền mặt.</p>}
-      {invoice.status === 'ISSUED' && <CashierMomoCheckout key={invoice.id} invoiceId={invoice.id}
-        amount={data.paymentAmount}
-        canCollect={data.canCollect} disabled={paymentLocked || Boolean(error?.conflict)} formatMoney={money}
-        onSessionExpired={onSessionExpired} onReconciled={refreshAfterMomo} onDetailClosed={refreshAfterInvoiceClose} onCheckingChange={setMomoChecking} />}
+      {data.canCollect ? <Button ref={payButton} variant='primary' className='w-full' disabled={locked || balanceUnverified || Boolean(error?.conflict)} onClick={() => setConfirmOpen(true)}>Xác nhận đã thu tiền</Button> : data.paymentStatus === 'PENDING' && <p className='text-sm text-clinical-warning'>Khoản thu này chưa hỗ trợ thanh toán tiền mặt.</p>}
+      {invoice.status === 'ISSUED' && <Button disabled={locked || balanceUnverified || Boolean(error?.conflict)} onClick={() => setPrintInvoiceId(invoice.id)}>In hóa đơn</Button>}
     </section>}
+    <div className='flex justify-end border-t border-clinical-border pt-4'><Button data-dialog-close disabled={locked} onClick={closeDetail}>Đóng</Button></div>
+    </div></FormDialog>}
+    {printInvoiceId != null && <InvoiceDetailModal invoiceId={printInvoiceId} allowMomo={false} returnFocusId='cashier-payment-title' onSessionExpired={onSessionExpired} onClose={() => {
+      const id = printInvoiceId
+      setPrintInvoiceId(null)
+      refreshAfterInvoiceClose(id)
+    }} />}
     <CashierConfirmDialog open={confirmOpen} busy={busy} code={invoice?.code || ''} amount={data ? money(data.paymentAmount) : ''} onCancel={() => { setConfirmOpen(false); payButton.current?.focus() }} onConfirm={collect} />
   </section>
 }

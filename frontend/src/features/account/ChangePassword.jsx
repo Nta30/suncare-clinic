@@ -89,7 +89,7 @@ export default function ChangePassword({ account, onSessionExpired, onPasswordCh
         {error && <Notification as='p' type='error' inline role='alert' className='rounded-xl bg-rose-50 p-3 text-sm text-rose-700'>{error}</Notification>}
         <div className='flex flex-wrap gap-2'><Button type='submit' variant='primary' disabled={saving}>
           {saving ? 'Đang cập nhật…' : 'Cập nhật mật khẩu'}
-        </Button><Button disabled={saving} onClick={close}>Hủy</Button></div>
+        </Button><Button data-dialog-close disabled={saving} onClick={close}>Hủy</Button></div>
       </form>
       </FormDialog>}
     </div>

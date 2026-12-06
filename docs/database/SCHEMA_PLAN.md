@@ -1,3 +1,10 @@
+## V31 — quên mật khẩu Patient/Staff trừ SYSTEM_ADMIN, 2026-12-07
+
+Triển khai sau đó cùng ngày: DDL V31 đã áp dụng riêng vào127.0.0.1:1433/SuncareClinic theo yêu cầu hoàn tất chức năng và bỏ kiểm thử của người dùng. Transaction/DB guard đạt, metadata11 cột/4 index; không migrate DB thử, không dùng Flyway hoặc ghi history giả. flyway_schema_history vẫn rỗng từ trước nên không bật Flyway trên schema hiện hữu; cần task riêng xác minh provenance/baseline. Chưa nghiệm thu SMTP/reset/race/rollback.
+
+- Thêm PasswordResetChallenge độc lập, FK nullable Account, UUID challenge và HMAC OTP/login/email/IP; snapshot Account.version, số lần nhập sai, hạn10 phút và consumed_at. Cấp challenge giả khi tài khoản/email/admin không đủ điều kiện để trả cùng cấu trúc; không ghi email/login/IP hoặc OTP thô. Rate index theo login/IP/time; không sửa dữ liệu hoặc migration cũ.
+- Source/DDL V31 được giữ nguyên; không tự bật Flyway/repair/reset. Cần kiểm transaction/race/rollback khi người dùng cho phép kiểm thử trở lại. Các con số tổng bảng lịch sử không thay bằng chứng metadata deployment riêng ở trên.
+
 ## Ảnh CLS mới trên Cloudinary — quyết định2026-12-07
 
 - Thay quyết định SQL-only: ghi mới FileObject với IMAGE/authenticated/MEDICAL, public_id/url khác NULL, binary_data NULL, sha256/byte_size của ảnh đã chuẩn hóa; ResultAttachment giữ nguyên. V25 đã hỗ trợ nhánh này nên không thêm migration, không sửa CHECK hoặc dữ liệu cũ.

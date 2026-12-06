@@ -64,6 +64,18 @@ export function changePassword(token, data) {
   return request('/api/auth/change-password', { method: 'POST', token, body: JSON.stringify(data), signal: AbortSignal.timeout(45000) })
 }
 
+export function requestPasswordReset(data) {
+  return request('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify(data), signal: AbortSignal.timeout(20000) })
+}
+
+export function resetForgottenPassword(data) {
+  return request('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(data), signal: AbortSignal.timeout(20000) })
+}
+
+export function verifyPasswordResetOtp(data) {
+  return request('/api/auth/verify-reset-otp', { method: 'POST', body: JSON.stringify(data), signal: AbortSignal.timeout(20000) })
+}
+
 export function getPersonalProfile(token) {
   return request('/api/accounts/profile', { method: 'GET', token })
 }

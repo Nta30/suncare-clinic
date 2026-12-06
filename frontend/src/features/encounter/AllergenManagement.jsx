@@ -85,7 +85,7 @@ export default function AllergenManagement({ onSessionExpired }) {
         <label className='block text-sm font-semibold'>Tên chất rõ ràng *<input required maxLength={200} value={form.name} onChange={(event) => setForm((previous) => ({ ...previous, name: event.target.value }))} className={inputClass} /></label>
         <label className='flex min-h-11 items-center gap-2 text-sm'><input type='checkbox' checked={form.isActive} onChange={(event) => setForm((previous) => ({ ...previous, isActive: event.target.checked }))} />Đang áp dụng</label>
         <p className='text-xs text-clinical-muted'>Ngừng áp dụng sẽ ẩn chất khỏi lựa chọn mới; không xóa các hồ sơ và bản chốt đã có.</p>
-        <div className='flex flex-wrap gap-2'><Button type='submit' variant='primary'>{busy ? 'Đang lưu...' : 'Lưu danh mục'}</Button><Button onClick={reset}>Hủy</Button></div>
+        <div className='flex flex-wrap gap-2'><Button type='submit' variant='primary'>{busy ? 'Đang lưu...' : 'Lưu danh mục'}</Button><Button data-dialog-close onClick={reset}>Hủy</Button></div>
       </fieldset></form></FormDialog>}
     </div>
   </section>

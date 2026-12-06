@@ -9,7 +9,7 @@ import { getCashInvoicePrintDetail, openMomoCheckout } from '../../services/bill
 import InvoiceContent from './InvoiceContent'
 import styles from './InvoiceDetail.module.css'
 
-async function loadInvoice(encounterId, invoiceId, signal) {
+async function loadInvoice(encounterId, invoiceId, signal, allowMomo = true) {
   const data = encounterId == null
     ? await getCashInvoicePrintDetail(invoiceId)
     : await getInvoicePrintDetail(encounterId, invoiceId, signal)
@@ -18,7 +18,7 @@ async function loadInvoice(encounterId, invoiceId, signal) {
   }
   let qrImage
   let qrError
-  if (data.payment?.qrStatus === 'READY' && Date.parse(data.payment.expiresAt) > Date.now()) {
+  if (allowMomo && data.payment?.qrStatus === 'READY' && Date.parse(data.payment.expiresAt) > Date.now()) {
     try {
       const { default: encoder } = await import('qrcode')
       qrImage = await encoder.toDataURL(data.payment.qrCodeData, { margin: 4, width: 240 })
@@ -33,7 +33,9 @@ export default function InvoiceDetailModal({
   encounterId,
   invoiceId,
   onClose,
-  onSessionExpired
+  onSessionExpired,
+  allowMomo = true,
+  returnFocusId
 }) {
   const id = useId()
   const dialog = useRef(null)
@@ -59,13 +61,14 @@ export default function InvoiceDetailModal({
     return () => {
       window.clearTimeout(timer.current)
       document.body.style.overflow = overflow
-      if (opener.current?.isConnected) opener.current.focus?.()
-      else document.getElementById(`invoice-view-${invoiceId}`)?.focus()
+      const target = (returnFocusId && document.getElementById(returnFocusId))
+        || (opener.current?.isConnected ? opener.current : document.getElementById(`invoice-view-${invoiceId}`))
+      target?.focus({ preventScroll: true })
     }
-  }, [invoiceId])
+  }, [invoiceId, returnFocusId])
   useEffect(() => {
     const controller = new AbortController()
-    loadInvoice(encounterId, invoiceId, controller.signal)
+    loadInvoice(encounterId, invoiceId, controller.signal, allowMomo)
       .then((view) => {
         if (controller.signal.aborted) return
         setState(view)
@@ -76,7 +79,7 @@ export default function InvoiceDetailModal({
         else setState({ error: failure.message })
       })
     return () => controller.abort()
-  }, [encounterId, invoiceId, revision, onSessionExpired])
+  }, [encounterId, invoiceId, revision, onSessionExpired, allowMomo])
   const printable = state.data?.invoice.status === 'ISSUED'
   const qrImage = Date.parse(state.data?.payment?.expiresAt) > now ? state.qrImage : undefined
   const sepayStatus = state.data?.sepay?.status
@@ -87,7 +90,7 @@ export default function InvoiceDetailModal({
     const refresh = async () => {
       if (!printLock.current && !document.hidden) {
         try {
-          const view = await loadInvoice(encounterId, invoiceId, controller.signal)
+          const view = await loadInvoice(encounterId, invoiceId, controller.signal, allowMomo)
           if (!controller.signal.aborted) setState(view)
         } catch (failure) {
           if (!controller.signal.aborted) {
@@ -100,7 +103,7 @@ export default function InvoiceDetailModal({
     }
     timer = window.setTimeout(refresh, 5000)
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [sepayStatus, encounterId, invoiceId, onSessionExpired])
+  }, [sepayStatus, encounterId, invoiceId, onSessionExpired, allowMomo])
   useEffect(() => {
     if (!printable) return undefined
     document.body.dataset.suncareInvoicePrint = 'true'
@@ -127,7 +130,7 @@ export default function InvoiceDetailModal({
     setActionError('')
     try {
       // Re-read balances and QR eligibility immediately before printing.
-      const view = await loadInvoice(encounterId, invoiceId)
+      const view = await loadInvoice(encounterId, invoiceId, undefined, allowMomo)
       flushSync(() => setState(view))
       await document.fonts.ready
       for (const image of document.querySelectorAll('[data-suncare-invoice-paper] img')) await image.decode()
@@ -142,14 +145,14 @@ export default function InvoiceDetailModal({
     }
   }
   async function prepareQr() {
-    if (printLock.current) return
+    if (!allowMomo || printLock.current) return
     printLock.current = true
     setPreparing(true)
     setActionError('')
     try {
       if (encounterId == null) await openMomoCheckout(invoiceId)
       else await prepareInvoiceMomo(encounterId, invoiceId)
-      setState(await loadInvoice(encounterId, invoiceId))
+      setState(await loadInvoice(encounterId, invoiceId, undefined, allowMomo))
     } catch (failure) {
       if (failure.status === 401) onSessionExpired(failure.message)
       else setActionError(failure.message)
@@ -225,13 +228,13 @@ export default function InvoiceDetailModal({
                   Chỉ in hóa đơn đã phát hành. Nội dung dưới đây để đối chiếu.
                 </p>
               )}
-              <InvoiceContent detail={state.data} qrImage={qrImage} qrError={state.qrError} qrExpired={Date.parse(state.data.payment?.expiresAt) <= now} />
+              <InvoiceContent detail={state.data} qrImage={qrImage} qrError={state.qrError} qrExpired={Date.parse(state.data.payment?.expiresAt) <= now} allowMomo={allowMomo} />
             </>
           )}
         </div>
         <footer className={styles.modalFooter}>
           {actionError && <Notification as='p' type='error' inline role='alert' className='w-full text-sm text-clinical-danger'>{actionError}</Notification>}
-          {printable && (!sepayStatus || sepayStatus === 'DISABLED') && !['PAID', 'NOT_PAYABLE'].includes(state.data?.payment?.qrStatus) && !qrImage && <Button onClick={prepareQr} disabled={printing || preparing}>
+          {allowMomo && printable && (!sepayStatus || sepayStatus === 'DISABLED') && !['PAID', 'NOT_PAYABLE'].includes(state.data?.payment?.qrStatus) && !qrImage && <Button onClick={prepareQr} disabled={printing || preparing}>
             {preparing ? 'Đang chuẩn bị QR…' : 'Chuẩn bị QR MoMo'}
           </Button>}
           <Button onClick={close} disabled={printing || preparing}>
@@ -252,7 +255,7 @@ export default function InvoiceDetailModal({
       </dialog>
       {printable && (
         <div data-suncare-invoice-paper className={styles.printRoot}>
-          <InvoiceContent detail={state.data} qrImage={qrImage} qrError={state.qrError} qrExpired={Date.parse(state.data.payment?.expiresAt) <= now} />
+          <InvoiceContent detail={state.data} qrImage={qrImage} qrError={state.qrError} qrExpired={Date.parse(state.data.payment?.expiresAt) <= now} allowMomo={allowMomo} />
         </div>
       )}
     </>,

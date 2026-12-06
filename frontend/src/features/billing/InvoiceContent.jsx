@@ -4,7 +4,7 @@ import styles from './InvoiceDetail.module.css'
 import SepayPayment from './SepayPayment'
 import { invoiceMoney, invoiceTime, invoicePaymentSummary, roomDescription } from './invoicePresentation'
 
-export default function InvoiceContent({ detail, qrImage, qrError, qrExpired = false }) {
+export default function InvoiceContent({ detail, qrImage, qrError, qrExpired = false, allowMomo = true }) {
   const { invoice, patientCode, encounterCode, rooms } = detail
   const summary = invoicePaymentSummary(detail)
   const hasClinical = invoice.lines.some((line) => line.lineType === 'CLS')
@@ -69,9 +69,9 @@ export default function InvoiceContent({ detail, qrImage, qrError, qrExpired = f
         {useSepay ? <SepayPayment payment={detail.sepay} /> : <section className={styles.payment} aria-label='Thanh toán hóa đơn'>
           <h3>Thanh toán hóa đơn</h3>
           {summary.state === 'paid' ? <div className={styles.paidPanel}><strong>Đã thanh toán đủ.</strong><p>Không sử dụng QR cũ.</p></div> : <>
-            <p>Thanh toán tiền mặt tại quầy hoặc MoMo qua QR trên hóa đơn.</p>
-            {qrImage && <div className={styles.qrArea}><img src={qrImage} width='200' height='200' alt='QR MoMo thanh toán hóa đơn' /><div><small>Còn phải thanh toán</small><strong className={styles.qrAmount}>{invoiceMoney(summary.due)}</strong><small>QR có hiệu lực đến: {invoiceTime(detail.payment?.expiresAt)}</small></div></div>}
-            {!qrImage && <p>{qrError || (qrExpired || ['EXPIRED', 'STALE'].includes(detail.payment?.qrStatus) ? 'QR hết hạn hoặc số dư đã thay đổi. Liên hệ thu ngân đối soát trước khi cấp QR mới.' : 'QR chưa khả dụng. Vui lòng liên hệ quầy thu ngân.')}</p>}
+            <p>{allowMomo ? 'Thanh toán tiền mặt tại quầy hoặc MoMo qua QR trên hóa đơn.' : 'Thanh toán tiền mặt tại quầy thu ngân.'}</p>
+            {allowMomo && qrImage && <div className={styles.qrArea}><img src={qrImage} width='200' height='200' alt='QR MoMo thanh toán hóa đơn' /><div><small>Còn phải thanh toán</small><strong className={styles.qrAmount}>{invoiceMoney(summary.due)}</strong><small>QR có hiệu lực đến: {invoiceTime(detail.payment?.expiresAt)}</small></div></div>}
+            {allowMomo && !qrImage && <p>{qrError || (qrExpired || ['EXPIRED', 'STALE'].includes(detail.payment?.qrStatus) ? 'QR hết hạn hoặc số dư đã thay đổi. Liên hệ thu ngân đối soát trước khi cấp QR mới.' : 'QR chưa khả dụng. Vui lòng liên hệ quầy thu ngân.')}</p>}
           </>}
         </section>}
       </div>

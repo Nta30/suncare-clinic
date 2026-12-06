@@ -171,7 +171,7 @@ export default function DrugManagement({ onSessionExpired }) {
           <p className='text-xs leading-5 text-clinical-muted'>Ngừng sử dụng giữ lại thuốc và lịch sử đơn đã kê. Thay đổi danh mục không sửa nội dung đơn thuốc đã lưu.</p>
           <div className='flex flex-wrap gap-2'>
             <Button type='submit' variant='primary'>{busy ? 'Đang lưu...' : 'Lưu thuốc'}</Button>
-            <Button onClick={reset}>Hủy</Button>
+            <Button data-dialog-close onClick={reset}>Hủy</Button>
           </div>
         </fieldset>
       </form></FormDialog>}
