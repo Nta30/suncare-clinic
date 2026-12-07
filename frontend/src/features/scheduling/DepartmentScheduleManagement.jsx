@@ -1,8 +1,9 @@
 import Notification from '../../components/ui/Notification'
 import './schedulingWorkspace.css'
+import DepartmentScheduleCalendar from './DepartmentScheduleCalendar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronLeft, faChevronRight, faPlus, faRotateRight } from '@fortawesome/free-solid-svg-icons'
+import { faPlus, faRotateRight } from '@fortawesome/free-solid-svg-icons'
 import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
 import * as api from '../../services/headScheduleApi'
@@ -11,7 +12,6 @@ import { today, addDays, monday, dateLabel, statusLabel, interval, overlaps, pea
 
 const empty = { departments: [], staff: [], rooms: [], specialties: [], shifts: [] }
 const panel = 'rounded-xl border border-clinical-border bg-white'
-const weekdays = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
 
 export default function DepartmentScheduleManagement({ onSessionExpired, initialEntry }) {
   const [base, setBase] = useState(empty)
@@ -197,37 +197,108 @@ export default function DepartmentScheduleManagement({ onSessionExpired, initial
     </div><div className='flex flex-wrap items-center justify-between gap-2 border-t border-clinical-border p-3'><div className='flex items-center gap-2'><Badge tone={schedule?.status === 'PUBLISHED' ? 'success' : 'neutral'}>{statusLabel[schedule?.status] || 'Chưa chọn đợt'}</Badge>{schedule && <span className='text-xs text-clinical-muted'>#{schedule.id} · {schedule.periodStart} – {schedule.periodEnd}{schedule.periodEnd < today() ? ' · Đã kết thúc theo thời gian' : ''}</span>}</div><div className='flex gap-2'><Button disabled={!draftEditable} onClick={() => openPeriod('UPDATE')}>Sửa đợt</Button><Button variant='danger' disabled={!draftEditable} onClick={() => { setReason(''); setModal('CANCEL') }}>Bỏ đợt</Button><Button disabled={!draftEditable || !assignments.length} variant='success' onClick={preview}>✓ Công bố lịch</Button></div></div></section>
     {!base.departments.length && !loading && <p className={`${panel} p-5`}>Chưa có khoa thuộc nhiệm kỳ hiện tại. Nhờ quản trị viên kiểm tra quyền và phân công trưởng khoa.</p>}
     <div className='grid grid-cols-3 gap-3'>{[[assignments.length, 'Phân công trong đợt'], [new Set(assignments.map(a => a.staffId)).size, 'Nhân viên đã xếp'], [options.rooms.length, 'Phòng làm việc']].map(([number, label]) => <div key={label} className={`${panel} p-3`}><p className='text-xs text-clinical-muted'>{label}</p><strong className='text-xl'>{number}</strong></div>)}</div>
-    <div className='schedule-body grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_310px]'><section className={`${panel} schedule-calendar min-w-0 overflow-hidden`} aria-label='Calendar phân lịch'>
-      <div className='flex flex-wrap items-center justify-between gap-2 border-b border-clinical-border p-3'><div><h2 className='font-bold'>{dateLabel(week)} – {dateLabel(addDays(week, 6))}</h2><p className='text-xs text-clinical-muted'>Chọn ô để xem hoặc chỉnh sửa. Một phòng có thể có nhiều nhân viên trong cùng ca.</p></div><div className='flex gap-1'><Button aria-label='Tuần trước' disabled={busy} onClick={() => { setWeek(addDays(week, -7)); setCell(null) }}><FontAwesomeIcon icon={faChevronLeft} /></Button><Button onClick={() => { setWeek(monday(today())); setCell(null) }}>Tuần hiện tại</Button><Button aria-label='Tuần sau' disabled={busy} onClick={() => { setWeek(addDays(week, 7)); setCell(null) }}><FontAwesomeIcon icon={faChevronRight} /></Button></div></div>
-      {view === 'staff' && <label className='block px-3 py-2 text-xs'>Tìm nhân viên<input className={field} value={search} onChange={e => setSearch(e.target.value)} placeholder='Tên hoặc mã nhân viên' /></label>}
-      {loading ? <p role='status' className='p-8'>Đang tải lịch…</p> : !schedule ? <p className='p-8'>Chưa có đợt lịch. Chọn hoặc tạo đợt nháp để bắt đầu.</p> : !resources.length ? <p className='p-8'>Chưa có phòng/nhân viên phù hợp. Kiểm tra danh mục và phân khoa.</p> : <div className='schedule-scroll max-h-[62dvh] overflow-auto' tabIndex={0} aria-label='Vùng cuộn calendar'><table className='w-full min-w-[780px] table-fixed border-collapse text-xs'><thead className='sticky top-0 z-20 bg-suncare-50'><tr><th className='w-32 border-b border-clinical-border p-2 text-left'>{view === 'room' ? 'PHÒNG / CA' : 'NHÂN VIÊN / CA'}</th>{days.map((day, n) => <th key={day} className='border-b border-l border-clinical-border p-2'><span className='font-normal text-clinical-muted'>{weekdays[n]}</span><br />{dateLabel(day)}</th>)}</tr></thead><tbody>
-        {resources.flatMap(resource => options.shifts.map(s => <tr key={`${resource.id}-${s.id}`}><th className='sticky left-0 z-10 border-b border-clinical-border bg-suncare-50 p-2 text-left'><b className='break-all'>{resource.code}</b><p className='font-normal'>{resource.name}</p><p className='mt-1 text-clinical-leaf'>{s.name} · {s.localStart.slice(0, 5)}–{s.localEnd.slice(0, 5)}</p></th>{days.map(day => {
-          const [from, to] = interval(day, s)
-          const rows = assignments.filter(a => (view === 'room' ? a.roomId : a.staffId) === resource.id && a.workDate === day && a.shiftId === s.id)
-          const occupied = availability.filter(a => (view === 'room' ? a.roomId : a.staffId) === resource.id && overlaps(a, from, to))
-          const peak = peakStaff(occupied, from, to)
-          const limit = view === 'staff' ? 1 : null
-          const outside = day < schedule.periodStart || day > schedule.periodEnd
-          const selected = cell?.day === day && cell.shiftId === s.id && (view === 'room' ? cell.roomId : cell.staffId) === resource.id
-          return <td key={day} className='border-b border-l border-clinical-border p-0 align-top'><button disabled={outside || busy} aria-label={`${resource.code} ${s.name} ${day}, ${peak} nhân viên đồng thời`} aria-pressed={selected} className={`flex min-h-24 w-full flex-col gap-1 p-1.5 text-left transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-suncare-700 disabled:bg-slate-50 disabled:text-clinical-muted ${selected ? 'bg-suncare-100 ring-2 ring-inset ring-suncare-500' : ''}`} onClick={() => chooseCell({ day, shiftId: s.id, roomId: view === 'room' ? resource.id : options.rooms[0]?.id, staffId: view === 'staff' ? resource.id : null })}><span className={`self-end rounded px-1 font-semibold ${limit != null && peak >= limit ? 'bg-suncare-100 text-suncare-800' : 'bg-emerald-50 text-clinical-success'}`}>{peak} {view === 'room' ? 'nhân viên' : 'lịch'}</span>{rows.map(a => <span key={a.id} className='w-full truncate rounded border-l-2 border-clinical-leaf bg-emerald-50 p-1 text-clinical-success'>{view === 'room' ? a.staffName : `${a.roomCode} · ${a.specialtyName || 'LAB'}`}</span>)}{occupied.length > rows.length && <span className='text-clinical-warning'>Có lịch công bố khác</span>}{!rows.length && <span className='m-auto'>{outside ? 'Ngoài đợt' : editable ? '+ Thêm' : 'Xem lịch'}</span>}</button></td>
-        })}</tr>))}</tbody></table></div>}
-      <p className='p-3 text-xs text-clinical-muted'>Lịch nháp không giữ chỗ. Khi lưu/công bố, máy chủ kiểm lại trùng giờ nhân viên và điều kiện nghiệp vụ.</p>
-    </section><aside className={`${panel} schedule-detail min-w-0 p-4 xl:sticky xl:top-3`} aria-label='Chi tiết ô lịch'>
-      {!cell || !shift ? <><h2 className='font-bold'>Chi tiết ô lịch</h2><p className='mt-2 text-sm text-clinical-muted'>Chọn ô trên calendar để xem phân công và thao tác tại chỗ.</p></> : <>
-        <div className='sticky top-0 z-10 bg-white pb-1'><h2 className='text-lg font-bold'>{view === 'room' ? room?.name : options.staff.find(s => s.id === cell.staffId)?.name}</h2><p className='text-xs text-clinical-muted'>{cell.day} · {shift.name} · {shift.localStart.slice(0, 5)}–{shift.localEnd.slice(0, 5)}</p>
-        <div className='my-4 border-y border-clinical-border py-3'><p className='text-sm font-semibold'>{roomPeak} nhân viên đồng thời trong phòng</p><p className='text-xs text-clinical-muted'>Không giới hạn số nhân viên trong một phòng. Mỗi nhân viên vẫn phải không trùng giờ phân công.</p></div></div>
-        {start <= Date.now() && <p className='mb-3 rounded bg-suncare-100 p-2 text-xs text-suncare-800'>Ca đã bắt đầu hoặc kết thúc. Vẫn được thao tác khi xác nhận G2; máy chủ kiểm đầy đủ điều kiện.</p>}
-        {schedule?.status !== 'DRAFT' && <p className='mb-3 rounded bg-suncare-50 p-2 text-sm'>{schedule?.status === 'PUBLISHED' ? 'Lịch đã công bố. Điều chỉnh cần lý do; chỉ đổi phân công chưa có dữ liệu phụ thuộc. Bản cũ được giữ trong lịch sử.' : 'Đợt đã bỏ, chỉ xem lịch sử.'}</p>}
-        <h3 className='text-sm font-bold'>Đã phân công · {occupants.length}</h3>{occupants.map(a => <div key={a.id} className='my-2 rounded-lg border border-clinical-border p-2 text-sm'><b>{a.staffName}</b><p className='text-xs text-clinical-muted'>{a.localStart.slice(0, 5)}–{a.localEnd.slice(0, 5)} · {a.roomCode} · {a.specialtyName || 'LAB'}{a.capacity != null ? ` · ${a.capacity} bệnh nhân/ca` : ''}</p><div className='mt-2 flex gap-2'>{constraints.dependencies.some(d => d.assignmentId === a.id) && <p className='text-xs text-clinical-danger'>Khóa: {constraints.dependencies.find(d => d.assignmentId === a.id).dependencyType}. Giữ nguyên phân công, không chuyển bệnh nhân/queue.</p>}<button disabled={!editable || constraints.dependencies.some(d => d.assignmentId === a.id)} className='rounded border border-clinical-border px-2 py-1 disabled:opacity-40' onClick={() => { setEdit(a); setCell(c => ({ ...c, roomId: a.roomId })); setStaffId(String(a.staffId)); setSpecialtyId(String(a.specialtyId || '')); setCapacity(String(a.capacity || '')); setReason(''); setSelectedDays([cell.day]) }}>Sửa / thay nhân viên</button><button disabled={!editable || constraints.dependencies.some(d => d.assignmentId === a.id)} className='text-clinical-danger disabled:opacity-40' onClick={() => { setForm({ assignmentId: a.id }); setReason(''); setModal('REMOVE') }}>Gỡ</button></div></div>)}
-        <form className='mt-4 space-y-3' onSubmit={saveAssignment}><h3 className='font-bold'>{edit ? `Sửa phân công #${edit.id}` : 'Thêm nhân viên'}</h3>
-          {edit && <div className='grid grid-cols-2 gap-2'><label className='text-xs'>Ngày phân công<input required type='date' min={schedule.periodStart} max={schedule.periodEnd} className={field} value={cell.day} onChange={e => { setCell(c => ({ ...c, day: e.target.value })); setSelectedDays([e.target.value]) }} /></label><label className='text-xs'>Ca làm việc<select required aria-label='Ca làm việc' className={field} value={cell.shiftId} onChange={e => setCell(c => ({ ...c, shiftId: Number(e.target.value) }))}>{options.shifts.map(s => <option key={s.id} value={s.id} disabled={s.historical}>{s.name}</option>)}</select></label></div>}
-          <label className='block text-xs'>Phòng<select required className={field} disabled={!editable} aria-label='Phòng' value={cell.roomId || ''} onChange={e => setCell(c => ({ ...c, roomId: Number(e.target.value) }))}>{options.rooms.map(r => <option key={r.id} value={r.id}>{r.code}</option>)}</select></label>
-          <label className='block text-xs'>Nhân viên<select required className={field} disabled={!editable} aria-label='Nhân viên' value={staffId} onChange={e => { setStaffId(e.target.value); setSpecialtyId('') }}><option value=''>Chọn nhân viên</option>{options.staff.map(s => <option key={s.id} value={s.id}>{s.name} · {s.code}{availability.some(a => a.staffId === s.id && a.assignmentId !== edit?.id && overlaps(a, start, end)) ? ' · Có lịch giao giờ' : ''}</option>)}</select></label>
-          {!lab && <><label className='block text-xs'>Chuyên khoa<select required className={field} disabled={!editable} aria-label='Chuyên khoa' value={specialtyId} onChange={e => setSpecialtyId(e.target.value)}><option value=''>Chọn chuyên khoa</option>{specialtyChoices.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label className='block text-xs'>Sức chứa bệnh nhân / ca<input required type='number' min='1' step='1' className={field} disabled={!editable} value={capacity} onChange={e => setCapacity(e.target.value)} /></label></>}
-          {!edit && <fieldset disabled={!editable}><legend className='text-xs font-semibold'>Phân công hàng loạt — chọn ngày trong tuần</legend><div className='mt-2 flex flex-wrap gap-2'>{days.filter(day => day >= schedule.periodStart && day <= schedule.periodEnd).map(day => <label key={day} className='flex min-h-9 items-center gap-1 text-xs'><input type='checkbox' checked={selectedDays.includes(day)} onChange={e => setSelectedDays(current => e.target.checked ? [...current, day].sort() : current.filter(d => d !== day))} />{dateLabel(day)}</label>)}</div><p className='mt-1 text-xs text-clinical-muted'>Một ngày lỗi → toàn bộ yêu cầu không được lưu.</p></fieldset>}
-          {(edit || schedule?.status === 'PUBLISHED') && <label className='block text-xs'>Lý do chỉnh sửa<input required maxLength={500} className={field} value={reason} onChange={e => setReason(e.target.value)} /></label>}<Button type='submit' variant='primary' disabled={!editable || !selectedDays.length}>{busy ? 'Đang lưu…' : edit ? 'Lưu chỉnh sửa' : `Thêm ${selectedDays.length} phân công`}</Button>{edit && <button type='button' className='ml-2 text-sm underline' onClick={() => setEdit(null)}>Thôi sửa</button>}
-        </form>
-      </>}
+    <div className='schedule-body grid min-w-0 items-start gap-4'><DepartmentScheduleCalendar
+      view={view} week={week} days={days} resources={resources} shifts={options.shifts}
+      assignments={assignments} availability={availability} schedule={schedule} cell={cell}
+      busy={busy} loading={loading} editable={editable} search={search} onSearch={setSearch}
+      onWeekChange={next => { setWeek(next); setCell(null) }}
+      onSelect={next => chooseCell({ ...next, roomId: next.roomId ?? options.rooms[0]?.id })}
+    /><aside className={`${panel} schedule-detail`} aria-labelledby='schedule-detail-title'>
+      <header className='schedule-detail-heading'>
+        <h2 id='schedule-detail-title' className='text-lg font-bold'>Chi tiết ô lịch</h2>
+        <p className='mt-1 text-sm text-clinical-muted'>Thông tin và thao tác cho ô đang chọn.</p>
+      </header>
+      <div className='schedule-detail-scroll'>
+        {!cell || !shift ? <div className='schedule-detail-empty'>
+          <p className='font-bold text-clinical-ink'>Chưa chọn ô lịch</p>
+          <p>Chọn ngày và ca trong thời khóa biểu để xem các nhân viên đã phân công.</p>
+        </div> : <>
+          <section className='schedule-cell-summary' aria-label='Ô lịch đang chọn'>
+            <h3 className='text-base font-bold'>{view === 'room' ? room?.name : options.staff.find(s => s.id === cell.staffId)?.name}</h3>
+            <dl>
+              <div><dt>Ngày</dt><dd>{cell.day.split('-').reverse().join('/')}</dd></div>
+              <div><dt>Ca</dt><dd>{shift.name}</dd></div>
+              <div><dt>Giờ</dt><dd>{shift.localStart.slice(0, 5)} – {shift.localEnd.slice(0, 5)}</dd></div>
+              {view === 'room' && <div><dt>Phòng</dt><dd>{room?.code}</dd></div>}
+            </dl>
+            <p className='mt-3 text-sm font-semibold'>{view === 'room' ? `${roomPeak} nhân viên đồng thời trong phòng` : `${occupants.length} phân công trong ca`}</p>
+            <p className='mt-1 text-xs leading-5 text-clinical-muted'>{view === 'room' ? 'Một phòng có thể có nhiều nhân viên. Mỗi nhân viên vẫn phải không trùng giờ phân công.' : 'Kiểm tra các phân công và thời gian của nhân viên trước khi điều chỉnh.'}</p>
+          </section>
+          {start <= Date.now() && <p className='schedule-detail-notice'>Ca đã bắt đầu hoặc kết thúc. Khi lưu, hệ thống sẽ yêu cầu xác nhận thời gian và kiểm tra các điều kiện.</p>}
+          {schedule?.status !== 'DRAFT' && <p className='schedule-detail-notice'>{schedule?.status === 'PUBLISHED' ? 'Lịch đã công bố: điều chỉnh cần lý do. Phân công có dữ liệu phụ thuộc sẽ bị khóa; bản cũ được giữ trong lịch sử.' : 'Đợt đã bỏ, chỉ xem lịch sử.'}</p>}
+          <section className='schedule-occupants' aria-labelledby='schedule-occupants-title'>
+            <h3 id='schedule-occupants-title' className='font-bold'>Đã phân công <span className='schedule-occupant-count'>{occupants.length}</span></h3>
+            {!occupants.length && <p className='schedule-no-occupants'>Chưa có phân công trong ô này.</p>}
+            {occupants.map(a => {
+              const dependency = constraints.dependencies.find(d => d.assignmentId === a.id)
+              return <article key={a.id} className='schedule-occupant-card'>
+                <h4 className='font-bold'>{a.staffName}</h4>
+                <dl>
+                  <div><dt>Giờ</dt><dd>{a.localStart.slice(0, 5)} – {a.localEnd.slice(0, 5)}</dd></div>
+                  <div><dt>Phòng</dt><dd>{a.roomCode}</dd></div>
+                  <div><dt>Chuyên khoa</dt><dd>{a.specialtyName || 'LAB'}</dd></div>
+                  {a.capacity != null && <div><dt>Sức chứa</dt><dd>{a.capacity} bệnh nhân/ca</dd></div>}
+                </dl>
+                {dependency && <p className='schedule-dependency-warning'>Khóa: {dependency.dependencyType}. Giữ nguyên phân công, không chuyển bệnh nhân hoặc hàng chờ.</p>}
+                <div className='schedule-occupant-actions'>
+                  <Button disabled={!editable || Boolean(dependency)} onClick={() => {
+                    setEdit(a)
+                    setCell(c => ({ ...c, roomId: a.roomId }))
+                    setStaffId(String(a.staffId))
+                    setSpecialtyId(String(a.specialtyId || ''))
+                    setCapacity(String(a.capacity || ''))
+                    setReason('')
+                    setSelectedDays([cell.day])
+                  }}>Sửa phân công</Button>
+                  <Button variant='danger' disabled={!editable || Boolean(dependency)} onClick={() => {
+                    setForm({ assignmentId: a.id })
+                    setReason('')
+                    setModal('REMOVE')
+                  }}>Gỡ</Button>
+                </div>
+              </article>
+            })}
+          </section>
+          <form className='schedule-assignment-form' onSubmit={saveAssignment}>
+            <h3 className='font-bold'>{edit ? `Sửa phân công #${edit.id}` : 'Thêm nhân viên'}</h3>
+            <fieldset disabled={!editable} className='schedule-assignment-fields'>
+              {edit && <>
+                <label>Ngày phân công<input required type='date' min={schedule.periodStart} max={schedule.periodEnd} className={field} value={cell.day} onChange={e => {
+                  setCell(c => ({ ...c, day: e.target.value }))
+                  setSelectedDays([e.target.value])
+                }} /></label>
+                <label>Ca làm việc<select required aria-label='Ca làm việc' className={field} value={cell.shiftId} onChange={e => setCell(c => ({ ...c, shiftId: Number(e.target.value) }))}>
+                  {options.shifts.map(s => <option key={s.id} value={s.id} disabled={s.historical}>{s.name}</option>)}
+                </select></label>
+              </>}
+              <label>Phòng<select required className={field} aria-label='Phòng' value={cell.roomId || ''} onChange={e => setCell(c => ({ ...c, roomId: Number(e.target.value) }))}>
+                {options.rooms.map(r => <option key={r.id} value={r.id}>{r.code}</option>)}
+              </select></label>
+              <label>Nhân viên<select required className={field} aria-label='Nhân viên' value={staffId} onChange={e => { setStaffId(e.target.value); setSpecialtyId('') }}>
+                <option value=''>Chọn nhân viên</option>
+                {options.staff.map(s => <option key={s.id} value={s.id}>{s.name} · {s.code}{availability.some(a => a.staffId === s.id && a.assignmentId !== edit?.id && overlaps(a, start, end)) ? ' · Có lịch giao giờ' : ''}</option>)}
+              </select></label>
+              {!lab && <>
+                <label>Chuyên khoa<select required className={field} aria-label='Chuyên khoa' value={specialtyId} onChange={e => setSpecialtyId(e.target.value)}>
+                  <option value=''>Chọn chuyên khoa</option>{specialtyChoices.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select></label>
+                <label>Sức chứa bệnh nhân / ca<input required type='number' min='1' step='1' className={field} value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
+              </>}
+              {!edit && <fieldset className='schedule-batch-fieldset'>
+                <legend>Phân công hàng loạt — chọn ngày</legend>
+                <div className='schedule-batch-days'>{days.filter(day => day >= schedule.periodStart && day <= schedule.periodEnd).map(day => <label key={day}>
+                  <input type='checkbox' checked={selectedDays.includes(day)} onChange={e => setSelectedDays(current => e.target.checked ? [...current, day].sort() : current.filter(d => d !== day))} />
+                  {dateLabel(day)}
+                </label>)}</div>
+                <p className='mt-2 text-xs font-normal leading-5 text-clinical-muted'>Một ngày lỗi thì toàn bộ yêu cầu không được lưu.</p>
+              </fieldset>}
+              {(edit || schedule?.status === 'PUBLISHED') && <label>Lý do chỉnh sửa<textarea required maxLength={500} rows={3} className={field} value={reason} onChange={e => setReason(e.target.value)} /></label>}
+              <Button type='submit' variant='primary' className='w-full whitespace-normal' disabled={!selectedDays.length}>{busy ? 'Đang lưu…' : edit ? 'Lưu chỉnh sửa' : `Thêm ${selectedDays.length} phân công`}</Button>
+            </fieldset>
+            {edit && <Button disabled={busy} className='mt-3 w-full' onClick={() => setEdit(null)}>Thôi sửa</Button>}
+          </form>
+        </>}
+      </div>
     </aside></div>
     {history.length > 0 && <details className={`${panel} p-3 text-sm`}><summary className='cursor-pointer font-semibold'>Lịch sử phân công ({history.length})</summary><div className='mt-2 max-h-48 overflow-auto'>{history.map(a => <p key={a.id} className='border-t border-clinical-border py-2'>#{a.id} · {a.staffName} · {a.roomCode} · {a.workDate} {a.localStart}–{a.localEnd} · Đã bỏ · {a.cancelReason}{a.replacesAssignmentId ? ` · Kế tiếp #${a.replacesAssignmentId}` : ''}</p>)}</div></details>}
     {modal && <ScheduleDialog title={({ CREATE: 'Tạo đợt lịch', UPDATE: 'Sửa đợt nháp', CANCEL: 'Bỏ đợt nháp', REMOVE: 'Gỡ phân công', HISTORY: 'Quản lý đợt lịch' })[modal]} busy={busy} onClose={() => { setModal(null); setError(null) }}>{errorBox}

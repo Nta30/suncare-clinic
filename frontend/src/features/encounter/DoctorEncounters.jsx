@@ -1,4 +1,5 @@
 import Notification from '../../components/ui/Notification'
+import { showToast } from '../../services/toast'
 import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowLeft, faChevronRight, faCircleCheck, faNotesMedical, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -157,7 +158,16 @@ function EncounterPanel({ encounterId, onSessionExpired, onChanged, onGuardChang
   }
   const orderPresence = useCallback((value) => setHasCls(value), [])
   function activateOrders() {
-    if (navigationLocked || startPending || completionLocked) return
+    if (startPending || completionLocked) {
+      showToast('Đang xử lý lượt khám. Vui lòng chờ thao tác hoàn tất trước khi thêm chỉ định CLS.', 'warning')
+      return
+    }
+    if (navigationLocked) {
+      const reasons = Object.entries(dirty).filter(([, value]) => value)
+        .map(([kind]) => completionBlockLabels[kind] || 'Có nội dung chưa lưu: lưu hoặc bỏ chỉnh sửa.')
+      showToast(`Chưa thể mở chỉ định CLS. ${reasons.join(' ')}`, 'warning')
+      return
+    }
     setClsRequested(true)
     setActiveSection('orders')
   }

@@ -1,3 +1,34 @@
+## RELEASE.ui — 2026-12-07 — chuẩn bị commit/push main theo yêu cầu
+
+- Phạm vi: bố cục thời khóa biểu/chi tiết phân công và toast giải thích khi thêm CLS bị chặn; gồm App, DoctorEncounters, DepartmentScheduleManagement, schedulingWorkspace.css, DepartmentScheduleCalendar mới và PROGRESS. Không có code/migration STT hoặc đổi giờ ca/DB trong commit này; không stage .env.
+- Fetch origin xác nhận fix/screens/main/origin/main cùng nền1c77db7 trước commit, không divergence. Lint/build frontend PASS lượt này, giữ cảnh báo chunk>500kB; backend32 tests đã PASS sau rollback ở cùng phiên, không sửa backend sau đó. git diff --check PASS; chưa nghiệm thu browser. Chuyển main, tạo commit và push thường theo yêu cầu, không force.
+
+## STT.rollback — 2026-12-07 — theo yêu cầu quay lại code trước STT
+
+- Hoàn tác toàn bộ source/DTO/repository/service/test/migration mới và phần tài liệu STT trong phiên này, gồm bản sửa tương thích lịch hẹn.24 file tracked đã trở về HEAD (đây là đúng baseline sạch của các file này trước STT); xóa5 file task-created, không git reset/clean toàn repo. Giữ nguyên5 file frontend có sẵn theo SHA256 và giữ phần PROGRESS trước STT bắt đầu tại P24.ui.guard. Không thay chức năng quên mật khẩu hoặc các thay đổi lịch/UI trước STT.
+- Bản dự phòng source STT/tài liệu và manifest tại `C:\Users\nguye\AppData\Local\SuncareClinicRollback\stt-20261207-093218.zip`, ngoài repository. Không xóa/sửa DB: main chưa từng apply V32; DB thử SuncareClinicMigrationTest đã apply V32 vẫn giữ schema/dữ liệu giả. Source đã quay lại V31, không tự chạy Flyway validate/migrate/repair/clean để đổi DB thử theo source cũ. Ca chiều chưa đổi DB; preflight đổi13:00 trước đó chưa thực thi.
+- Java21 Maven clean test PASS,32 tests/0 failure/0 error/0 skipped, với datasource cố định DB thử, Flyway/bootstrap/reset/jobs/SePay disabled; đã xóa build cũ và không còn class/source mới của STT trong target/backend. git diff --check PASS. Chưa restart backend IDE hoặc quan sát browser.
+- Bước tiếp theo duy nhất: restart backend trong IDE để dùng code đã hoàn tác và tải lại lịch hẹn.
+
+## P24.ui.guard — 2026-12-07 — phản hồi khi nút thêm CLS bị chặn
+
+- Rà code thấy `activateOrders` thoát im lặng nếu dirty/startPending/completionLocked, trong khi nút thêm CLS vẫn sáng khi dirty. Bổ sung toast cảnh báo, liệt kê đúng mục đang chặn từ dirty và hướng dẫn lưu/bỏ chỉnh sửa; giữ bảo vệ dữ liệu chưa lưu và quyền API. Chưa xác minh dirty cụ thể của phiên người dùng trong ảnh, không kết luận mục nào đang chặn từ ảnh.
+- Lint/build frontend PASS; chưa kiểm tra tương tác browser, không ghi DB. Bước tiếp theo duy nhất: bấm lại thêm CLS để thấy mục cần xử lý, lưu/bỏ đúng mục rồi mở CLS.
+
+## P14.screen.fit — 2026-12-07 — bỏ nhu cầu cuộn ngang thời khóa biểu
+
+- Điều chỉnh theo phản hồi tiếp: giữ chi tiết bên phải từ 1024px, rộng co giãn 18–24rem; thu gọn padding ô lịch trên desktop vừa để giữ bảy ngày trong chiều ngang. Dưới 1024px mới xếp dọc. Thay thế ngưỡng 1600px ở ghi nhận ban đầu bên dưới.
+
+- Bỏ chiều rộng tối thiểu 73rem của bảng, chia cột theo chiều rộng sẵn có. Chỉ đặt chi tiết cạnh bảng từ 1600px; dưới mức này chi tiết nằm dưới để bảng đủ chỗ. Dưới 768px, mỗi phòng/ca hiển thị các ô ngày theo lưới hai cột có nhãn ngày riêng, không ép bảy cột nhỏ hoặc giấu nội dung tràn.
+- Giữ cuộn dọc và xử lý chọn ô hiện hữu. `npm run lint` và `npm run build` PASS. Chưa xác minh trực quan browser; bước tiếp theo duy nhất là nghiệm thu bố cục desktop/mobile bằng thao tác xem.
+
+## P14.screen — 2026-12-07 — bố cục thời khóa biểu và chi tiết ô lịch
+
+- Tách phần hiển thị bảng thành `DepartmentScheduleCalendar.jsx`: cột ngày có chiều rộng tối thiểu, tên xuống dòng, tiêu đề/cột phòng cố định với nền và lớp xếp rõ ràng; xem trước tối đa 3 phân công, phần chi tiết giữ đầy đủ danh sách.
+- Mở rộng cột chi tiết trên desktop, tách cảnh báo khỏi nút thao tác, trình bày thông tin thành từng dòng và form một cột. Bảng và chi tiết cuộn riêng; màn hình nhỏ xếp dọc. Bỏ khóa chiều cao trang khiến bảng bị ép dưới bộ lọc/thống kê. Giữ API, quyền và xử lý phân lịch hiện hữu.
+- Kiểm tra: `npm run lint`, `npm run build` PASS; `git diff --check` không lỗi whitespace. Không ghi DB, chưa kiểm chứng trực quan/tương tác trên browser nên chưa chốt nghiệm thu UI. Skill frontend được tham chiếu trong hướng dẫn thư mục không có tại vị trí chỉ định; dùng component và token hiện hữu.
+- Bước tiếp theo duy nhất: nghiệm thu thời khóa biểu và chi tiết bằng dữ liệu hiện có trên browser ở desktop/mobile, chỉ thao tác xem.
+
 ## P04.reset.ui — 2026-12-07 — gửi thẳng email che bớt, OTP riêng trước mật khẩu
 
 - Người dùng yêu cầu bấm Quên mật khẩu gửi thẳng tới email đăng ký, chỉ hiện3–4 ký tự đầu và domain, nhập các ô OTP, đúng mã mới sang mật khẩu mới/nhập lại. Đã đổi input API thành loginName-only và UI tự gửi từ click nếu có tên đăng nhập; trống tên thì hỏi tên, bỏ ô email. Không gửi lặp do StrictMode: parent tạo một promise từ click, child chỉ theo dõi kết quả. Đích gửi luôn tra từ profile phía server; mask tối đa4 ký tự đầu+***+domain, không trả địa chỉ đầy đủ. Email là giá trị profile hiện tại, không có dữ liệu lịch sử email đăng ký gốc để truy hồi sau khi hồ sơ sửa.

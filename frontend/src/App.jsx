@@ -176,7 +176,7 @@ function App() {
 
 
   return (
-      <div className={`flex flex-col bg-clinical-canvas text-clinical-ink ${authState === 'signedIn' && ['onsite-search', 'department-schedule'].includes(mode) ? 'min-h-svh xl:h-svh xl:overflow-hidden' : 'min-h-svh'}`}>
+      <div className={`flex flex-col bg-clinical-canvas text-clinical-ink ${authState === 'signedIn' && mode === 'onsite-search' ? 'min-h-svh xl:h-svh xl:overflow-hidden' : 'min-h-svh'}`}>
       <header className="shrink-0 border-b border-suncare-200 bg-suncare-50">
         <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-8 lg:px-14">
           <div className="flex items-center gap-3 text-suncare-900">
@@ -239,7 +239,7 @@ function App() {
         </div>
       </header>
 
-      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['head-dashboard', 'cashier-dashboard', 'lab-dashboard', 'doctor-dashboard', 'patient-dashboard', 'admin-dashboard', 'patient-medical-records', 'patient-appointments', 'doctor-appointments', 'doctor-encounters', 'allergens', 'drugs', 'cashier-payments', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'flex min-h-0 w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:overflow-hidden' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
+      <main className={authState === 'guest' ? 'flex w-full flex-1 flex-col' : ['head-dashboard', 'cashier-dashboard', 'lab-dashboard', 'doctor-dashboard', 'patient-dashboard', 'admin-dashboard', 'patient-medical-records', 'patient-appointments', 'doctor-appointments', 'doctor-encounters', 'allergens', 'drugs', 'cashier-payments', 'lab-workspace', 'lab-timetable'].includes(mode) ? 'w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8' : mode === 'onsite-search' ? 'flex w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8 xl:min-h-0 xl:overflow-hidden' : mode === 'department-schedule' ? 'flex min-h-0 w-full flex-1 flex-col px-3 py-3 sm:px-5 lg:px-8' : 'mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10'}>
         {authState === 'signedIn' && mode === 'drugs' && account?.permissions.includes('CATALOG_MANAGE') &&
           <Suspense fallback={<p role='status'>Đang tải danh mục thuốc...</p>}>
             <DrugManagement key={account.accountId} onSessionExpired={handleSessionExpired} />
