@@ -36,3 +36,4 @@ application-local.yaml
 
 # Local agent skills
 /.agents/
+/.codex-cv-temp/
