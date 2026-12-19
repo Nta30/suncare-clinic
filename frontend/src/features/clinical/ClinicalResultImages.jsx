@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faImage, faMagnifyingGlassPlus, faTrash, faXmark } from '@fortawesome/free-solid-svg-icons'
@@ -45,7 +46,7 @@ function ImagePreview({ file, orderId, resultId, roomId, onZoom, onError, readIm
   }, [file.id, file.localFile, orderId, resultId, roomId, revision, onError, readImage])
   return <div className={styles.preview}>
     {state.url ? <button type='button' className={styles.previewButton} onClick={() => onZoom({ url: state.url, name: file.name })} aria-label={`Phóng to ảnh ${file.name}`}><img src={state.url} alt={file.name} /><span><FontAwesomeIcon icon={faMagnifyingGlassPlus} /> Phóng to</span></button>
-      : state.error ? <div><p role='alert' className='text-sm text-clinical-danger'>{state.error}</p><Button onClick={() => setRevision((old) => old + 1)}>Thử xem lại</Button></div> : <p role='status' className='text-sm'>Đang tải ảnh...</p>}
+      : state.error ? <div><Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{state.error}</Notification><Button onClick={() => setRevision((old) => old + 1)}>Thử xem lại</Button></div> : <p role='status' className='text-sm'>Đang tải ảnh...</p>}
   </div>
 }
 
@@ -149,8 +150,8 @@ export default function ClinicalResultImages({ orderId, resultId, roomId, versio
     <p className='mt-2 text-sm text-clinical-muted'>JPG, JPEG, PNG · Tối đa 5 MiB/ảnh · Tối đa 5 ảnh/kết quả. Ảnh bệnh án được bảo vệ quyền truy cập.</p>
     {state.loading && <p role='status' className='mt-3'>Đang tải ảnh đính kèm...</p>}
     {!state.loading && !state.failed && !state.available && <p className={styles.message}>Chức năng ảnh tạm thời chưa sẵn sàng. Bạn vẫn có thể lưu kết quả không kèm ảnh.</p>}
-    {error && <p role='alert' className={styles.error}>{error}</p>}
-    {notice && <p role='status' className={styles.message}>{notice}</p>}
+    {error && <Notification as='p' type='error' inline role='alert' className={styles.error}>{error}</Notification>}
+    {notice && <Notification as='p' type='success' role='status' className={styles.message}>{notice}</Notification>}
     {state.pendingCount > 0 && <p className={styles.message}>Có {state.pendingCount} ảnh đang xử lý. Hãy tải lại danh sách trước khi thử lại.</p>}
     {!state.loading && !state.files.length && !queue.length && <p className='mt-4 text-sm text-clinical-muted'>Chưa có ảnh đính kèm.</p>}
     <div className={styles.grid}>{state.files.map((file) => <article key={file.id} className={styles.item}>

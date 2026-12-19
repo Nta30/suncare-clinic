@@ -36,6 +36,26 @@ public class ClinicalOrderCancellationRepository {
         return jdbc.queryForObject("SELECT status FROM dbo.Invoice WITH (UPDLOCK,HOLDLOCK) WHERE id=?",String.class,invoiceId);
     }
 
+    public boolean validLine(long orderId,long encounterId,long invoiceId) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.InvoiceLine l WITH (UPDLOCK,HOLDLOCK)
+                JOIN dbo.Invoice i ON i.id=l.invoice_id
+                WHERE l.order_id=? AND l.invoice_id=? AND i.encounter_id=?
+                  AND l.line_type='CLS' AND l.status='ACTIVE'
+                """,Integer.class,orderId,invoiceId,encounterId)==1;
+    }
+
+    public boolean hasPayments(long orderId) {
+        // Any historical allocation counts as collected, even if it was later refunded.
+        return jdbc.queryForObject("""
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM dbo.PaymentAllocation a WITH (UPDLOCK,HOLDLOCK)
+                    JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?)
+                  OR EXISTS (SELECT 1 FROM dbo.ClinicalOrder WHERE id=? AND fully_paid_at IS NOT NULL)
+                  THEN 1 ELSE 0 END
+                """,Integer.class,orderId,orderId)==1;
+    }
+
     public void cancel(long orderId,long actor,String previous,String reason,String note) {
         cancel(orderId,actor,previous,reason,note,false);
     }
@@ -45,7 +65,7 @@ public class ClinicalOrderCancellationRepository {
     }
 
     private void cancel(long orderId,Long actor,String previous,String reason,String note,boolean expired) {
-        // Keep snapshots, payment/deadline and original invoice amounts intact, including draft lines.
+        // Expiry changes execution only; unpaid manual cancellation also closes its charge line.
         jdbc.update("""
                 UPDATE dbo.ClinicalOrder SET status='CANCELLED',cancelled_at=SYSUTCDATETIME(),
                   cancel_reason=?,cancel_note=?,updated_at=SYSUTCDATETIME() WHERE id=?
@@ -54,30 +74,15 @@ public class ClinicalOrderCancellationRepository {
                 UPDATE dbo.ClinicalQueueEntry SET status=?,closed_at=SYSUTCDATETIME(),
                   updated_at=SYSUTCDATETIME() WHERE order_id=? AND (status='WAITING' OR (?=1 AND status='ACCEPTED'))
                 """,expired?"EXPIRED":"CANCELLED",orderId,expired?1:0);
-        jdbc.update("""
-                UPDATE dbo.InvoiceLine SET status='CANCELLED',cancelled_at=SYSUTCDATETIME(),cancelled_by=?,
-                  cancel_reason=?,updated_at=SYSUTCDATETIME() WHERE order_id=? AND status='ACTIVE'
-                """,actor,expired?"ORDER_EXPIRED":"ORDER_CANCELLED",orderId);
-        jdbc.update("""
-                UPDATE dbo.Invoice SET updated_at=SYSUTCDATETIME()
-                WHERE id=(SELECT invoice_id FROM dbo.InvoiceLine WHERE order_id=?)
-                """,orderId);
-        var allocations=jdbc.query("""
-                SELECT a.id,a.payment_id,a.amount FROM dbo.PaymentAllocation a WITH (UPDLOCK,HOLDLOCK)
-                JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=? ORDER BY a.id
-                """,(rs,n)->new Allocation(rs.getLong(1),rs.getLong(2),rs.getBigDecimal(3)),orderId);
-        for(var allocation:allocations) {
-            // Reserve the entire outstanding request amount; actual refunds are already inside these requests.
-            var reserved=jdbc.queryForObject("""
-                    SELECT COALESCE(SUM(amount),0) FROM dbo.RefundRequest WITH (UPDLOCK,HOLDLOCK)
-                    WHERE allocation_id=?
-                    """,java.math.BigDecimal.class,allocation.id());
-            var remaining=allocation.amount().subtract(reserved);
-            if(remaining.signum()>0) jdbc.update("""
-                    INSERT dbo.RefundRequest(code,payment_id,allocation_id,reason,amount,status,requested_at,requested_by,idempotency_key)
-                    VALUES (?,?,?,'LINE_CANCELLED',?,'REQUESTED',SYSUTCDATETIME(),?,?)
-                    ""","RR"+UUID.randomUUID().toString().replace("-",""),allocation.payment(),allocation.id(),remaining,
-                    actor,"CLS_CANCEL_"+orderId+"_"+allocation.id());
+        if(!expired) {
+            jdbc.update("""
+                    UPDATE dbo.InvoiceLine SET status='CANCELLED',cancelled_at=SYSUTCDATETIME(),cancelled_by=?,
+                      cancel_reason='ORDER_CANCELLED',updated_at=SYSUTCDATETIME() WHERE order_id=? AND status='ACTIVE'
+                    """,actor,orderId);
+            jdbc.update("""
+                    UPDATE dbo.Invoice SET updated_at=SYSUTCDATETIME()
+                    WHERE id=(SELECT invoice_id FROM dbo.InvoiceLine WHERE order_id=?)
+                    """,orderId);
         }
         jdbc.update("""
                 INSERT dbo.ClinicalOrderEvent(order_id,from_status,to_status,actor_id,reason,occurred_at)
@@ -109,17 +114,10 @@ public class ClinicalOrderCancellationRepository {
     }
 
     public ClinicalOrderCancellationResponse detail(long orderId,boolean replayed) {
-        var refunds=jdbc.query("""
-                SELECT rr.id,rr.allocation_id,rr.amount,rr.status FROM dbo.RefundRequest rr
-                JOIN dbo.PaymentAllocation a ON a.id=rr.allocation_id JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id
-                WHERE l.order_id=? ORDER BY rr.id
-                """,(rs,n)->new ClinicalOrderCancellationResponse.RefundRequest(rs.getLong(1),rs.getLong(2),
-                rs.getBigDecimal(3),rs.getString(4)),orderId);
         return jdbc.queryForObject("SELECT status,version,cancel_reason,cancel_note FROM dbo.ClinicalOrder WHERE id=?",
                 (rs,n)->new ClinicalOrderCancellationResponse(orderId,rs.getString(1),
-                Base64.getEncoder().encodeToString(rs.getBytes(2)),rs.getString(3),rs.getString(4),refunds,replayed),orderId);
+                Base64.getEncoder().encodeToString(rs.getBytes(2)),rs.getString(3),rs.getString(4),replayed),orderId);
     }
 
     public record Order(String status,String version,boolean started) { }
-    private record Allocation(long id,long payment,java.math.BigDecimal amount) { }
 }

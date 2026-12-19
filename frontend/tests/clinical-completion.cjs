@@ -88,8 +88,6 @@ function fixtureSql(sql) {
       assert.equal(starts.length, 3)
       assert.ok(starts.every(body => body === starts[0]))
       await page.unroute(`**${root}/start`)
-      // Cancel the unstarted second order as test fixture only; P29 is not implemented here.
-      fixtureSql(`BEGIN TRAN; UPDATE dbo.ClinicalOrder SET status='CANCELLED',cancelled_at=SYSUTCDATETIME(),cancel_reason='CLINICAL_DECISION' WHERE id=${f.otherOrderId}; UPDATE dbo.InvoiceLine SET status='CANCELLED',cancelled_at=SYSUTCDATETIME(),cancelled_by=${f.actorId},cancel_reason='ORDER_CANCELLED' WHERE order_id=${f.otherOrderId}; INSERT dbo.RefundRequest(code,payment_id,allocation_id,reason,amount,status,requested_at,idempotency_key) SELECT CONCAT('P28DREF',pa.id),pa.payment_id,pa.id,'LINE_CANCELLED',pa.amount,'REQUESTED',SYSUTCDATETIME(),'p28d-refund-${f.otherOrderId}' FROM dbo.PaymentAllocation pa JOIN dbo.InvoiceLine l ON l.id=pa.invoice_line_id WHERE l.order_id=${f.otherOrderId}; COMMIT;`)
       await openCompletion()
       await expect(dialog()).toContainText('chỉ định chưa có kết quả phát hành hiện hành được review')
       await expect(dialog()).toContainText('Chưa có chẩn đoán FINAL')

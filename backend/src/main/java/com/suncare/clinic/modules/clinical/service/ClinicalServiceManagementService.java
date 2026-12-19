@@ -16,6 +16,7 @@ import com.suncare.clinic.modules.clinical.dto.ServicePriceResponse;
 import com.suncare.clinic.modules.clinical.repository.ClinicalServiceRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import com.suncare.clinic.modules.scheduling.repository.PublishedScheduleCatalogGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,12 +29,14 @@ import java.util.Set;
 
 @Service
 public class ClinicalServiceManagementService {
+    private final PublishedScheduleCatalogGuard protection;
     private static final Set<String> ALLOWED_SERVICE_TYPES = Set.of("EXAMINATION", "CLS");
     private static final Set<String> ALLOWED_RESULT_TYPES = Set.of("LAB", "IMAGING");
 
     private final ClinicalServiceRepository repository;
 
-    public ClinicalServiceManagementService(ClinicalServiceRepository repository) {
+    public ClinicalServiceManagementService(ClinicalServiceRepository repository, PublishedScheduleCatalogGuard protection) {
+        this.protection = protection;
         this.repository = repository;
     }
 
@@ -54,6 +57,7 @@ public class ClinicalServiceManagementService {
     @Transactional
     public ClinicalServiceResponse createService(CurrentAccountResponse account, ClinicalServiceCreateRequest request) {
         requireCatalogManage(account);
+        var scheduleState = protection.beforeChange();
         validateServiceTypes(request.serviceType(), request.resultType());
         if (request.specialtyId() != null && !repository.activeSpecialty(request.specialtyId())) {
             throw bad("INVALID_SPECIALTY", "Chuyên khoa không tồn tại hoặc đã ngừng hoạt động.");
@@ -61,6 +65,7 @@ public class ClinicalServiceManagementService {
 
         try {
             long id = repository.createService(request);
+            protection.afterChange(scheduleState);
             repository.audit(account.accountId(), "SERVICE_CREATED", "Service", id, "code=" + request.code());
             return repository.findServiceById(id);
         } catch (DuplicateKeyException error) {
@@ -71,6 +76,7 @@ public class ClinicalServiceManagementService {
     @Transactional
     public ClinicalServiceResponse updateService(CurrentAccountResponse account, long id, ClinicalServiceUpdateRequest request) {
         requireCatalogManage(account);
+        var scheduleState = protection.beforeChange();
         ClinicalServiceRepository.ServiceIdentity service = repository.lockService(id);
         if (service == null) {
             throw notFound("SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
@@ -86,6 +92,8 @@ public class ClinicalServiceManagementService {
         if (updated != 1) {
             throw conflict("CONCURRENT_UPDATE", "Dữ liệu dịch vụ đã được cập nhật bởi thao tác khác. Vui lòng tải lại.");
         }
+
+        protection.afterChange(scheduleState);
 
         repository.audit(account.accountId(), "SERVICE_UPDATED", "Service", id, "name=" + request.name());
         return repository.findServiceById(id);
@@ -106,6 +114,7 @@ public class ClinicalServiceManagementService {
     @Transactional
     public List<RoomServiceMappingResponse> toggleRoom(CurrentAccountResponse account, long serviceId, long roomId, boolean active) {
         requireCatalogManage(account);
+        var scheduleState = protection.beforeChange();
         ClinicalServiceRepository.ServiceIdentity service = repository.lockService(serviceId);
         if (service == null) {
             throw notFound("SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
@@ -126,6 +135,7 @@ public class ClinicalServiceManagementService {
         }
 
         repository.upsertRoomService(roomId, serviceId, active);
+        protection.afterChange(scheduleState);
         repository.audit(account.accountId(), active ? "ROOM_SERVICE_ASSIGNED" : "ROOM_SERVICE_REMOVED",
                 "RoomService", serviceId, "room_id=" + roomId);
 
@@ -147,6 +157,7 @@ public class ClinicalServiceManagementService {
     @Transactional
     public List<ServicePriceResponse> createClsPrice(CurrentAccountResponse account, long serviceId, ServicePriceCreateRequest request) {
         requireCatalogManage(account);
+        var scheduleState = protection.beforeChange();
         ClinicalServiceRepository.ServiceIdentity service = repository.lockService(serviceId);
         if (service == null) {
             throw notFound("SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
@@ -169,6 +180,7 @@ public class ClinicalServiceManagementService {
         }
 
         long priceId = repository.insertPrice(serviceId, null, null, request.amount(), request.validFrom(), request.validTo(), account.accountId());
+        protection.afterChange(scheduleState);
         repository.audit(account.accountId(), "SERVICE_PRICE_CREATED", "ServicePrice", priceId, "amount=" + request.amount());
 
         return repository.listPrices(serviceId);
@@ -177,6 +189,7 @@ public class ClinicalServiceManagementService {
     @Transactional
     public List<ServicePriceResponse> endPrice(CurrentAccountResponse account, long serviceId, long priceId, PriceEndRequest request) {
         requireCatalogManage(account);
+        var scheduleState = protection.beforeChange();
         ClinicalServiceRepository.ServiceIdentity service = repository.lockService(serviceId);
         if (service == null) {
             throw notFound("SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
@@ -184,6 +197,9 @@ public class ClinicalServiceManagementService {
         ClinicalServiceRepository.PriceIdentity price = repository.lockPrice(priceId);
         if (price == null || price.serviceId() != serviceId) {
             throw notFound("PRICE_NOT_FOUND", "Không tìm thấy thông tin giá.");
+        }
+        if (price.visitMode() != null && !"ONSITE".equals(price.visitMode())) {
+            throw bad("INVALID_VISIT_MODE", "Không thay đổi giá khám online lịch sử.");
         }
         if (request.validTo() == null || !request.validTo().isAfter(price.validFrom())) {
             throw bad("INVALID_PERIOD", "Thời điểm kết thúc phải sau thời điểm bắt đầu.");
@@ -205,6 +221,8 @@ public class ClinicalServiceManagementService {
             throw conflict("CONCURRENT_UPDATE", "Thông tin giá đã thay đổi bởi thao tác khác. Vui lòng tải lại.");
         }
 
+        protection.afterChange(scheduleState);
+
         repository.audit(account.accountId(), "SERVICE_PRICE_ENDED", "ServicePrice", priceId, "valid_to=" + request.validTo());
         return repository.listPrices(serviceId);
     }
@@ -212,6 +230,9 @@ public class ClinicalServiceManagementService {
     public List<ConsultationPriceResponse> listConsultationPrices(
             CurrentAccountResponse account, Long serviceId, Long doctorId, String visitMode, Boolean activeOnly) {
         requireCatalogManage(account);
+        if (visitMode != null && !visitMode.isBlank() && !"ONSITE".equalsIgnoreCase(visitMode.trim())) {
+            throw bad("INVALID_VISIT_MODE", "Giá khám chỉ áp dụng cho khám trực tiếp (ONSITE).");
+        }
         if (serviceId != null) {
             ClinicalServiceRepository.ServiceIdentity service = repository.lockService(serviceId);
             if (service == null) {
@@ -228,6 +249,7 @@ public class ClinicalServiceManagementService {
     public List<ConsultationPriceResponse> createConsultationPrice(
             CurrentAccountResponse account, long serviceId, ConsultationPriceCreateRequest request) {
         requireCatalogManage(account);
+        var scheduleState = protection.beforeChange();
         ClinicalServiceRepository.ServiceIdentity service = repository.lockService(serviceId);
         if (service == null) {
             throw notFound("SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
@@ -244,8 +266,8 @@ public class ClinicalServiceManagementService {
         }
 
         String visitMode = request.visitMode().trim().toUpperCase();
-        if (!"ONSITE".equals(visitMode) && !"ONLINE".equals(visitMode)) {
-            throw bad("INVALID_VISIT_MODE", "Hình thức khám chỉ có thể là ONSITE hoặc ONLINE.");
+        if (!"ONSITE".equals(visitMode)) {
+            throw bad("INVALID_VISIT_MODE", "Giá khám chỉ áp dụng cho khám trực tiếp (ONSITE).");
         }
 
         if (request.amount().compareTo(BigDecimal.ZERO) <= 0) {
@@ -263,6 +285,8 @@ public class ClinicalServiceManagementService {
         long priceId = repository.insertPrice(serviceId, request.doctorId(), visitMode, request.amount(),
                 request.validFrom(), request.validTo(), account.accountId());
 
+        protection.afterChange(scheduleState);
+
         repository.audit(account.accountId(), "CONSULTATION_PRICE_CREATED", "ServicePrice", priceId,
                 "doctor_id=" + request.doctorId() + ", mode=" + visitMode + ", amount=" + request.amount());
 
@@ -273,6 +297,7 @@ public class ClinicalServiceManagementService {
     public List<ConsultationPriceResponse> endConsultationPrice(
             CurrentAccountResponse account, long serviceId, long priceId, PriceEndRequest request) {
         requireCatalogManage(account);
+        var scheduleState = protection.beforeChange();
         ClinicalServiceRepository.ServiceIdentity service = repository.lockService(serviceId);
         if (service == null) {
             throw notFound("SERVICE_NOT_FOUND", "Không tìm thấy dịch vụ.");
@@ -283,6 +308,9 @@ public class ClinicalServiceManagementService {
         }
         if (price.doctorId() == null || price.visitMode() == null) {
             throw bad("INVALID_PRICE_TYPE", "Mức giá này không phải là giá khám theo bác sĩ.");
+        }
+        if (!"ONSITE".equals(price.visitMode())) {
+            throw bad("INVALID_VISIT_MODE", "Không thay đổi giá khám online lịch sử.");
         }
         if (request.validTo() == null || !request.validTo().isAfter(price.validFrom())) {
             throw bad("INVALID_PERIOD", "Thời điểm kết thúc phải sau thời điểm bắt đầu.");
@@ -304,6 +332,8 @@ public class ClinicalServiceManagementService {
             throw conflict("CONCURRENT_UPDATE", "Thông tin giá đã thay đổi bởi thao tác khác. Vui lòng tải lại.");
         }
 
+        protection.afterChange(scheduleState);
+
         repository.audit(account.accountId(), "CONSULTATION_PRICE_ENDED", "ServicePrice", priceId, "valid_to=" + request.validTo());
         return repository.listConsultationPrices(serviceId, price.doctorId(), price.visitMode(), null);
     }
@@ -314,6 +344,9 @@ public class ClinicalServiceManagementService {
     }
 
     public EffectivePriceResponse getEffectivePrice(long serviceId, Long doctorId, String visitMode, LocalDateTime targetTime) {
+        if (visitMode != null && !"ONSITE".equalsIgnoreCase(visitMode.trim())) {
+            throw bad("INVALID_VISIT_MODE", "Giá khám chỉ áp dụng cho khám trực tiếp (ONSITE).");
+        }
         EffectivePriceResponse price = repository.findEffectivePrice(serviceId, doctorId, visitMode, targetTime);
         if (price == null) {
             throw notFound("PRICE_NOT_FOUND", "Không tìm thấy giá có hiệu lực tại thời điểm này.");

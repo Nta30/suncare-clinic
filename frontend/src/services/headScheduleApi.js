@@ -28,7 +28,7 @@ async function explainAccessDenied(error) {
   }
 }
 
-async function request(path = '', method = 'GET', data) {
+async function request(path = '', method = 'GET', data, command = {}) {
   const endpoint = `/api/head/schedules${path}`
   const token = getToken()
   let response
@@ -39,6 +39,8 @@ async function request(path = '', method = 'GET', data) {
         Accept: 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(data ? { 'Content-Type': 'application/json' } : {}),
+        ...(command.key ? { 'Idempotency-Key': command.key } : {}),
+        ...(command.version ? { 'If-Match': `"${command.version}"` } : {}),
       },
       ...(data ? { body: JSON.stringify(data) } : {}),
       cache: 'no-store',
@@ -54,6 +56,8 @@ async function request(path = '', method = 'GET', data) {
     const error = new Error(body?.message || `Yêu cầu thất bại (HTTP ${response.status}).`)
     error.status = response.status
     error.code = body?.code
+    error.details = body?.details || {}
+    error.fieldErrors = body?.fieldErrors || {}
     error.endpoint = `${method} ${endpoint}`
     if (response.status === 403 && error.code === 'ACCESS_DENIED') {
       await explainAccessDenied(error)
@@ -64,12 +68,21 @@ async function request(path = '', method = 'GET', data) {
 }
 
 export const listHeadSchedules = () => request()
-export const getHeadScheduleOptions = (departmentId) =>
-  request(departmentId ? `/options?departmentId=${departmentId}` : '/options')
-export const createHeadSchedule = (data) => request('', 'POST', data)
-export const getHeadScheduleAssignments = (scheduleId) => request(`/${scheduleId}/assignments`)
-export const addHeadScheduleAssignment = (scheduleId, data) =>
-  request(`/${scheduleId}/assignments`, 'POST', data)
-export const removeHeadScheduleAssignment = (scheduleId, assignmentId) =>
-  request(`/${scheduleId}/assignments/${assignmentId}`, 'DELETE')
-export const publishHeadSchedule = (scheduleId) => request(`/${scheduleId}/publish`, 'POST')
+export const getHeadScheduleOptions = (departmentId, periodStart, periodEnd) =>
+  request(`/options?${new URLSearchParams({ ...(departmentId ? { departmentId } : {}), ...(periodStart ? { periodStart, periodEnd } : {}) })}`)
+export const createHeadSchedule = (data, command) => request('', 'POST', data, command)
+export const getHeadSchedule = (id) => request(`/${id}`)
+export const pageHeadSchedules = (params) => request(`?${new URLSearchParams(params)}`)
+export const getHeadAvailability = (id, from, to) => request(`/${id}/availability?${new URLSearchParams({ from, to })}`)
+export const previewHeadSchedule = (id, command) => request(`/${id}/validate`, 'POST', null, command)
+export const updateHeadSchedule = (id, data, command) => request(`/${id}`, 'PUT', data, command)
+export const cancelHeadSchedule = (id, reason, confirmed, command) => request(`/${id}?${new URLSearchParams({ cancelReason: reason, confirmNonFuture: confirmed })}`, 'DELETE', null, command)
+export const getHeadScheduleAssignments = (scheduleId, includeCancelled = false) => request(`/${scheduleId}/assignments?includeCancelled=${includeCancelled}`)
+export const getHeadConstraints = (id) => request(`/${id}/constraints`)
+export const addHeadScheduleAssignment = (scheduleId, data, command) =>
+  request(`/${scheduleId}/assignments`, 'POST', data, command)
+export const editHeadScheduleAssignment = (id, assignmentId, data, command) => request(`/${id}/assignments/${assignmentId}`, 'PUT', data, command)
+export const changeHeadAssignments = (id, data, command) => request(`/${id}/assignment-changes`, 'POST', data, command)
+export const removeHeadScheduleAssignment = (scheduleId, assignmentId, reason, confirmed, command) =>
+  request(`/${scheduleId}/assignments/${assignmentId}?${new URLSearchParams({ reason, confirmNonFuture: confirmed })}`, 'DELETE', null, command)
+export const publishHeadSchedule = (scheduleId, data, command) => request(`/${scheduleId}/publish`, 'POST', data, command)

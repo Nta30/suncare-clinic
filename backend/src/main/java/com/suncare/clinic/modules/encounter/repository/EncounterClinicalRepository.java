@@ -18,6 +18,10 @@ public class EncounterClinicalRepository {
     private final SymptomRepository symptoms;
     public EncounterClinicalRepository(JdbcTemplate jdbc, SymptomRepository symptoms) { this.jdbc = jdbc; this.symptoms = symptoms; }
 
+    public String doctorName(long encounterId) {
+        return jdbc.queryForObject("SELECT s.full_name FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id JOIN dbo.Staff s ON s.id=a.doctor_id WHERE e.id=?", String.class, encounterId);
+    }
+
     public EncounterClinicalResponse detail(long encounterId, boolean editable, boolean replayed) {
         var selectedSymptoms = symptoms.selections(encounterId);
         var notes = jdbc.queryForObject("""

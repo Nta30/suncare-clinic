@@ -154,10 +154,9 @@ public class EncounterRepository {
     public boolean billingSettled(long encounterId) {
         var invoices = jdbc.query("""
                 SELECT id,status FROM dbo.Invoice WITH (UPDLOCK,HOLDLOCK)
-                WHERE encounter_id=? OR hold_id=(SELECT a.hold_id FROM dbo.Appointment a
-                    JOIN dbo.Encounter e ON e.appointment_id=a.id WHERE e.id=?) ORDER BY id
+                WHERE encounter_id=? ORDER BY id
                 """,
-                (rs, n) -> new Invoice(rs.getLong("id"), rs.getString("status")), encounterId, encounterId);
+                (rs, n) -> new Invoice(rs.getLong("id"), rs.getString("status")), encounterId);
         boolean examination = false;
         for (var invoice : invoices) {
             if ("VOID".equals(invoice.status())) continue;
@@ -180,6 +179,28 @@ public class EncounterRepository {
             }
         }
         return examination;
+    }
+
+    public boolean hasClinicalOrders(long encounterId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrder WHERE encounter_id=? AND status<>'CANCELLED'", Integer.class, encounterId) > 0;
+    }
+
+    public void requireTreatmentReady(long encounterId) {
+        if (hasClinicalOrders(encounterId) && (!billingSettled(encounterId) || !clinicalResultsReviewed(encounterId))) {
+            throw new com.suncare.clinic.common.exception.ApiException(org.springframework.http.HttpStatus.CONFLICT,
+                    "CLINICAL_TREATMENT_NOT_READY", "Cần thanh toán đủ và review tất cả kết quả CLS hiện hành trước chẩn đoán và điều trị.");
+        }
+    }
+
+    // Payment caller already holds Appointment -> Encounter locks; no new transaction or network call.
+    public void waitForPaidClinicalOrders(long encounterId) {
+        if (!hasClinicalOrders(encounterId) || !billingSettled(encounterId)) return;
+        int pending = jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrder WHERE encounter_id=? AND status NOT IN ('COMPLETED','CANCELLED')", Integer.class, encounterId);
+        if (pending == 0) return;
+        int changed = jdbc.update("UPDATE dbo.Encounter SET status='WAITING_CLS',updated_at=SYSUTCDATETIME() WHERE id=? AND status='IN_PROGRESS'", encounterId);
+        if (changed == 0) return;
+        jdbc.update("INSERT dbo.EncounterEvent(encounter_id,from_status,to_status,reason,occurred_at) VALUES (?,'IN_PROGRESS','WAITING_CLS',N'Đã thanh toán đủ, chờ CLS',SYSUTCDATETIME())",encounterId);
+        jdbc.update("INSERT dbo.AuditEvent(actor_type,action,entity_type,entity_id,occurred_at,correlation_id) VALUES ('SYSTEM','ENCOUNTER_WAITING_CLS','Encounter',?,SYSUTCDATETIME(),?)",encounterId,UUID.randomUUID().toString());
     }
 
     public void complete(long encounterId, long appointmentId, long actorId) {
@@ -210,35 +231,6 @@ public class EncounterRepository {
                 SELECT status,CONVERT(varchar(23),completed_at,126)+'Z' AS completed_at FROM dbo.Encounter WHERE id=?
                 """, (rs, n) -> new EncounterCompleteResponse(
                 encounterId, rs.getString("status"), rs.getString("completed_at"), replayed), encounterId);
-    }
-
-    public boolean onlineSlotEnded(long appointmentId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT CASE WHEN s.ends_at<SYSUTCDATETIME() THEN 1 ELSE 0 END
-                FROM dbo.Appointment a JOIN dbo.OnlineSlot s ON s.id=a.online_slot_id WHERE a.id=?
-                """, Boolean.class, appointmentId));
-    }
-
-    public String noShowReason(long appointmentId) {
-        return jdbc.queryForObject("""
-                SELECT TOP (1) reason FROM dbo.AppointmentEvent
-                WHERE appointment_id=? AND event_type='NO_SHOW' ORDER BY id DESC
-                """, String.class, appointmentId);
-    }
-
-    public void markNoShow(long encounterId, long appointmentId, long actorId, String reason) {
-        jdbc.update("""
-                DECLARE @now datetime2(3)=SYSUTCDATETIME();
-                UPDATE dbo.Encounter SET status='NO_SHOW',updated_at=@now WHERE id=?;
-                UPDATE dbo.Appointment SET status='NO_SHOW',updated_at=@now WHERE id=?;
-                INSERT dbo.EncounterEvent(encounter_id,from_status,to_status,actor_id,reason,occurred_at)
-                VALUES (?,'PLANNED','NO_SHOW',?,?,@now);
-                INSERT dbo.AppointmentEvent(appointment_id,event_type,actor_id,reason,occurred_at)
-                VALUES (?,'NO_SHOW',?,?,@now);
-                INSERT dbo.AuditEvent(actor_id,actor_type,action,entity_type,entity_id,occurred_at,correlation_id)
-                VALUES (?,'USER','ENCOUNTER_NO_SHOW','Encounter',?,@now,?);
-                """, encounterId, appointmentId, encounterId, actorId, reason, appointmentId, actorId, reason,
-                actorId, encounterId, UUID.randomUUID().toString());
     }
 
     private record Invoice(long id, String status) {}

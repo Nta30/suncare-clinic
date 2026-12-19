@@ -8,6 +8,7 @@ import com.suncare.clinic.modules.organization.dto.StaffSpecialtyRequest;
 import com.suncare.clinic.modules.organization.repository.OrganizationCatalogRepository;
 import com.suncare.clinic.modules.organization.repository.StaffAssignmentRepository;
 import org.springframework.http.HttpStatus;
+import com.suncare.clinic.modules.scheduling.repository.PublishedScheduleCatalogGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +21,13 @@ import java.util.stream.Collectors;
 
 @Service
 public class StaffAssignmentService {
+    private final PublishedScheduleCatalogGuard protection;
     private static final DateTimeFormatter VIETNAMESE_DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private final StaffAssignmentRepository repository;
     private final OrganizationCatalogRepository audit;
 
-    public StaffAssignmentService(StaffAssignmentRepository repository, OrganizationCatalogRepository audit) {
+    public StaffAssignmentService(StaffAssignmentRepository repository, OrganizationCatalogRepository audit, PublishedScheduleCatalogGuard protection) {
+        this.protection = protection;
         this.repository = repository;
         this.audit = audit;
     }
@@ -37,6 +40,7 @@ public class StaffAssignmentService {
     @Transactional
     public Map<String, Object> assignDepartment(CurrentAccountResponse actor, StaffAssignmentRequest request) {
         requireManager(actor);
+        var scheduleState = protection.beforeChange();
         validPeriod(request.validFrom(), request.validTo());
         if (!repository.lockStaff(request.staffId()) || !repository.activeStaff(request.staffId())
                 || repository.lockDepartment(request.departmentId()) == null) {
@@ -47,6 +51,7 @@ public class StaffAssignmentService {
         }
         long id = repository.insertDepartment(request.staffId(), request.departmentId(), request.validFrom(), request.validTo(),
                 Boolean.TRUE.equals(request.primary()));
+        protection.afterChange(scheduleState);
         audit.audit(actor.accountId(), "STAFF_DEPARTMENT_ASSIGNED", "StaffDepartment", id);
         return list(actor);
     }
@@ -54,6 +59,7 @@ public class StaffAssignmentService {
     @Transactional
     public Map<String, Object> endDepartment(CurrentAccountResponse actor, long id, LocalDateTime end) {
         requireManager(actor);
+        var scheduleState = protection.beforeChange();
         Map<String, Object> period = repository.period("StaffDepartment", id);
         if (period == null) throw missing();
         long staffId = ((Number) period.get("staff_id")).longValue();
@@ -68,6 +74,7 @@ public class StaffAssignmentService {
             throw conflict("Cần kết thúc nhiệm kỳ trưởng khoa trước khi kết thúc phân khoa. Nhiệm kỳ đang vướng: " + terms + ".");
         }
         if (repository.end("StaffDepartment", id, end) != 1) throw bad("Thời điểm kết thúc không hợp lệ.");
+        protection.afterChange(scheduleState);
         audit.audit(actor.accountId(), "STAFF_DEPARTMENT_ENDED", "StaffDepartment", id);
         return list(actor);
     }
@@ -75,6 +82,7 @@ public class StaffAssignmentService {
     @Transactional
     public Map<String, Object> assignHead(CurrentAccountResponse actor, HeadAssignmentRequest request) {
         requireManager(actor);
+        var scheduleState = protection.beforeChange();
         validPeriod(request.validFrom(), request.validTo());
         if (!repository.lockStaff(request.staffId()) || !repository.activeStaff(request.staffId())
                 || !List.of("CLINICAL", "LAB").contains(java.util.Objects.toString(repository.lockDepartment(request.departmentId()), ""))) {
@@ -89,6 +97,7 @@ public class StaffAssignmentService {
             throw conflict("Khoa đã có trưởng khoa trong khoảng này.");
         }
         long id = repository.insertHead(request.staffId(), request.departmentId(), request.validFrom(), request.validTo(), actor.accountId());
+        protection.afterChange(scheduleState);
         audit.audit(actor.accountId(), "DEPARTMENT_HEAD_ASSIGNED", "DepartmentHeadAssignment", id);
         return list(actor);
     }
@@ -96,12 +105,14 @@ public class StaffAssignmentService {
     @Transactional
     public Map<String, Object> endHead(CurrentAccountResponse actor, long id, LocalDateTime end) {
         requireManager(actor);
+        var scheduleState = protection.beforeChange();
         Map<String, Object> period = repository.period("DepartmentHeadAssignment", id);
         if (period == null) throw missing();
         if (!repository.lockStaff(((Number) period.get("staff_id")).longValue())) throw bad("Không tìm thấy nhân viên.");
         repository.lockDepartment(((Number) period.get("department_id")).longValue());
         validateEnd(period, end);
         if (repository.end("DepartmentHeadAssignment", id, end) != 1) throw bad("Thời điểm kết thúc không hợp lệ.");
+        protection.afterChange(scheduleState);
         audit.audit(actor.accountId(), "DEPARTMENT_HEAD_ENDED", "DepartmentHeadAssignment", id);
         return list(actor);
     }
@@ -109,6 +120,7 @@ public class StaffAssignmentService {
     @Transactional
     public Map<String, Object> specialty(CurrentAccountResponse actor, StaffSpecialtyRequest request) {
         requireManager(actor);
+        var scheduleState = protection.beforeChange();
         if (!repository.lockStaff(request.staffId()) || !repository.activeStaff(request.staffId())
                 || !repository.activeSpecialty(request.specialtyId())) {
             throw bad("Nhân viên hoặc chuyên khoa không hoạt động.");
@@ -118,6 +130,7 @@ public class StaffAssignmentService {
             throw bad("Bác sĩ phải được phân vào khoa đang liên kết với chuyên khoa này.");
         }
         repository.specialty(request.staffId(), request.specialtyId(), request.active());
+        protection.afterChange(scheduleState);
         audit.audit(actor.accountId(), request.active() ? "STAFF_SPECIALTY_ENABLED" : "STAFF_SPECIALTY_DISABLED",
                 "StaffSpecialty", request.staffId(), "specialty_id=" + request.specialtyId());
         return list(actor);

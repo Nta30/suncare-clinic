@@ -387,7 +387,6 @@ private fun DetailInfoRow(
 
 private fun visitModeLabel(mode: String?): String = when (mode?.uppercase(Locale.ROOT)) {
     "ONSITE" -> "Khám trực tiếp"
-    "ONLINE" -> "Khám trực tuyến"
     else -> mode ?: "—"
 }
 

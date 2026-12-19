@@ -11,8 +11,9 @@ public record ScheduleOptionsResponse(
 ) {
     public record DepartmentOption(long id, String code, String name, String validFrom, String validTo, String departmentType) { }
     public record StaffOption(long id, String code, String name, List<String> roles,
-                              List<SpecialtyOption> specialties) { }
-    public record RoomOption(long id, String code, String name, String roomType) { }
+                              List<SpecialtyOption> specialties, List<MembershipPeriod> departmentPeriods) { }
+    public record RoomOption(long id, String code, String name, String roomType, Integer maxConcurrentStaff) { }
+    public record MembershipPeriod(String validFrom,String validTo) { }
     public record SpecialtyOption(long id, String code, String name) { }
     public record ShiftOption(long id, String code, String name, String localStart, String localEnd) { }
 }

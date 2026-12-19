@@ -54,7 +54,7 @@ public class ClinicalReviewService {
         scope(actor,encounterId);
         published(encounterId,resultId);
         var content=images.content(resultId,fileId);
-        if(content==null || content.bytes()==null) throw notFound();
+        if(content==null) throw notFound();
         return content;
     }
 

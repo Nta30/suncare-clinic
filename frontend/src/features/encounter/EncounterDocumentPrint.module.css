@@ -1,0 +1,19 @@
+.dialog { width: min(52rem, calc(100% - 1rem)); max-height: 90dvh; padding: 0; overflow: auto; }
+.paper { padding: 1.5rem; background: white; color: var(--color-clinical-ink); font: 14px/1.6 Arial, sans-serif; overflow-wrap: anywhere; }
+.paper h1 { text-align: center; font-size: 20px; font-weight: 700; margin: 1rem 0; }
+.paper h2 { font-weight: 700; margin-bottom: .4rem; }
+.paper section { margin-top: 1rem; }
+.paper p { white-space: pre-wrap; }
+.paper li { break-inside: avoid; }
+.paper footer { margin-top: 2rem; border-top: 1px solid var(--color-clinical-border); padding-top: .75rem; }
+.printRoot { display: none; }
+@media (max-width: 375px) { .paper { padding: .75rem; } }
+@media print {
+  @page { size: A4; margin: 15mm; }
+  :global(body[data-suncare-clinical-print]) { margin: 0 !important; background: white !important; }
+  :global(body[data-suncare-clinical-print]) > :global(:not([data-suncare-clinical-paper])) { display: none !important; }
+  .printRoot { display: block !important; }
+  .paper { padding: 0; font-size: 11pt; }
+  .paper h1 { font-size: 16pt; }
+  .paper header, .paper footer { break-inside: avoid; }
+}

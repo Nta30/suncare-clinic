@@ -14,12 +14,6 @@ public class InvoiceRepository {
     private final JdbcTemplate jdbc;
     public InvoiceRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    public String visitMode(long encounterId) {
-        return jdbc.queryForObject("""
-                SELECT a.visit_mode FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id WHERE e.id=?
-                """, String.class, encounterId);
-    }
-
     public Source source(long encounterId) {
         return jdbc.queryForObject("""
                 SELECT a.patient_id,a.price_id,a.examination_amount,p.full_name,p.address,
@@ -35,23 +29,11 @@ public class InvoiceRepository {
     }
 
     public boolean hasExamination(long encounterId) {
-        return !examinationLines(encounterId).isEmpty();
-    }
-
-    public boolean hasPaidHoldExamination(long encounterId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT CASE WHEN EXISTS (
-                    SELECT 1 FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id
-                    JOIN dbo.BookingHold h ON h.id=a.hold_id AND h.status='CONFIRMED'
-                    JOIN dbo.Invoice i ON i.hold_id=h.id AND i.status='ISSUED' AND i.patient_id=a.patient_id
-                    JOIN dbo.InvoiceLine l ON l.invoice_id=i.id AND l.line_type='EXAMINATION' AND l.status='ACTIVE'
-                    WHERE e.id=? AND l.price_id=a.price_id AND l.amount=a.examination_amount
-                        AND l.amount=(SELECT SUM(pa.amount) FROM dbo.PaymentAllocation pa
-                            JOIN dbo.Payment p ON p.id=pa.payment_id AND p.invoice_id=i.id
-                                AND p.status='CONFIRMED' AND p.method='MOMO'
-                            WHERE pa.invoice_line_id=l.id)
-                ) THEN 1 ELSE 0 END
-                """, Boolean.class, encounterId));
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM dbo.Invoice i WITH (UPDLOCK,HOLDLOCK)
+                JOIN dbo.InvoiceLine l WITH (UPDLOCK,HOLDLOCK) ON l.invoice_id=i.id
+                WHERE i.encounter_id=? AND i.status<>'VOID' AND l.line_type='EXAMINATION'
+                """, Integer.class,encounterId) > 0;
     }
 
     public long insertDraft(long encounterId, long actorId, Source source, String facilityName, String facilityAddress) {
@@ -72,18 +54,14 @@ public class InvoiceRepository {
 
     public InvoiceResponse detail(long encounterId, long invoiceId, boolean replayed) {
         var lines = jdbc.query("""
-                SELECT l.* FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id
-                JOIN dbo.Invoice i ON i.encounter_id=e.id OR i.hold_id=a.hold_id
-                JOIN dbo.InvoiceLine l ON l.invoice_id=i.id
-                WHERE e.id=? AND i.id=? ORDER BY l.line_no
+                SELECT l.* FROM dbo.InvoiceLine l JOIN dbo.Invoice i ON i.id=l.invoice_id
+                WHERE i.encounter_id=? AND i.id=? ORDER BY l.line_no
                 """,(rs,n) -> new InvoiceResponse.Line(rs.getLong("id"),rs.getInt("line_no"),rs.getString("line_type"),
                 rs.getLong("service_id"),rs.getLong("price_id"),rs.getString("service_name"),rs.getString("unit_name"),
                 rs.getBigDecimal("quantity"),rs.getBigDecimal("unit_price"),rs.getBigDecimal("amount"),rs.getString("status")),encounterId,invoiceId);
         return jdbc.query("""
-                SELECT i.*,CONVERT(varchar(23),i.issued_at,126)+'Z' AS issued_utc
-                FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id
-                JOIN dbo.Invoice i ON i.encounter_id=e.id OR i.hold_id=a.hold_id
-                WHERE e.id=? AND i.id=?
+                SELECT *,CONVERT(varchar(23),issued_at,126)+'Z' AS issued_utc FROM dbo.Invoice
+                WHERE encounter_id=? AND id=?
                 """,(rs,n) -> new InvoiceResponse(rs.getLong("id"),rs.getString("code"),encounterId,rs.getLong("patient_id"),
                 rs.getString("status"),rs.getString("patient_name_snapshot"),rs.getString("patient_address_snapshot"),
                 rs.getString("facility_name_snapshot"),rs.getString("facility_address_snapshot"),rs.getBigDecimal("total_amount"),
@@ -92,11 +70,7 @@ public class InvoiceRepository {
     }
 
     public List<Long> ids(long encounterId) {
-        return jdbc.query("""
-                SELECT i.id FROM dbo.Encounter e JOIN dbo.Appointment a ON a.id=e.appointment_id
-                JOIN dbo.Invoice i ON i.encounter_id=e.id OR i.hold_id=a.hold_id
-                WHERE e.id=? ORDER BY i.id
-                """, (rs,n)->rs.getLong(1),encounterId);
+        return jdbc.query("SELECT id FROM dbo.Invoice WHERE encounter_id=? ORDER BY id",(rs,n)->rs.getLong(1),encounterId);
     }
 
     public InvoicePrintResponse printDetail(long encounterId, long invoiceId) {
@@ -105,8 +79,8 @@ public class InvoiceRepository {
         var codes = jdbc.queryForMap("""
                 SELECT p.code AS patient_code,e.code AS encounter_code
                 FROM dbo.Invoice i JOIN dbo.Patient p ON p.id=i.patient_id
-                JOIN dbo.Encounter e ON e.id=? WHERE i.id=?
-                """, encounterId, invoiceId);
+                JOIN dbo.Encounter e ON e.id=i.encounter_id WHERE i.id=? AND i.encounter_id=?
+                """, invoiceId, encounterId);
         var rooms = jdbc.query("""
                 SELECT l.id,COALESCE(actual_room.code,preferred.code) AS room_code,
                     COALESCE(actual_room.name,preferred.name) AS room_name,
@@ -152,11 +126,9 @@ public class InvoiceRepository {
 
     public List<ExaminationLine> examinationLines(long encounterId) {
         return jdbc.query("""
-                SELECT i.id,i.status,l.status AS line_status FROM dbo.Encounter e
-                JOIN dbo.Appointment a ON a.id=e.appointment_id
-                JOIN dbo.Invoice i WITH (HOLDLOCK) ON i.encounter_id=e.id OR i.hold_id=a.hold_id
+                SELECT i.id,i.status,l.status AS line_status FROM dbo.Invoice i WITH (HOLDLOCK)
                 JOIN dbo.InvoiceLine l WITH (HOLDLOCK) ON l.invoice_id=i.id
-                WHERE e.id=? AND i.status<>'VOID' AND l.line_type='EXAMINATION'
+                WHERE i.encounter_id=? AND i.status<>'VOID' AND l.line_type='EXAMINATION'
                 """, (rs,n) -> new ExaminationLine(rs.getLong("id"),rs.getString("status"),
                 rs.getString("line_status")),encounterId);
     }
@@ -195,6 +167,7 @@ public class InvoiceRepository {
     public void lockCommand(String type, String key) {
         Integer result=jdbc.queryForObject("""
                 DECLARE @result int;
+                IF @@TRANCOUNT=0 BEGIN TRANSACTION;
                 EXEC @result=sys.sp_getapplock @Resource=?,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
                 SELECT @result;
                 """,Integer.class,"billing:"+type+":"+key);

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleCheck } from '@fortawesome/free-solid-svg-icons'
@@ -185,7 +186,7 @@ export default function LabResultForm({ order, step, canSave, onStepChange, onBa
   }
 
   if (state.loading) return <section className={styles.card} aria-busy='true'><p role='status'>Đang tải cấu hình và kết quả đã lưu...</p></section>
-  if (state.failed) return <section className={styles.card}><p role='alert' className='text-clinical-danger'>{failure?.message}</p><div className={styles.footer}><Button onClick={onBack}>Quay lại</Button><Button onClick={reload}>Thử tải lại</Button></div></section>
+  if (state.failed) return <section className={styles.card}><Notification as='p' type='error' inline role='alert' className='text-clinical-danger'>{failure?.message}</Notification><div className={styles.footer}><Button onClick={onBack}>Quay lại</Button><Button onClick={reload}>Thử tải lại</Button></div></section>
 
   if (step === 2 || (state.current.result && state.current.result.status !== 'DRAFT')) return <LabResultReview order={order} initial={state.current} canSave={canSave}
     onEdit={() => onStepChange(1)} onBack={onBack} onPublished={onPublished} onBusyChange={onBusyChange} onSessionExpired={onSessionExpired}
@@ -209,13 +210,13 @@ export default function LabResultForm({ order, step, canSave, onStepChange, onBa
   return <section className={styles.card} aria-labelledby='lab-result-title'>
     <h2 id='lab-result-title' ref={heading} tabIndex={-1} className='text-xl font-bold'>Thực hiện dịch vụ CLS</h2>
     <p className='mt-2 text-sm text-clinical-muted'>Dịch vụ được chỉ định</p><p className='mt-1 font-semibold'>{order.serviceName}</p>
-    {notice && <p role='status' className={styles.success}><FontAwesomeIcon icon={faCircleCheck} /> {notice}</p>}
-    {(failure || Object.values(errors).some(Boolean)) && <div ref={errorSummary} tabIndex={-1} role='alert' className={styles.error}>
+    {notice && <Notification as='p' type='success' role='status' className={styles.success}><FontAwesomeIcon icon={faCircleCheck} /> {notice}</Notification>}
+    {(failure || Object.values(errors).some(Boolean)) && <Notification as='div' type='error' inline ref={errorSummary} tabIndex={-1} role='alert' className={styles.error}>
       {failure ? <><p>{failure.message}</p>{[403, 404, 409].includes(failure.status) && <p className='mt-1'>Nội dung đang nhập được giữ lại. Hãy kiểm tra quyền/ca trực hoặc tải lại trước khi lưu tiếp.</p>}</> : <><p className='font-semibold'>Kiểm tra dữ liệu kết quả:</p><ul>{Object.entries(errors).filter(([, message]) => message).map(([id, message]) => <li key={id}><a className='underline' href={`#result-field-${id}`}>{config.analytes.find((analyte) => String(analyte.id) === id)?.name || (id === 'description' ? 'Báo cáo' : 'Kết luận')}: {message}</a></li>)}</ul></>}
       {failure && <Button className='mt-3' onClick={reload} disabled={working}>Tải lại kết quả</Button>}
-    </div>}
-    {incompatible && <p role='alert' className={styles.error}>Cấu hình chỉ số đã thay đổi so với bản nháp. Tạm khóa lưu để bảo toàn các kết quả đã có; hãy liên hệ người quản lý danh mục.</p>}
-    {unsupported && <p role='alert' className={styles.error}>Dịch vụ chưa có cấu hình kết quả hợp lệ. Chưa thể lưu kết quả.</p>}
+    </Notification>}
+    {incompatible && <Notification as='p' type='error' inline role='alert' className={styles.error}>Cấu hình chỉ số đã thay đổi so với bản nháp. Tạm khóa lưu để bảo toàn các kết quả đã có; hãy liên hệ người quản lý danh mục.</Notification>}
+    {unsupported && <Notification as='p' type='error' inline role='alert' className={styles.error}>Dịch vụ chưa có cấu hình kết quả hợp lệ. Chưa thể lưu kết quả.</Notification>}
     {!canSave && <p className={styles.message}>Bạn có thể xem kết quả; cần ca trực hợp lệ tại phòng thực hiện để lưu nháp.</p>}
     {current.result && current.result.status !== 'DRAFT' && <p className={styles.message}>Kết quả đã xác nhận hoặc phát hành, chỉ được xem.</p>}
     <form noValidate onSubmit={(event) => { event.preventDefault(); if (!blocked && !readOnly && !working) save() }}>

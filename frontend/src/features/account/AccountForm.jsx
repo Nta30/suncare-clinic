@@ -1,8 +1,11 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRight, faHeartPulse } from '@fortawesome/free-solid-svg-icons'
 import consultation from '../../assets/consultation-illustration.jpg'
 import sunflowerDetail from '../../assets/sunflower-detail.jpg'
+import ForgotPasswordDialog from './ForgotPasswordDialog'
+import { requestPasswordReset } from '../../services/accountApi'
 
 const emptyForm = {
   loginName: '', password: '', fullName: '', birthDate: '', sex: '',
@@ -49,6 +52,8 @@ export default function AccountForm({ mode, closing, onLogin, onRegister, onMode
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const [recoveryRequest, setRecoveryRequest] = useState(null)
   const [switching, setSwitching] = useState(false)
   const [showStory, setShowStory] = useState(mode !== 'register')
   const switchTimerRef = useRef(null)
@@ -120,6 +125,21 @@ export default function AccountForm({ mode, closing, onLogin, onRegister, onMode
     }
   }
 
+  function openRecovery() {
+    if (recoveryOpen) return
+    const loginName = form.loginName.trim()
+    setRecoveryRequest(loginName ? requestPasswordReset({ loginName }).then(
+      (data) => ({ data }), (failure) => ({ failure }),
+    ) : null)
+    setRecoveryOpen(true)
+  }
+
+  function closeRecovery() {
+    setRecoveryOpen(false)
+    setRecoveryRequest(null)
+    setForm((current) => ({ ...current, password: '' }))
+  }
+
   function switchMode(nextMode) {
     if (nextMode === mode || switching || busy) return
     setErrors({})
@@ -169,13 +189,19 @@ export default function AccountForm({ mode, closing, onLogin, onRegister, onMode
             {field('loginName', 'text', registering ? 'Bắt buộc * · 3–100 ký tự không dấu, không có khoảng trắng.' : '')}
             {field('password', 'password', registering ? 'Bắt buộc * · Từ 8 đến 72 ký tự.' : '')}
           </div>
-          {message && <div role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite"
-            className={`auth-form-message rounded-xl border px-4 py-3 text-sm font-medium ${message.type === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{message.text}</div>}
+          {message && <Notification as='div' type={message.type === 'error' ? 'error' : 'success'} inline={message.type === 'error'} role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite"
+            className={`auth-form-message rounded-xl border px-4 py-3 text-sm font-medium ${message.type === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{message.text}</Notification>}
           <button disabled={busy} className="auth-submit flex w-full items-center justify-center gap-3 rounded-xl bg-suncare-400 px-5 py-3.5 font-bold text-clinical-ink transition hover:bg-suncare-500 disabled:cursor-wait disabled:opacity-60">
             {busy ? 'Đang xử lý...' : registering ? 'Tạo tài khoản' : 'Đăng nhập'}
             {!busy && <FontAwesomeIcon icon={faArrowRight} />}
           </button>
         </form>
+        {!registering && <button type='button' disabled={busy || switching} onClick={openRecovery} className='mt-4 min-h-11 font-semibold text-suncare-700 hover:underline'>Quên mật khẩu?</button>}
+        {recoveryOpen && <ForgotPasswordDialog initialLoginName={form.loginName} initialRequest={recoveryRequest} onClose={closeRecovery} onSuccess={() => {
+          closeRecovery()
+          setErrors({})
+          setMessage({ type: 'success', text: 'Đã đặt mật khẩu mới. Hãy đăng nhập bằng mật khẩu mới.' })
+        }} />}
         </div>
         </div>
       </div>

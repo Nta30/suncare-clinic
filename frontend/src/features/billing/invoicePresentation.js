@@ -18,3 +18,16 @@ export function roomDescription(line, rooms) {
     return 'Chờ phân phòng'
   return `${room.roomName}${room.roomCode ? ` · ${room.roomCode}` : ''}${room.source === 'PREFERRED' ? ' (Ưu tiên)' : ''}`
 }
+
+export function invoicePaymentSummary(detail) {
+  const money = (value) => value != null && /^\d+(?:\.0+)?$/.test(String(value))
+    ? BigInt(String(value).split('.')[0]) : null
+  const total = money(detail.invoice.totalAmount)
+  const due = money(detail.sepay?.outstandingAmount ?? detail.payment?.outstandingAmount)
+  const paid = total != null && due != null && due <= total ? total - due : null
+  if (detail.invoice.status === 'DRAFT') return { total, due, paid, state: 'draft', label: 'Bản nháp' }
+  if (detail.invoice.status !== 'ISSUED') return { total, due, paid, state: 'unknown', label: 'Không còn hiệu lực' }
+  const state = paid == null ? 'unknown' : due === 0n ? 'paid' : paid > 0n ? 'partial' : 'pending'
+  const labels = { paid: 'Đã thanh toán', partial: 'Thanh toán một phần', pending: 'Chờ thanh toán', unknown: 'Chưa xác minh số dư' }
+  return { total, due, paid, state, label: labels[state] }
+}

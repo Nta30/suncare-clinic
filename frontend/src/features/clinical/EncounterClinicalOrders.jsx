@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   ChevronDown,
@@ -19,10 +20,12 @@ import ClinicalOrderCancellation from './ClinicalOrderCancellation'
 import {
   createClinicalOrder,
   getClinicalOrderOptions,
+  getClinicalOrderCancellation,
   getClinicalOrders
 } from '../../services/encounterApi'
 import {
   clinicalTotals,
+  canCancelClinicalOrder,
   money,
   performingDepartment
 } from './clinicalOrderState'
@@ -137,11 +140,19 @@ export default function EncounterClinicalOrders({
     // Read even while hidden, to restore the step when reopening an existing Encounter.
     const controller = new AbortController()
     getClinicalOrders(encounterId, controller.signal)
-      .then((items) => {
+      .then(async (items) => {
         if (controller.signal.aborted) return
         if (!Array.isArray(items))
           throw new Error('Danh sách chỉ định không hợp lệ.')
-        setList({ items })
+        const rows = await Promise.all(items.map(async (item) => {
+          if (item.status !== 'CANCELLED') return item
+          const detail = await getClinicalOrderCancellation(encounterId, item.id, controller.signal)
+          if (detail.orderId !== item.id || detail.status !== 'CANCELLED')
+            throw new Error('Chỉ định đã thay đổi. Hãy tải lại danh sách.')
+          return { ...item, cancellationReason: detail.reason }
+        }))
+        if (controller.signal.aborted) return
+        setList({ items: rows })
         onPresenceChange?.(items.length > 0)
       })
       .catch((failure) => {
@@ -442,28 +453,29 @@ export default function EncounterClinicalOrders({
       </dl>
       <p className='text-xs text-clinical-muted'>
         Phòng ưu tiên chưa phải phòng thực hiện chính thức. Xem kết quả đã phát hành và review ở phần bên dưới.
+        {' '}CLS chỉ được thực hiện khi thanh toán đủ; thời hạn mới là 10 ngày kể từ lúc trả đủ. Hoãn không gia hạn. Hạn đã chốt hiển thị theo máy chủ.
       </p>
       {message && (
-        <p
+        <Notification as='p' type='success'
           role='status'
           className='rounded-lg bg-clinical-leaf-soft p-3 text-sm font-semibold text-clinical-success'
         >
           {message}
-        </p>
+        </Notification>
       )}
       {error && (
-        <p role='alert' className='text-sm text-clinical-danger'>
+        <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>
           {error}
-        </p>
+        </Notification>
       )}
       {uncertain && (
-        <p
+        <Notification as='p' type='warning' inline
           role='alert'
           className='rounded-lg bg-suncare-100 p-3 text-sm text-clinical-warning'
         >
           Có yêu cầu chưa xác minh. Nội dung được khóa; lần thử lại sẽ đọc
           backend rồi gửi lại đúng khóa cũ để tránh tạo trùng.
-        </p>
+        </Notification>
       )}
       {writable && (
         <div
@@ -587,12 +599,12 @@ export default function EncounterClinicalOrders({
                               Đang tra dịch vụ...
                             </p>
                           ) : options.error ? (
-                            <p
+                            <Notification as='p' type='error' inline
                               role='alert'
                               className='p-3 text-sm text-clinical-danger'
                             >
                               {options.error} Dùng nút tải lại để thử lại.
-                            </p>
+                            </Notification>
                           ) : options.items.length === 0 ? (
                             <p className='p-3 text-sm'>
                               Không có dịch vụ phù hợp có giá hiệu lực và phòng
@@ -730,12 +742,12 @@ export default function EncounterClinicalOrders({
                             </p>
                           )}
                           {item.error && (
-                            <p
+                            <Notification as='p' type='error' inline
                               role='alert'
                               className='mt-1 text-clinical-danger'
                             >
                               {item.error}
-                            </p>
+                            </Notification>
                           )}
                         </td>
                         <td className='p-2'>
@@ -833,10 +845,10 @@ export default function EncounterClinicalOrders({
         </p>
       )}
       {list.error && (
-        <p role='alert' className='text-sm text-clinical-danger'>
+        <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>
           {list.error} Dữ liệu cũ chưa được xác minh lại. Dùng nút tải lại để
           thử lại.
-        </p>
+        </Notification>
       )}
       {!list.loading && !list.error && list.items.length === 0 && (
         <p className='rounded-lg bg-clinical-canvas p-3 text-sm text-clinical-muted'>
@@ -926,14 +938,14 @@ export default function EncounterClinicalOrders({
                               : 'neutral'
                       }
                     >
-                      {statuses[item.status] || 'Chưa xác minh'}
+                      {item.cancellationReason === 'EXPIRED' ? 'Đã hủy do hết hạn' : statuses[item.status] || 'Chưa xác minh'}
                     </Badge>
                   </td>
                   <td className='p-2 text-clinical-muted'>
                     {reviewLabel(item.id)}
                   </td>
                   <td className='p-2'>
-                    {((writable && ['PENDING_PAYMENT', 'READY', 'QUEUED'].includes(item.status)) || item.status === 'CANCELLED') && <Button
+                    {((writable && canCancelClinicalOrder(item)) || item.status === 'CANCELLED') && <Button
                       variant={item.status === 'CANCELLED' ? 'outline' : 'danger'} className='mb-2 whitespace-nowrap'
                       disabled={dirty || locked || list.loading || Boolean(list.error) || cancellationDisabled || Boolean(cancelling)}
                       aria-label={`${item.status === 'CANCELLED' ? 'Xem thông tin hủy' : 'Hủy chỉ định'} ${item.code}`}
@@ -980,6 +992,7 @@ export default function EncounterClinicalOrders({
               </p>
             )}
             <p>Chỉ định lúc: {dateTime(item.createdAt)}</p>
+            {item.cancellationReason === 'EXPIRED' && <p>Đã hủy do hết hạn. Giữ nguyên dòng hóa đơn, số tiền và lịch sử thanh toán.</p>}
             <p>
               Trả đủ lúc: {dateTime(item.fullyPaidAt)} · Hạn:{' '}
               {dateTime(item.expiresAt)}
@@ -1009,9 +1022,9 @@ export default function EncounterClinicalOrders({
         ))}
       </dl>
       {!totals && (
-        <p role='alert' className='text-sm text-clinical-warning'>
+        <Notification as='p' type='warning' inline role='alert' className='text-sm text-clinical-warning'>
           Chưa xác minh đủ dòng thu để tổng hợp chi phí CLS.
-        </p>
+        </Notification>
       )}
       {list.items.length === 0 && !list.loading && !list.error && (
         <Button disabled={locked} onClick={() => discard(true)}>

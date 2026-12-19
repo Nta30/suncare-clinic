@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCapsules, faPen, faTrashCan } from '@fortawesome/free-solid-svg-icons'
 import { duplicateWarnings, formatDose } from './prescriptionUtils'
@@ -28,7 +29,7 @@ export default function PrescriptionDraftList({ items, disabled, errors = {}, on
         {(!item.doseUnit || !item.dispensingUnit) && <p className='text-xs text-clinical-warning'>Đơn cũ chưa tách đơn vị; cần mở sửa và xác nhận lại trước khi lưu/phát hành.</p>}
         {item.instruction && <p className='whitespace-pre-wrap break-words text-xs'><span className='text-clinical-muted'>Hướng dẫn: </span>{item.instruction}</p>}
         {warnings.length > 0 && <div className='space-y-1 text-xs text-clinical-warning'>{warnings.map((text) => <p key={text}>{text}</p>)}</div>}
-        {fieldErrors.length > 0 && <div role='alert' className='space-y-1 text-xs text-clinical-danger'>{fieldErrors.map((text) => <p key={text}>{text}</p>)}</div>}
+        {fieldErrors.length > 0 && <Notification as='div' type='error' inline role='alert' className='space-y-1 text-xs text-clinical-danger'>{fieldErrors.map((text) => <p key={text}>{text}</p>)}</Notification>}
       </li>
     })}</ol>
   </div>

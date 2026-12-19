@@ -109,10 +109,9 @@ class RoomManagementIT {
         String updated = mvc.perform(put("/api/admin/organization/rooms/" + id).header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(update)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        String onlineRoom = mvc.perform(post("/api/admin/organization/rooms").header("Authorization", "Bearer " + token)
+        mvc.perform(post("/api/admin/organization/rooms").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(roomBody(code + "O", clinicalId, "ONLINE", true, null)))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        assertEquals("ONLINE", roomTypeFor(json.readTree(onlineRoom), code + "O"));
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/api/admin/organization/rooms").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(roomBody(code + "O2", labId, "ONLINE", true, null)))
                 .andExpect(status().isBadRequest());
@@ -140,6 +139,24 @@ class RoomManagementIT {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Room WHERE code = ?", Integer.class, code + "R"));
     }
 
+    @Test
+    void legacyOnlineRoomIsPreservedButCannotBeConfiguredOrSelected() throws Exception {
+        long id = jdbc.queryForObject("""
+                INSERT dbo.Room(code,name,room_type,department_id,is_active) OUTPUT INSERTED.id
+                VALUES (?,'Historical room','ONLINE',?,1)
+                """, Long.class, code + "OLD", clinicalId);
+        var rows = json.readTree(mvc.perform(get("/api/admin/organization/rooms")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        for (var row : rows) org.junit.jupiter.api.Assertions.assertNotEquals(id, row.get("id").asLong());
+        String version = jdbc.queryForObject("SELECT version FROM dbo.Room WHERE id=?",
+                (rs, n) -> java.util.Base64.getEncoder().encodeToString(rs.getBytes(1)), id);
+        mvc.perform(put("/api/admin/organization/rooms/" + id).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(roomBody(code + "OLD", clinicalId, "ONLINE", true, version)))
+                .andExpect(status().isBadRequest());
+        assertEquals("ONLINE", jdbc.queryForObject("SELECT room_type FROM dbo.Room WHERE id=?", String.class, id));
+    }
+
     private long idFor(tools.jackson.databind.JsonNode rows, String targetCode) {
         for (var row : rows) if (targetCode.equals(row.get("code").asText())) return row.get("id").asLong();
         throw new IllegalStateException("Missing test room");
@@ -150,14 +167,10 @@ class RoomManagementIT {
         throw new IllegalStateException("Missing test room");
     }
 
-    private String roomTypeFor(tools.jackson.databind.JsonNode rows, String targetCode) {
-        for (var row : rows) if (targetCode.equals(row.get("code").asText())) return row.get("roomType").asText();
-        throw new IllegalStateException("Missing test room");
-    }
-
     private String roomBody(String roomCode, long departmentId, String type, boolean active, String version) {
         return "{\"code\":\"" + roomCode + "\",\"name\":\"Phòng thử P09\",\"roomType\":\"" + type
                 + "\",\"departmentId\":" + departmentId + ",\"isActive\":" + active
+                + ",\"maxConcurrentStaff\":" + ("CONSULTATION".equals(type) ? 1 : 3)
                 + (version == null ? "" : ",\"version\":\"" + version + "\"") + "}";
     }
 }

@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from '../../components/ui/Button'
 import { getLabResult, transitionLabResult } from '../../services/labApi'
@@ -93,8 +94,8 @@ export default function LabResultReview({ order, initial, canSave, onEdit, onBac
   const service = [['Dịch vụ', order.serviceName], ['Loại kết quả', current.resultType], ['Phòng thực hiện', order.roomName], ['Thời điểm bắt đầu', time(order.startedAt)], ['Phiên bản kết quả', result?.versionNo], ['Xác nhận lúc', time(result?.confirmedAt)], ['Phát hành lúc', time(result?.publishedAt)]]
   return <section className={styles.card} aria-labelledby='review-title' aria-busy={busy}>
     <div className={styles.reviewHeader}><div><h2 id='review-title' ref={heading} tabIndex={-1} className='text-xl font-bold'>Xác nhận kết quả cận lâm sàng</h2><p className='mt-2 text-sm text-clinical-muted'>Mã chỉ định: {order.code}</p></div><span role='status' className={styles.resultStatus}>{statusLabels[status] || 'Chưa có kết quả'}</span></div>
-    {notice && <p role='status' className={styles.success}>{notice}</p>}
-    {failure && <div role='alert' className={styles.error}><p>{failure.message}</p><p className='mt-2'>Màn hình được giữ lại. Kiểm tra trạng thái thực tế trước khi thao tác lại.</p></div>}
+    {notice && <Notification as='p' type='success' role='status' className={styles.success}>{notice}</Notification>}
+    {failure && <Notification as='div' type='error' inline role='alert' className={styles.error}><p>{failure.message}</p><p className='mt-2'>Màn hình được giữ lại. Kiểm tra trạng thái thực tế trước khi thao tác lại.</p></Notification>}
     {(uncertain || failure) && <Button disabled={busy} className='mt-3' onClick={refresh}>{busy ? 'Đang kiểm tra...' : 'Kiểm tra trạng thái'}</Button>}
     <section className={styles.reviewSection}><h3 className='font-semibold'>Thông tin bệnh nhân</h3><dl className={styles.reviewFacts}>{patient.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl></section>
     <section className={styles.reviewSection}><h3 className='font-semibold'>Thông tin dịch vụ</h3><dl className={styles.reviewFacts}>{service.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}</dl></section>

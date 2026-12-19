@@ -453,4 +453,49 @@ class ClinicalServiceIT {
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM dbo.[Service] WHERE code = ?", Integer.class, prefix + "ROLL");
         assertEquals(0, count, "Dịch vụ không được lưu khi audit thất bại (phải rollback).");
     }
+
+    @Test
+    void consultationPricesOnlyConfigureOnsiteAndPreserveLegacyOnlinePrices() throws Exception {
+        long service = jdbc.queryForObject("""
+                INSERT dbo.Service(code,name,service_type,is_active) OUTPUT INSERTED.id
+                VALUES (?,'Test examination','EXAMINATION',1)
+                """, Long.class, prefix + "EXAM");
+        long legacy = jdbc.queryForObject("""
+                INSERT dbo.ServicePrice(service_id,doctor_id,visit_mode,amount,valid_from,created_by)
+                OUTPUT INSERTED.id VALUES (?,?,'ONLINE',500000,'2026-01-01',?)
+                """, Long.class, service, doctorStaffId, adminAccountId);
+        String url = "/api/admin/services/" + service + "/consultation-prices";
+        var request = new java.util.HashMap<String, Object>();
+        request.put("doctorId", doctorStaffId); request.put("visitMode", "ONLINE");
+        request.put("amount", 300000); request.put("validFrom", "2026-01-01T00:00:00");
+        mvc.perform(post(url).header("Authorization", "Bearer " + adminToken).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(request))).andExpect(status().isBadRequest());
+        request.put("visitMode", "ONSITE");
+        mvc.perform(post(url).header("Authorization", "Bearer " + doctorToken).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(request))).andExpect(status().isForbidden());
+        var rows = json.readTree(mvc.perform(post(url).header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(request)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].visitMode").value("ONSITE")).andReturn().getResponse().getContentAsString());
+        mvc.perform(post(url).header("Authorization", "Bearer " + adminToken).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(request))).andExpect(status().isConflict());
+        mvc.perform(get(url).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get(url).param("visitMode", "ONLINE").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/admin/services/" + service + "/effective-price").param("doctorId", "" + doctorStaffId)
+                .param("visitMode", "ONLINE").header("Authorization", "Bearer " + adminToken)).andExpect(status().isBadRequest());
+        String legacyVersion = jdbc.queryForObject("SELECT version FROM dbo.ServicePrice WHERE id=?",
+                (rs, n) -> java.util.Base64.getEncoder().encodeToString(rs.getBytes(1)), legacy);
+        String end = json.writeValueAsString(java.util.Map.of("validTo", "2027-06-30T00:00:00", "version", legacyVersion));
+        for (String path : java.util.List.of(url + "/" + legacy + "/end", "/api/admin/services/" + service + "/prices/" + legacy + "/end")) {
+            mvc.perform(put(path).header("Authorization", "Bearer " + adminToken).contentType(MediaType.APPLICATION_JSON).content(end))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_VISIT_MODE"));
+        }
+        assertEquals(legacyVersion, jdbc.queryForObject("SELECT version FROM dbo.ServicePrice WHERE id=?",
+                (rs, n) -> java.util.Base64.getEncoder().encodeToString(rs.getBytes(1)), legacy));
+        String onsiteEnd = json.writeValueAsString(java.util.Map.of("validTo", "2027-06-30T00:00:00", "version", rows.get(0).get("version").asText()));
+        mvc.perform(put(url + "/" + rows.get(0).get("id").asLong() + "/end").header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(onsiteEnd)).andExpect(status().isOk());
+    }
 }

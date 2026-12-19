@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useId, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faUpload } from '@fortawesome/free-solid-svg-icons'
@@ -53,7 +54,7 @@ export default function ProfileAvatar({ profile, disabled, saving, onSaving, onS
   }
 
   async function save() {
-    if (!candidate || !ready || disabled || stale || pending.current) return
+    if (!candidate || !ready || disabled || saving || stale || pending.current) return
     pending.current = true
     onSaving(true)
     setError('')
@@ -65,8 +66,13 @@ export default function ProfileAvatar({ profile, disabled, saving, onSaving, onS
     } catch (failure) {
       if (failure.status === 401) onSessionExpired()
       else {
-        setStale(failure.status === 409)
-        setError(failure.status === 409 ? 'Hồ sơ đã thay đổi. Chọn Tải lại trước khi lưu ảnh.' : failure.message)
+        const needsReload = failure.status === 409 || !failure.status
+        setStale(needsReload)
+        setError(failure.status === 409
+          ? 'Hồ sơ đã thay đổi. Hãy tải lại trước khi lưu ảnh.'
+          : !failure.status
+            ? 'Chưa xác minh được ảnh đã lưu. Hãy tải lại hồ sơ để kiểm tra trước khi thử tiếp.'
+            : failure.message)
       }
     } finally {
       pending.current = false
@@ -75,9 +81,12 @@ export default function ProfileAvatar({ profile, disabled, saving, onSaving, onS
   }
 
   return (
-    <section aria-labelledby={title} className='mb-6 flex flex-wrap items-start gap-4 rounded-2xl border border-clinical-border bg-clinical-canvas p-4 sm:gap-6 sm:p-5'>
+    <section aria-labelledby={title} aria-busy={saving} className='mb-6 flex flex-wrap items-start gap-4 rounded-2xl border border-clinical-border bg-clinical-canvas p-4 sm:gap-6 sm:p-5'>
       <div className='grid size-24 shrink-0 place-items-center overflow-hidden rounded-full bg-clinical-leaf-soft font-bold text-clinical-success ring-2 ring-white sm:size-28'>
-        {profile.avatarUrl && profile.avatarUrl !== failedUrl
+        {candidate
+          ? <img key={candidate.url} src={candidate.url} alt='Xem trước ảnh đại diện chưa lưu' className='size-full object-cover'
+            onLoad={validateDimensions} onError={() => { clearCandidate(); setError('Không mở được ảnh đã chọn.') }} />
+          : profile.avatarUrl && profile.avatarUrl !== failedUrl
           ? <img src={profile.avatarUrl} alt='Ảnh đại diện hiện tại' className='size-full object-cover' onError={() => setFailedUrl(profile.avatarUrl)} />
           : <span className='text-2xl' aria-label='Ảnh đại diện mặc định'>{initials}</span>}
       </div>
@@ -96,15 +105,13 @@ export default function ProfileAvatar({ profile, disabled, saving, onSaving, onS
             <Button disabled={saving} onClick={() => { clearCandidate(); if (!stale) setError('') }}>Hủy chọn ảnh</Button>
           </>}
         </div>
-        {candidate && <figure className='flex min-w-0 items-center gap-3'>
-          <img key={candidate.url} src={candidate.url} alt='Xem trước ảnh mới' className='size-16 shrink-0 rounded-lg object-cover'
-            onLoad={validateDimensions} onError={() => { clearCandidate(); setError('Không mở được ảnh đã chọn.') }} />
-          <figcaption className='min-w-0 break-all text-sm text-clinical-muted'>{candidate.file.name}</figcaption>
-        </figure>}
+        {candidate && <p role='status' className='break-all text-sm text-clinical-muted'>
+          {candidate.file.name} · Ảnh xem trước, chưa lưu.
+        </p>}
         {saving && <p role='status' className='text-sm font-semibold text-clinical-muted'>Đang tải và lưu ảnh đại diện…</p>}
         {disabled && !saving && <p className='text-sm text-clinical-muted'>Lưu hoặc đóng phần chỉnh sửa hồ sơ để thay ảnh.</p>}
-        {error && <p role='alert' className='text-sm font-semibold text-clinical-danger'>{error}</p>}
-        {stale && onReload && <Button disabled={disabled || saving} onClick={onReload}>Tải lại hồ sơ nhân viên</Button>}
+        {error && <Notification as='p' type='error' inline role='alert' className='text-sm font-semibold text-clinical-danger'>{error}</Notification>}
+        {stale && onReload && <Button disabled={disabled || saving} onClick={onReload}>Tải lại hồ sơ</Button>}
       </div>
     </section>
   )

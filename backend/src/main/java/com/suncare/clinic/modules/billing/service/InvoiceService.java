@@ -25,36 +25,55 @@ public class InvoiceService {
     private final InvoiceRepository invoices;
     private final EncounterRepository encounters;
     private final CashPaymentRepository payments;
+    private final MomoInvoiceCheckoutService momo;
+    private final SepayService sepay;
     private final String facilityName;
     private final String facilityAddress;
 
-    public InvoiceService(InvoiceRepository invoices, EncounterRepository encounters, CashPaymentRepository payments,
+    public InvoiceService(InvoiceRepository invoices, EncounterRepository encounters, CashPaymentRepository payments, MomoInvoiceCheckoutService momo, SepayService sepay,
             @Value("${suncare.billing.facility-name:}") String facilityName,
             @Value("${suncare.billing.facility-address:}") String facilityAddress) {
         this.invoices=invoices;
         this.encounters=encounters;
         this.payments=payments;
+        this.momo=momo;
+        this.sepay=sepay;
         this.facilityName=facilityName.strip();
         this.facilityAddress=facilityAddress.strip();
     }
 
     @Transactional
     public List<InvoiceResponse> list(CurrentAccountResponse account,long encounterId) {
-        owned(account,encounterId,false);
+        owned(account,encounterId);
         return invoices.ids(encounterId).stream().map(id->invoices.detail(encounterId,id,false)).toList();
     }
 
     @Transactional
     public InvoicePrintResponse printDetail(CurrentAccountResponse account, long encounterId, long invoiceId) {
-        owned(account, encounterId, false);
+        owned(account, encounterId);
         var detail = invoices.printDetail(encounterId, invoiceId);
         if (detail == null) throw new ApiException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn của lượt khám.");
-        return detail;
+        return withPayment(detail);
+    }
+
+    @Transactional
+    public InvoicePrintResponse printForCashier(long invoiceId) {
+        var source = payments.source(invoiceId);
+        if (source == null || source.encounterId() == null || source.appointmentId() == null) throw notFound();
+        payments.lockSource(source);
+        var detail = invoices.printDetail(source.encounterId(), invoiceId);
+        if (detail == null) throw notFound();
+        return withPayment(detail);
+    }
+
+    private InvoicePrintResponse withPayment(InvoicePrintResponse detail) {
+        return new InvoicePrintResponse(detail.invoice(), detail.patientCode(), detail.encounterCode(), detail.rooms(),
+                momo.printPayment(detail.invoice().id()), sepay.printPayment(detail.invoice().id()));
     }
 
     @Transactional
     public EncounterBillingSummaryResponse summary(CurrentAccountResponse account, long encounterId) {
-        owned(account, encounterId, false);
+        owned(account, encounterId);
         var source = invoices.source(encounterId);
         var documents = invoices.ids(encounterId).stream().map(id -> invoices.detail(encounterId, id, false)).toList();
         var costs = new java.util.ArrayList<EncounterBillingSummaryResponse.Cost>();
@@ -95,7 +114,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceResponse create(CurrentAccountResponse account,long encounterId,String key) {
-        String state=owned(account,encounterId,true);
+        String state=owned(account,encounterId);
         String type="ONSITE_EXAM_INVOICE_CREATE";
         String hash=hash(Long.toString(encounterId));
         var replay=replay(account,encounterId,type,key,hash);
@@ -114,7 +133,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceResponse issue(CurrentAccountResponse account,long encounterId,long invoiceId,String key,IssueInvoiceRequest request) {
-        String state=owned(account,encounterId,false);
+        String state=owned(account,encounterId);
         String type="ONSITE_EXAM_INVOICE_ISSUE";
         String hash=hash(encounterId+":"+invoiceId+":"+request.version());
         var replay=replay(account,encounterId,type,key,hash);
@@ -126,10 +145,6 @@ public class InvoiceService {
         var invoice=invoices.detail(encounterId,invoiceId,false);
         if(invoice==null) throw notFound();
         if(!"DRAFT".equals(invoice.status())) throw conflict("INVOICE_NOT_DRAFT","Hóa đơn đã phát hành hoặc đã hủy, không thể phát hành lại.");
-        if ("ONLINE".equals(invoices.visitMode(encounterId)) && (!invoices.hasPaidHoldExamination(encounterId)
-                || invoice.lines().stream().anyMatch(line -> !"CLS".equals(line.lineType())))) {
-            throw invalidInvoice();
-        }
         var source=invoices.source(encounterId);
         requireSource(source);
         validateDraft(encounterId,invoice,source);
@@ -164,12 +179,12 @@ public class InvoiceService {
         if(total.compareTo(invoice.totalAmount())!=0 || !invoices.validClinicalLines(encounterId,invoice.id())) throw invalidInvoice();
     }
 
-    private String owned(CurrentAccountResponse account,long encounterId,boolean onsiteOnly) {
+    private String owned(CurrentAccountResponse account,long encounterId) {
         Long appointmentId=encounters.appointmentId(encounterId);
         if(account.staffId()==null || appointmentId==null) throw notFound();
         var appointment=encounters.lockAppointment(appointmentId,account.staffId());
         if(appointment==null) throw notFound();
-        if(onsiteOnly && !"ONSITE".equals(appointment.visitMode())) throw conflict("ONSITE_INVOICE_ONLY","Phí khám online thuộc hóa đơn giữ chỗ, không lập lại tại đây.");
+        if(!"ONSITE".equals(appointment.visitMode())) throw conflict("ONSITE_INVOICE_ONLY","Chỉ hỗ trợ hóa đơn khám trực tiếp.");
         String state=encounters.lockStatus(encounterId);
         return "BOOKED".equals(appointment.status()) ? state : "READ_ONLY";
     }

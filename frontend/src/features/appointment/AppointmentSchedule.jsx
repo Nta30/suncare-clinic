@@ -1,12 +1,10 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faArrowLeft, faCalendarCheck, faChevronRight, faRotateRight,
 } from '@fortawesome/free-solid-svg-icons'
 import Button from '../../components/ui/Button'
-import OnlineAppointmentCancellation from './OnlineAppointmentCancellation'
-import OnlinePrevisit from './OnlinePrevisit'
-import OnlineVideoRoom from '../video/OnlineVideoRoom'
 import { getToken } from '../../services/accountApi'
 import {
   getDoctorAppointment, getDoctorAppointments, getPatientAppointment, getPatientAppointments,
@@ -77,7 +75,7 @@ function AppointmentListItem({ appointment, isDoctor, onOpen }) {
             {appointmentStatusLabels[appointment.appointmentStatus] || appointment.appointmentStatus}
           </span>
           <span className='inline-flex min-h-8 items-center rounded-full border border-clinical-border bg-clinical-canvas px-3 py-1 text-xs font-semibold text-clinical-ink'>
-            {appointment.visitMode === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'}
+            {'Trực tiếp'}
           </span>
         </span>
       </span>
@@ -110,7 +108,7 @@ function DetailRow({ label, children }) {
   )
 }
 
-function AppointmentDetail({ appointment, isDoctor, onBack, onCancelled, onRefresh, onSessionExpired }) {
+function AppointmentDetail({ appointment, isDoctor, onBack }) {
   const startTime = formatBusinessTime(appointment.startsAt)
   const endTime = formatBusinessTime(appointment.endsAt)
   const location = [appointment.roomCode, appointment.roomName].filter(Boolean).join(' · ')
@@ -136,7 +134,7 @@ function AppointmentDetail({ appointment, isDoctor, onBack, onCancelled, onRefre
             Khám {appointment.specialtyName} [{appointment.departmentName}]
           </h1>
           <dl className='mt-5 space-y-4 text-sm sm:text-base'>
-            <DetailRow label='Hình thức khám'>{appointment.visitMode === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'}</DetailRow>
+            <DetailRow label='Hình thức khám'>{'Trực tiếp'}</DetailRow>
             <DetailRow label='Người tới khám'>
               {appointment.patientName}{appointment.patientCode ? ` · ${appointment.patientCode}` : ''}
             </DetailRow>
@@ -147,7 +145,7 @@ function AppointmentDetail({ appointment, isDoctor, onBack, onCancelled, onRefre
             <DetailRow label='Địa điểm'>
               {location || 'Chưa có thông tin phòng'}{appointment.departmentName ? ` · ${appointment.departmentName}` : ''}
             </DetailRow>
-            {appointment.visitMode !== 'ONLINE' && <DetailRow label='Triệu chứng'>
+            {<DetailRow label='Triệu chứng'>
               {appointment.symptoms?.trim() || 'Chưa khai báo triệu chứng'}
             </DetailRow>}
             {appointment.encounterStatus && <DetailRow label='Trạng thái lượt khám'>
@@ -168,18 +166,6 @@ function AppointmentDetail({ appointment, isDoctor, onBack, onCancelled, onRefre
           </div>
         </div>
       </div>
-      {appointment.visitMode === 'ONLINE' && <div className='grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'>
-        <OnlinePrevisit key={`previsit-${appointment.appointmentId}`}
-        appointmentId={appointment.appointmentId} isDoctor={isDoctor}
-        canSubmit={appointment.appointmentStatus === 'BOOKED' && appointment.encounterStatus === 'PLANNED'}
-        onSessionExpired={onSessionExpired} />
-      {!isDoctor && appointment.appointmentStatus === 'BOOKED' &&
-        ['PLANNED', 'IN_PROGRESS', 'WAITING_CLS'].includes(appointment.encounterStatus) &&
-        <OnlineVideoRoom key={appointment.appointmentId} appointmentId={appointment.appointmentId} onSessionExpired={onSessionExpired} />}
-      </div>}
-      {!isDoctor && appointment.visitMode === 'ONLINE' && <OnlineAppointmentCancellation
-        key={appointment.appointmentId} appointment={appointment} formatMoney={formatVnd}
-        onCancelled={onCancelled} onRefresh={onRefresh} onSessionExpired={onSessionExpired} />}
     </section>
   )
 }
@@ -284,12 +270,6 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
     setDetailReloadKey((current) => current + 1)
   }
 
-  function applyCancellation(appointmentId, status) {
-    setAppointmentDetail((current) => current?.appointmentId === appointmentId
-      ? { ...current, appointmentStatus: status, encounterStatus: 'CANCELLED' } : current)
-    reloadAppointments()
-  }
-
   if (selectedAppointmentId != null) {
     return (
       <div className='w-full'>
@@ -298,7 +278,7 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
           <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Đang tải chi tiết lịch khám...</p>
         </div>}
         {detailState === 'error' && <div className='space-y-4 rounded-xl border border-clinical-danger/40 bg-white p-5'>
-          <p role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được chi tiết lịch khám</p>
+          <Notification as='p' type='error' inline role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được chi tiết lịch khám</Notification>
           <p className='text-sm text-clinical-muted'>{detailError}</p>
           <div className='flex flex-wrap gap-3'>
             <Button onClick={closeAppointment}><FontAwesomeIcon icon={faArrowLeft} aria-hidden='true' />Quay lại danh sách</Button>
@@ -309,9 +289,6 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
           appointment={appointmentDetail}
           isDoctor={isDoctor}
           onBack={closeAppointment}
-          onCancelled={applyCancellation}
-          onRefresh={reloadAppointmentDetail}
-          onSessionExpired={onSessionExpired}
         />}
       </div>
     )
@@ -343,7 +320,7 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
 
       {viewState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Đang tải lịch hẹn...</p>}
       {viewState === 'error' && <div className='rounded-xl border border-clinical-danger/40 bg-white p-5'>
-        <p role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được lịch hẹn</p>
+        <Notification as='p' type='error' inline role='alert' className='text-sm font-semibold text-clinical-danger'>Không tải được lịch hẹn</Notification>
         <p className='mt-1 text-sm text-clinical-muted'>{errorMessage}</p>
         <Button className='mt-4' onClick={reloadAppointments}>Thử lại</Button>
       </div>}
@@ -356,7 +333,6 @@ export default function AppointmentSchedule({ account, onSessionExpired }) {
         {appointments.map((appointment) => <AppointmentListItem
           key={appointment.appointmentId}
           appointment={appointment}
-          isDoctor={isDoctor}
           onOpen={openAppointment}
         />)}
       </div>}

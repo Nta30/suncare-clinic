@@ -1,6 +1,6 @@
 import { getToken } from './accountApi'
 
-const moneyFields = new Set(['amount', 'totalAmount', 'unitPrice', 'allocated', 'refunded', 'outstanding', 'paymentAmount', 'receivedToday', 'refundedAmount', 'remainingAmount'])
+const moneyFields = new Set(['amount', 'totalAmount', 'unitPrice', 'allocated', 'outstanding', 'outstandingAmount', 'paymentAmount', 'receivedToday', 'remainingAmount'])
 
 export async function cashierRequest(path, options = {}, timeout = 20000) {
   const token = getToken()
@@ -44,10 +44,8 @@ export const getCashInvoice = (id) => request(`/${id}`)
 export const getCashierWorkspace = (filters) => request(`/search?${new URLSearchParams(filters)}`)
 export const getCashInvoiceDetail = (id) => request(`/${id}/detail`)
 export const openMomoCheckout = (id) => request(`/${id}/momo-checkout`, { method: 'POST' }, 45000)
-export const reconcileMomoCheckout = (id, demoKey) => request(`/${id}/momo-reconciliation`, {
-  method: 'POST',
-  ...(demoKey && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: demoKey }) }),
-}, 45000)
+export const reconcileMomoCheckout = (id) => request(`/${id}/momo-reconciliation`, { method: 'POST' }, 45000)
+export const getCashInvoicePrintDetail = (id) => request(`/${id}/print-detail`)
 export const collectCashPayment = (id, amount, key) => request(`/${id}/cash-payments`, {
   method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
   body: JSON.stringify({ amount }),

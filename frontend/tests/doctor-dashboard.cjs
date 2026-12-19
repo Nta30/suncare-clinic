@@ -1,0 +1,77 @@
+const { chromium, expect: baseExpect } = require(process.env.SUNCARE_PLAYWRIGHT_TEST || 'playwright/test')
+const expect = baseExpect.configure({ timeout: 20000 })
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const f = JSON.parse(process.env.DOCTOR_DASHBOARD_FIXTURE)
+
+;(async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    const nav = page.locator('header nav')
+    await page.goto(f.url)
+    await nav.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await page.getByLabel('Tên đăng nhập', { exact: true }).fill(f.login)
+    await page.getByLabel('Mật khẩu', { exact: true }).fill(f.password)
+    await page.locator('form').getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    async function home() {
+      await nav.getByRole('button', { name: 'Dashboard bác sĩ', exact: true }).click()
+      await expect(page.getByTestId('doctor-kpi-0')).toHaveText(String(f.expected.todayCount))
+    }
+    await expect(page.locator('#doctor-dashboard-title')).toBeVisible()
+    for (const [index, count] of [f.expected.todayCount, f.expected.waitingCount, f.expected.inProgressCount, f.expected.reviewCount].entries()) {
+      await expect(page.getByTestId(`doctor-kpi-${index}`)).toHaveText(String(count))
+    }
+    await expect(page.getByTestId('doctor-assigned')).toHaveText('4')
+    await expect(page.getByTestId('doctor-waiting-cls')).toHaveText('1')
+    await expect(page.getByTestId('doctor-unfinished')).toHaveText('2')
+    assert.ok(!(await page.locator('main').innerText()).includes('PRIVATE_'))
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 1000 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Overflow ${width}`)
+      await page.screenshot({ path: path.resolve(`target/doctor-dashboard-${width}.png`), fullPage: true })
+    }
+    await page.reload()
+    await expect(page.locator('#doctor-dashboard-title')).toBeVisible()
+    const quick = () => page.getByRole('heading', { name: 'Thao tác nhanh', exact: true }).locator('..')
+    await quick().getByRole('button', { name: 'Lịch khám', exact: false }).click()
+    await expect(page.getByRole('heading', { name: 'Thời khóa biểu của tôi', exact: true })).toBeVisible()
+    await home()
+    for (const [label, status] of [['Hàng chờ khám', 'PLANNED'], ['Khám bệnh', 'IN_PROGRESS'], ['Hồ sơ khám', 'ALL']]) {
+      await quick().getByRole('button', { name: label, exact: false }).click()
+      await expect(page.locator('#encounter-page-title')).toBeVisible()
+      await expect(page.getByLabel('Trạng thái lượt khám', { exact: true })).toHaveValue(status)
+      await home()
+    }
+    await quick().getByRole('button', { name: 'Review CLS', exact: false }).click()
+    await expect(page.getByRole('region', { name: 'Chi tiết lượt khám' })).toBeVisible()
+    await expect(page.locator('main')).toContainText(f.expected.pendingVisits[0].code)
+    await expect(page.getByRole('tabpanel').filter({ visible: true })).toContainText(/Review|review|kết quả/)
+    await home()
+    const first = f.expected.todayVisits[0]
+    await page.getByRole('button', { name: `Mở lượt khám ${first.code}`, exact: true }).first().click()
+    await expect(page.getByRole('region', { name: 'Chi tiết lượt khám' })).toBeVisible()
+    await home()
+    await page.route('**/api/doctor/dashboard', route => route.abort())
+    await page.getByRole('button', { name: 'Làm mới', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('Không tải')
+    await expect(page.getByTestId('doctor-kpi-0')).toHaveCount(0)
+    await page.unroute('**/api/doctor/dashboard')
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+    await expect(page.getByTestId('doctor-kpi-0')).toHaveText('4')
+    await nav.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+    await nav.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await page.getByLabel('Tên đăng nhập', { exact: true }).fill(f.emptyLogin)
+    await page.getByLabel('Mật khẩu', { exact: true }).fill(f.password)
+    await page.locator('form').getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await expect(page.getByTestId('doctor-kpi-0')).toHaveText('0')
+    await expect(page.getByTestId('doctor-assigned')).toHaveText('0')
+    await expect(page.getByText('Không có lượt khám trong danh sách này.', { exact: true })).toHaveCount(2)
+    for (const visit of f.expected.todayVisits) assert.ok(!(await page.locator('main').innerText()).includes(visit.code))
+    assert.deepEqual(errors, [])
+    console.log('PASS doctor default/reload, SQL counts, navigation, review, responsive, privacy, recovery; no pageerror')
+  } finally { await browser.close() }
+})().catch(error => { console.error(error); process.exit(1) })

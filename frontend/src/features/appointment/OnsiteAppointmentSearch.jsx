@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCalendarDay, faMagnifyingGlass, faRotateRight, faUser, faUsers } from '@fortawesome/free-solid-svg-icons'
@@ -42,8 +43,7 @@ function hasSearchCriteria(filters) {
   return Boolean(filters.specialtyId || filters.dateFrom || filters.dateTo || filters.shiftId || filters.doctorName.trim())
 }
 
-export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline }) {
-  const [visitMode, setVisitMode] = useState('')
+export default function OnsiteAppointmentSearch({ onSessionExpired }) {
   const [options, setOptions] = useState(null)
   const [optionsState, setOptionsState] = useState('loading')
   const [optionsError, setOptionsError] = useState('')
@@ -293,15 +293,10 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
             <div className='mt-4 space-y-5'>
               <div>
                 <p className='text-sm font-semibold'>1. Phương thức khám</p>
-                <div className='mt-2 grid grid-cols-2 gap-2'>
-                  <Button variant={visitMode === 'ONSITE' ? 'primary' : 'outline'} aria-pressed={visitMode === 'ONSITE'} className='w-full px-2' onClick={() => setVisitMode('ONSITE')}>
-                    Trực tiếp
-                  </Button>
-                  <Button variant='outline' className='w-full px-2' onClick={onOpenOnline}>Trực tuyến</Button>
-                </div>
+                <p className='mt-2 font-semibold text-suncare-800'>Khám trực tiếp tại phòng khám</p>
               </div>
 
-              {visitMode === 'ONSITE' && optionsState === 'ready' && !optionsEmpty && <div className='space-y-4 border-t border-clinical-border pt-4'>
+              {optionsState === 'ready' && !optionsEmpty && <div className='space-y-4 border-t border-clinical-border pt-4'>
                 <label htmlFor='onsite-specialty' className='block text-sm font-semibold'><span className='text-suncare-800'>2.</span> Chuyên khoa
                   <select id='onsite-specialty' name='specialtyId' value={filters.specialtyId} onChange={changeFilter} disabled={filtersDisabled} className={inputClass}>
                     <option value=''>Tất cả chuyên khoa</option>
@@ -321,7 +316,7 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
                     {options.shifts.map((shift) => <option key={shift.id} value={shift.id}>{shift.name} · {shift.startTime}–{shift.endTime}</option>)}
                   </select>
                 </label>
-                {validationError && <p role='alert' className='text-sm text-clinical-danger'>{validationError}</p>}
+                {validationError && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{validationError}</Notification>}
                 <div className='border-t border-clinical-border pt-3'>
                   <p className='text-xs leading-5 text-clinical-muted'>Lịch tự cập nhật khi bạn thay đổi bộ lọc. Trường để trống không giới hạn kết quả.</p>
                   {hasFilters && <Button className='mt-3 w-full' disabled={bookingState === 'submitting'} onClick={clearFilters}>Xóa bộ lọc</Button>}
@@ -330,10 +325,10 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
 
               {optionsState === 'loading' && <p role='status' className='border-t border-clinical-border pt-4 text-sm text-clinical-muted'>Đang tải chuyên khoa và ca khám...</p>}
               {optionsState === 'error' && <div className='border-t border-clinical-border pt-4'>
-                <p role='alert' className='text-sm text-clinical-danger'>{optionsError}</p>
+                <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{optionsError}</Notification>
                 <Button className='mt-3 w-full' onClick={() => void reloadOptions()}><FontAwesomeIcon icon={faRotateRight} aria-hidden='true' /> Tải lại</Button>
               </div>}
-              {visitMode === 'ONSITE' && optionsEmpty && <p role='status' className='border-t border-clinical-border pt-4 text-sm text-clinical-muted'>Hiện chưa có chuyên khoa hoặc ca khám trực tiếp đang hoạt động.</p>}
+              {optionsEmpty && <p role='status' className='border-t border-clinical-border pt-4 text-sm text-clinical-muted'>Hiện chưa có chuyên khoa hoặc ca khám trực tiếp đang hoạt động.</p>}
             </div>
           </section>
         </aside>
@@ -344,21 +339,20 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
             {searchState === 'success' && <p className='text-sm text-clinical-muted'>{doctors.length} bác sĩ · {results.length} ca</p>}
           </div>
 
-          {!visitMode && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chọn phương thức khám để tiếp tục.</p>}
-          {visitMode === 'ONSITE' && optionsState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang tải tiêu chí tìm lịch...</p>}
-          {visitMode === 'ONSITE' && optionsState === 'error' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa thể tìm lịch vì bộ lọc chưa tải được.</p>}
-          {visitMode === 'ONSITE' && optionsEmpty && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa có lịch phù hợp.</p>}
-          {visitMode === 'ONSITE' && optionsState === 'ready' && !optionsEmpty && <label htmlFor='onsite-doctor-search' className='block text-sm font-semibold'>Tìm theo bác sĩ
+          {optionsState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang tải tiêu chí tìm lịch...</p>}
+          {optionsState === 'error' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa thể tìm lịch vì bộ lọc chưa tải được.</p>}
+          {optionsEmpty && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chưa có lịch phù hợp.</p>}
+          {optionsState === 'ready' && !optionsEmpty && <label htmlFor='onsite-doctor-search' className='block text-sm font-semibold'>Tìm theo bác sĩ
             <span className='relative mt-1.5 block'>
               <FontAwesomeIcon icon={faMagnifyingGlass} className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-clinical-muted' aria-hidden='true' />
               <input id='onsite-doctor-search' name='doctorName' type='search' value={filters.doctorName} onChange={changeFilter} placeholder='Nhập tên bác sĩ' disabled={filtersDisabled} className={`${inputClass} pl-10`} />
             </span>
           </label>}
-          {visitMode === 'ONSITE' && optionsState === 'ready' && !optionsEmpty && searchState === 'idle' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chọn ít nhất một tiêu chí hoặc tìm theo tên bác sĩ. Các trường chưa chọn sẽ để mở.</p>}
-          {visitMode === 'ONSITE' && searchState === 'error' && <p role='alert' className='rounded-xl border border-clinical-danger/40 bg-white p-4 text-sm text-clinical-danger'>{searchError}</p>}
-          {visitMode === 'ONSITE' && searchState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang cập nhật lịch theo bộ lọc...</p>}
-          {visitMode === 'ONSITE' && searchState === 'success' && results.length === 0 && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Không tìm thấy lịch còn chỗ phù hợp với các tiêu chí đã chọn.</p>}
-          {visitMode === 'ONSITE' && searchState === 'success' && doctors.length > 0 && <div className='space-y-4'>
+          {optionsState === 'ready' && !optionsEmpty && searchState === 'idle' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm text-clinical-muted'>Chọn ít nhất một tiêu chí hoặc tìm theo tên bác sĩ. Các trường chưa chọn sẽ để mở.</p>}
+          {searchState === 'error' && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger/40 bg-white p-4 text-sm text-clinical-danger'>{searchError}</Notification>}
+          {searchState === 'loading' && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Đang cập nhật lịch theo bộ lọc...</p>}
+          {searchState === 'success' && results.length === 0 && <p role='status' className='rounded-xl border border-clinical-border bg-white p-5 text-sm'>Không tìm thấy lịch còn chỗ phù hợp với các tiêu chí đã chọn.</p>}
+          {searchState === 'success' && doctors.length > 0 && <div className='space-y-4'>
             {doctors.map((doctor) => {
               const isExpanded = expandedDoctorId === doctor.doctorId
               const isSelected = selectedDoctorId === doctor.doctorId
@@ -513,20 +507,20 @@ export default function OnsiteAppointmentSearch({ onSessionExpired, onOpenOnline
                 </div>}
                 {bookingState === 'submitting' && <p role='status' className='rounded-xl bg-suncare-50 p-3 text-sm text-clinical-ink'>Đang xác nhận chỗ và tạo lịch khám...</p>}
                 {bookingState === 'error' && <div className='space-y-3 rounded-xl border border-clinical-danger/40 bg-white p-4'>
-                  <p role='alert' className='text-sm text-clinical-danger'>{bookingError}</p>
+                  <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>{bookingError}</Notification>
                   {bookingErrorStatus === 409
                     ? <p className='text-xs leading-5 text-clinical-muted'>Ca vừa hết chỗ hoặc không còn phù hợp. Hãy tải lại kết quả rồi chọn ca khác.</p>
                     : <p className='text-xs leading-5 text-clinical-muted'>Kết quả từ máy chủ chưa rõ. Hãy thử lại cùng mã yêu cầu trước khi đổi ca.</p>}
                   <Button className='w-full' onClick={() => void submitBooking()}>Thử lại</Button>
                   {bookingErrorStatus === 409 && <Button className='w-full' onClick={() => updateFilters(filters)}>Tải lại lịch</Button>}
                 </div>}
-                {bookingState === 'success' && bookingResult && <div role='status' className='space-y-2 rounded-xl border border-clinical-success/40 bg-emerald-50 p-4 text-sm'>
+                {bookingState === 'success' && bookingResult && <Notification as='div' type='success' role='status' className='space-y-2 rounded-xl border border-clinical-success/40 bg-emerald-50 p-4 text-sm'>
                   <p className='font-bold text-clinical-success'>Đặt lịch thành công</p>
                   <p>Mã lịch khám: <strong>{bookingResult.appointmentCode}</strong></p>
                   <p>Mã lượt khám: <strong>{bookingResult.encounterCode}</strong></p>
                   <p className='text-xs leading-5 text-clinical-muted'>Lịch khám và lượt khám đã được tạo. Hãy lưu lại các mã này.</p>
                   <Button className='w-full' onClick={() => updateFilters(filters)}>Tìm lịch khác</Button>
-                </div>}
+                </Notification>}
               </>}
             </div>
           </section>

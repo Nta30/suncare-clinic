@@ -13,7 +13,7 @@ public record ConsultationPriceCreateRequest(
         Long doctorId,
 
         @NotBlank(message = "Hình thức khám không được để trống.")
-        @Pattern(regexp = "^(ONSITE|ONLINE)$", message = "Hình thức khám chỉ có thể là ONSITE hoặc ONLINE.")
+        @Pattern(regexp = "^ONSITE$", message = "Giá khám chỉ áp dụng cho khám trực tiếp (ONSITE).")
         String visitMode,
 
         @NotNull(message = "Giá khám không được để trống.")

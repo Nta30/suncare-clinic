@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import Button from '../../components/ui/Button'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -39,10 +40,10 @@ export default function EncounterInvoices({
   encounterId,
   active,
   writable,
-  online = false,
   revision = 0,
   onSessionExpired,
-  onGuardChange
+  onGuardChange,
+  onChanged
 }) {
   const [state, setState] = useState({ loading: true })
   const [reload, setReload] = useState(0)
@@ -133,6 +134,7 @@ export default function EncounterInvoices({
           ].sort((a, b) => a.invoice.id - b.invoice.id)
         }
       }))
+      onChanged?.()
       delete commands.current[signature]
       setConfirmed({})
       if (invoice) setSelectedInvoice(result.id)
@@ -192,27 +194,27 @@ export default function EncounterInvoices({
       </div>
       {state.loading && <p role='status'>Đang tải hóa đơn...</p>}
       {state.error && (
-        <div role='alert' className='space-y-2 text-sm text-clinical-danger'>
+        <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'>
           <p>{state.error}</p>
           <Button onClick={refresh}>Thử lại danh sách hóa đơn</Button>
-        </div>
+        </Notification>
       )}
       {error && (
-        <div
+        <Notification as='div' type='error' inline
           role='alert'
           className='space-y-2 rounded-lg border border-clinical-danger/30 p-3 text-sm text-clinical-danger'
         >
           <p>{error.message}</p>
           {error.conflict && <p>Chọn “Tải lại hóa đơn” để cập nhật.</p>}
-        </div>
+        </Notification>
       )}
       {message && (
-        <p
+        <Notification as='p' type='success'
           role='status'
           className='rounded-lg border border-clinical-success/30 p-3 text-sm font-semibold text-clinical-success'
         >
           {message}
-        </p>
+        </Notification>
       )}
       {state.data && (
         <>
@@ -236,7 +238,7 @@ export default function EncounterInvoices({
             <span className='rounded-full bg-suncare-100 px-3 py-1 text-xs font-semibold text-clinical-warning'>
               {hasExamination ? 'Đã lập hóa đơn phí khám' : 'Chưa lập hóa đơn'}
             </span>
-            {writable && !online && !hasExamination && (
+            {writable && !hasExamination && (
               <Button
                 variant='primary'
                 disabled={disabled}
@@ -251,10 +253,10 @@ export default function EncounterInvoices({
           <h3 className='border-t border-clinical-border pt-5 text-lg font-bold'>
             Danh sách hóa đơn
           </h3>
-          {(online || !writable) && (
+          {!writable && (
             <p className='text-sm text-clinical-muted'>
-              {online ? 'Phí khám online lấy từ hóa đơn giữ chỗ. Hóa đơn bổ sung chỉ gồm dịch vụ cận lâm sàng.'
-                : 'Chỉ được lập hoặc phát hành hóa đơn sau khi bắt đầu khám và trước khi hoàn tất lượt khám.'}
+              Chỉ được lập hoặc phát hành hóa đơn sau khi bắt đầu khám và trước
+              khi hoàn tất lượt khám.
             </p>
           )}
           {invoices.length === 0 && (
@@ -414,7 +416,11 @@ export default function EncounterInvoices({
           encounterId={encounterId}
           invoiceId={selectedInvoice}
           onSessionExpired={onSessionExpired}
-          onClose={() => setSelectedInvoice(null)}
+          onClose={() => {
+            setSelectedInvoice(null)
+            refresh()
+            onChanged?.()
+          }}
         />
       )}
     </section>

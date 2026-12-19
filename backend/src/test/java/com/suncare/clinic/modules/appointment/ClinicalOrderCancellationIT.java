@@ -53,28 +53,52 @@ class ClinicalOrderCancellationIT extends OnsiteAppointmentBookingIT {
                 JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?
                 """,Integer.class,order);
     }
+    private String financialState() {
+        return db.queryForObject("""
+                SELECT (SELECT (SELECT * FROM dbo.Invoice WHERE id=? FOR JSON PATH,INCLUDE_NULL_VALUES) AS invoices,
+                    (SELECT * FROM dbo.InvoiceLine WHERE invoice_id=? ORDER BY id FOR JSON PATH,INCLUDE_NULL_VALUES) AS lines,
+                    (SELECT * FROM dbo.Payment WHERE invoice_id=? ORDER BY id FOR JSON PATH,INCLUDE_NULL_VALUES) AS payments,
+                    (SELECT a.* FROM dbo.PaymentAllocation a JOIN dbo.Payment p ON p.id=a.payment_id
+                     WHERE p.invoice_id=? ORDER BY a.id FOR JSON PATH,INCLUDE_NULL_VALUES) AS allocations
+                FOR JSON PATH,WITHOUT_ARRAY_WRAPPER) AS snapshot
+                """,String.class,invoice,invoice,invoice,invoice);
+    }
+    private long legacyAllocation() throws Exception {
+        long actor=(long)fixture("accountIdForStaff",new Class<?>[]{long.class},field("doctorTwoId"));
+        long payment=db.queryForObject("""
+                INSERT dbo.Payment(code,invoice_id,method,amount,currency,status,paid_at,confirmed_by,idempotency_key)
+                OUTPUT INSERTED.id VALUES (?,?,'CASH',50000,'VND','CONFIRMED',SYSUTCDATETIME(),?,?)
+                """,Long.class,prefix+"partial",invoice,actor,prefix+"partial");
+        return db.queryForObject("""
+                INSERT dbo.PaymentAllocation(payment_id,invoice_line_id,amount) OUTPUT INSERTED.id
+                SELECT ?,id,50000 FROM dbo.InvoiceLine WHERE order_id=?
+                """,Long.class,payment,order);
+    }
     @AfterEach void cleanCancellation() {
         reset(cancellation);
+        if(encounter!=0) db.update("""
+                DELETE f FROM dbo.Refund f JOIN dbo.RefundRequest r ON r.id=f.request_id
+                JOIN dbo.PaymentAllocation a ON a.id=r.allocation_id JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id
+                JOIN dbo.Invoice i ON i.id=l.invoice_id WHERE i.encounter_id=?
+                """,encounter);
         if(encounter!=0) db.update("""
                 DELETE dbo.RefundRequest WHERE allocation_id IN (SELECT a.id FROM dbo.PaymentAllocation a
                 JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id JOIN dbo.Invoice i ON i.id=l.invoice_id WHERE i.encounter_id=?)
                 """,encounter);
     }
-    @Test void cancellationPaidPreservesMoneyDeadlineAndReplays() throws Exception {
+    @Test void cancellationPaidIsRejectedWithoutChangingMoneyOrDeadline() throws Exception {
         ready(true);
-        var before=db.queryForMap("SELECT fully_paid_at,expires_at FROM dbo.ClinicalOrder WHERE id=?",order);
-        String body=body();
+        String before=financialState();
+        var dates=db.queryForMap("SELECT fully_paid_at,expires_at FROM dbo.ClinicalOrder WHERE id=?",order);
         client.perform(get("/api/doctor/encounters/"+encounter+"/clinical-orders/"+order+"/cancellation")
-                .header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY"));
-        client.perform(cancel("cancel",body)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"))
-                .andExpect(jsonPath("$.refundRequests[0].amount").value(150000));
-        for(int i=0;i<3;i++) client.perform(cancel("cancel",body)).andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
-        assertEquals(1,requests());
-        assertEquals(before,db.queryForMap("SELECT fully_paid_at,expires_at FROM dbo.ClinicalOrder WHERE id=?",order));
-        assertEquals(150000,db.queryForObject("SELECT amount FROM dbo.InvoiceLine WHERE order_id=?",Integer.class,order));
-        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.InvoiceLine WHERE invoice_id=? AND status='ACTIVE'",Integer.class,invoice));
-        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrderEvent WHERE order_id=? AND to_status='CANCELLED'",Integer.class,order));
-        client.perform(cancel("cancel",body.replace("CLINICAL_DECISION","PATIENT_REQUEST"))).andExpect(status().isConflict());
+                .header("Authorization","Bearer "+token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READY")).andExpect(jsonPath("$.refundRequests").doesNotExist());
+        for(int i=0;i<3;i++) client.perform(cancel("paid",body())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CLINICAL_ORDER_ALREADY_PAID"));
+        assertEquals(before,financialState()); assertEquals(0,requests());
+        assertEquals("READY",db.queryForObject("SELECT status FROM dbo.ClinicalOrder WHERE id=?",String.class,order));
+        assertEquals(dates,db.queryForMap("SELECT fully_paid_at,expires_at FROM dbo.ClinicalOrder WHERE id=?",order));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrderEvent WHERE order_id=? AND to_status='CANCELLED'",Integer.class,order));
     }
     @Test void cancellationUnpaidValidatesOwnershipInputAndStaleVersion() throws Exception {
         ready(false);
@@ -84,7 +108,12 @@ class ClinicalOrderCancellationIT extends OnsiteAppointmentBookingIT {
         client.perform(cancel("foreign",body)).andExpect(status().isNotFound()); token=owner;
         db.update("UPDATE dbo.ClinicalOrder SET updated_at=SYSUTCDATETIME() WHERE id=?",order);
         client.perform(cancel("stale",body)).andExpect(status().isConflict());
-        client.perform(cancel("unpaid",body())).andExpect(status().isOk()).andExpect(jsonPath("$.refundRequests").isEmpty());
+        String current=body();
+        client.perform(cancel("unpaid",current)).andExpect(status().isOk()).andExpect(jsonPath("$.refundRequests").doesNotExist());
+        for(int i=0;i<3;i++) client.perform(cancel("unpaid",current)).andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
+        client.perform(cancel("unpaid",current.replace("CLINICAL_DECISION","PATIENT_REQUEST"))).andExpect(status().isConflict());
+        assertEquals("CANCELLED",db.queryForObject("SELECT status FROM dbo.InvoiceLine WHERE order_id=?",String.class,order));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalOrderEvent WHERE order_id=? AND to_status='CANCELLED'",Integer.class,order));
         assertEquals(0,requests());
     }
     @Test void cancellationRejectsAcceptedAndStartedOrders() throws Exception {
@@ -100,64 +129,55 @@ class ClinicalOrderCancellationIT extends OnsiteAppointmentBookingIT {
         assertEquals(0,requests());
     }
     @Test void cancellationRollsBackWhenAuditFails() throws Exception {
-        ready(true); String body=body();
+        ready(false); String body=body();
         doThrow(new IllegalStateException("P29 audit rollback fixture")).when(cancellation).audit(anyLong(),anyLong());
         var failure=assertThrows(jakarta.servlet.ServletException.class,()->client.perform(cancel("rollback",body)));
         assertInstanceOf(IllegalStateException.class,failure.getCause());
-        assertEquals("READY",db.queryForObject("SELECT status FROM dbo.ClinicalOrder WHERE id=?",String.class,order));
+        assertEquals("PENDING_PAYMENT",db.queryForObject("SELECT status FROM dbo.ClinicalOrder WHERE id=?",String.class,order));
         assertEquals("ACTIVE",db.queryForObject("SELECT status FROM dbo.InvoiceLine WHERE order_id=?",String.class,order));
         assertEquals(0,requests());
         reset(cancellation);
         client.perform(cancel("rollback",body)).andExpect(status().isOk());
     }
-    @Test void cancellationClosesWaitingQueueWithoutCompletingEncounter() throws Exception {
+    @Test void cancellationCannotClosePaidWaitingQueue() throws Exception {
         ready(true);
         long actor=(long)fixture("accountIdForStaff",new Class<?>[]{long.class},field("doctorOneId"));
-        db.update("""
-                INSERT dbo.ClinicalQueueEntry(order_id,room_id,checked_in_by,checked_in_at,status)
-                VALUES (?,?,?,SYSUTCDATETIME(),'WAITING')
-                """,order,field("labRoom"),actor);
+        db.update("INSERT dbo.ClinicalQueueEntry(order_id,room_id,checked_in_by,checked_in_at,status) VALUES (?,?,?,SYSUTCDATETIME(),'WAITING')",order,field("labRoom"),actor);
         db.update("UPDATE dbo.ClinicalOrder SET status='QUEUED' WHERE id=?",order);
-        client.perform(cancel("queued",body())).andExpect(status().isOk());
-        assertEquals("CANCELLED",db.queryForObject("SELECT status FROM dbo.ClinicalQueueEntry WHERE order_id=?",String.class,order));
+        String before=financialState();
+        client.perform(cancel("queued",body())).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CLINICAL_ORDER_ALREADY_PAID"));
+        assertEquals("WAITING",db.queryForObject("SELECT status FROM dbo.ClinicalQueueEntry WHERE order_id=?",String.class,order));
         assertEquals("IN_PROGRESS",db.queryForObject("SELECT status FROM dbo.Encounter WHERE id=?",String.class,encounter));
-        assertEquals(1,requests());
+        assertEquals(before,financialState()); assertEquals(0,requests());
     }
-    @Test void cancellationRefundsEachSourceAllocation() throws Exception {
-        ready(true);
-        // Legacy partial payments are fixtures: the current cashier API requires payment in full.
-        var source=db.queryForMap("SELECT a.id,a.payment_id,a.invoice_line_id FROM dbo.PaymentAllocation a JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?",order);
-        db.update("UPDATE dbo.PaymentAllocation SET amount=100000 WHERE id=?",source.get("id"));
-        db.update("UPDATE dbo.Payment SET amount=amount-50000 WHERE id=?",source.get("payment_id"));
-        long payment=db.queryForObject("""
-                INSERT dbo.Payment(code,invoice_id,method,amount,currency,status,paid_at,confirmed_by,idempotency_key)
-                OUTPUT INSERTED.id SELECT ?,invoice_id,'CASH',50000,'VND','CONFIRMED',paid_at,confirmed_by,?
-                FROM dbo.Payment WHERE id=?
-                """,Long.class,prefix+"split",prefix+"split",source.get("payment_id"));
-        db.update("INSERT dbo.PaymentAllocation(payment_id,invoice_line_id,amount) VALUES (?,?,50000)",payment,source.get("invoice_line_id"));
-        client.perform(cancel("split",body())).andExpect(status().isOk()).andExpect(jsonPath("$.refundRequests.length()").value(2));
-        assertEquals(150000,db.queryForObject("SELECT SUM(rr.amount) FROM dbo.RefundRequest rr JOIN dbo.PaymentAllocation a ON a.id=rr.allocation_id JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?",Integer.class,order));
+    @Test void cancellationRejectsLegacyPartialPaymentBeforeReady() throws Exception {
+        ready(false); legacyAllocation(); String before=financialState();
+        client.perform(cancel("partial",body())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CLINICAL_ORDER_ALREADY_PAID"));
+        assertEquals("PENDING_PAYMENT",db.queryForObject("SELECT status FROM dbo.ClinicalOrder WHERE id=?",String.class,order));
+        assertEquals(before,financialState()); assertEquals(0,requests());
     }
-
-    @Test void cancellationReservesOnlyMoneyNotPreviouslyRequested() throws Exception {
-        ready(true);
-        long actor=(long)fixture("accountIdForStaff",new Class<?>[]{long.class},field("doctorOneId"));
-        db.update("""
-                INSERT dbo.RefundRequest(code,payment_id,allocation_id,reason,amount,status,requested_at,requested_by,idempotency_key)
-                SELECT ?,a.payment_id,a.id,'LINE_CANCELLED',50000,'PROCESSING',SYSUTCDATETIME(),?,?
-                FROM dbo.PaymentAllocation a JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?
-                """,prefix+"reserved",actor,prefix+"reserved",order);
-        client.perform(cancel("remaining",body())).andExpect(status().isOk()).andExpect(jsonPath("$.refundRequests.length()").value(2));
-        assertEquals(150000,db.queryForObject("SELECT SUM(rr.amount) FROM dbo.RefundRequest rr JOIN dbo.PaymentAllocation a ON a.id=rr.allocation_id JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?",Integer.class,order));
+    @Test void cancellationCannotErasePriorCollectionAfterHistoricalRefund() throws Exception {
+        ready(false); long allocation=legacyAllocation();
+        long actor=(long)fixture("accountIdForStaff",new Class<?>[]{long.class},field("doctorTwoId"));
+        long request=db.queryForObject("""
+                INSERT dbo.RefundRequest(code,payment_id,allocation_id,reason,amount,status,requested_at,idempotency_key)
+                OUTPUT INSERTED.id SELECT ?,payment_id,id,'LINE_CANCELLED',50000,'COMPLETED',SYSUTCDATETIME(),?
+                FROM dbo.PaymentAllocation WHERE id=?
+                """,Long.class,prefix+"old-request",prefix+"old-request",allocation);
+        db.update("INSERT dbo.Refund(code,request_id,amount,refunded_at,processed_by,method,idempotency_key) VALUES (?,?,50000,SYSUTCDATETIME(),?,'CASH',?)",prefix+"old-refund",request,actor,prefix+"old-refund");
+        String before=financialState();
+        client.perform(cancel("historical",body())).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CLINICAL_ORDER_ALREADY_PAID"));
+        assertEquals(before,financialState()); assertEquals(1,requests());
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.Refund WHERE request_id=?",Integer.class,request));
     }
-
     @Test void cancellationReplayStillChecksCurrentRole() throws Exception {
-        ready(true); String body=body();
+        ready(false); String body=body();
         client.perform(cancel("revoked",body)).andExpect(status().isOk());
         long actor=(long)fixture("accountIdForStaff",new Class<?>[]{long.class},field("doctorOneId"));
         db.update("DELETE dbo.AccountRole WHERE account_id=? AND role_id=(SELECT id FROM dbo.Role WHERE code='DOCTOR')",actor);
         client.perform(cancel("revoked",body)).andExpect(status().isForbidden());
-        assertEquals(1,requests());
+        assertEquals(0,requests());
     }
 
     @Test void cancellationDraftStillAllowsIssuingRemainingLines() throws Exception {
@@ -177,7 +197,7 @@ class ClinicalOrderCancellationIT extends OnsiteAppointmentBookingIT {
         assertEquals(300000,db.queryForObject("SELECT total_amount FROM dbo.Invoice WHERE id=?",Integer.class,invoice));
     }
 
-    @Test void cancellationRacingAcceptUsesTwoSqlSessionsAndOneWinner() throws Exception {
+    @Test void cancellationPaidCannotWinRaceAgainstAccept() throws Exception {
         ready(true);
         var lab=(com.suncare.clinic.modules.clinical.repository.LabWorkspaceRepository)field("labRepository");
         var held=new java.util.concurrent.CountDownLatch(1);
@@ -203,10 +223,56 @@ class ClinicalOrderCancellationIT extends OnsiteAppointmentBookingIT {
             assertTrue(held.await(15,java.util.concurrent.TimeUnit.SECONDS));
             var second=pool.submit(()->client.perform(labCommand).andReturn().getResponse().getStatus());
             assertTrue(competing.await(15,java.util.concurrent.TimeUnit.SECONDS)); release.countDown();
-            assertEquals(200,first.get(20,java.util.concurrent.TimeUnit.SECONDS));
-            assertEquals(409,second.get(20,java.util.concurrent.TimeUnit.SECONDS));
-            assertEquals(2,sessions.size()); assertEquals(1,requests());
-            assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status IN ('WAITING','ACCEPTED','STARTED')",Integer.class,order));
+            assertEquals(409,first.get(20,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(200,second.get(20,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(2,sessions.size()); assertEquals(0,requests());
+            assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status='ACCEPTED'",Integer.class,order));
         } finally { release.countDown(); pool.shutdownNow(); reset(lab,cancellation); }
     }
+    @Test void cancellationWinsAgainstCashWithoutCollectingCancelledCharge() throws Exception { cashRace(false); }
+    @Test void cashWinsAndCancellationCannotUndoItsAllocations() throws Exception { cashRace(true); }
+
+    private void cashRace(boolean cashWins) throws Exception {
+        ready(false);
+        var cash=(com.suncare.clinic.modules.billing.repository.CashPaymentRepository)field("cashPaymentRepository");
+        var encounters=(com.suncare.clinic.modules.encounter.repository.EncounterRepository)field("encounterRepository");
+        var cashCommand=(MockHttpServletRequestBuilder)fixture("cashRequest",new Class<?>[]{long.class,String.class,String.class,String.class},
+                invoice,fixture("cashierToken",new Class<?>[0]),prefix+"race-cash","{\"amount\":450000}");
+        var cancelCommand=cancel("race-cancel",body());
+        var held=new java.util.concurrent.CountDownLatch(1);
+        var competing=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var sessions=java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+        if(cashWins) {
+            doAnswer(call->{
+                Object result=call.callRealMethod(); sessions.add(db.queryForObject("SELECT @@SPID",Integer.class));
+                held.countDown(); assertTrue(release.await(15,java.util.concurrent.TimeUnit.SECONDS)); return result;
+            }).when(cash).lockSource(any());
+            doAnswer(call->{
+                sessions.add(db.queryForObject("SELECT @@SPID",Integer.class)); competing.countDown(); return call.callRealMethod();
+            }).when(encounters).lockAppointment(anyLong(),anyLong());
+        } else {
+            doAnswer(call->{
+                Object result=call.callRealMethod(); sessions.add(db.queryForObject("SELECT @@SPID",Integer.class));
+                held.countDown(); assertTrue(release.await(15,java.util.concurrent.TimeUnit.SECONDS)); return result;
+            }).when(cancellation).lock(encounter,order);
+            doAnswer(call->{
+                sessions.add(db.queryForObject("SELECT @@SPID",Integer.class)); competing.countDown(); return call.callRealMethod();
+            }).when(cash).lockSource(any());
+        }
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first=pool.submit(()->client.perform(cashWins?cashCommand:cancelCommand).andReturn().getResponse().getStatus());
+            assertTrue(held.await(15,java.util.concurrent.TimeUnit.SECONDS));
+            var second=pool.submit(()->client.perform(cashWins?cancelCommand:cashCommand).andReturn().getResponse().getStatus());
+            assertTrue(competing.await(15,java.util.concurrent.TimeUnit.SECONDS)); release.countDown();
+            assertEquals(200,first.get(20,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(409,second.get(20,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(2,sessions.size()); assertEquals(0,requests());
+            assertEquals(cashWins?"READY":"CANCELLED",db.queryForObject("SELECT status FROM dbo.ClinicalOrder WHERE id=?",String.class,order));
+            assertEquals(cashWins?"ACTIVE":"CANCELLED",db.queryForObject("SELECT status FROM dbo.InvoiceLine WHERE order_id=?",String.class,order));
+            assertEquals(cashWins?1:0,db.queryForObject("SELECT COUNT(*) FROM dbo.Payment WHERE invoice_id=?",Integer.class,invoice));
+        } finally {release.countDown();pool.shutdownNow();reset(cash,encounters,cancellation);}
+    }
+
 }

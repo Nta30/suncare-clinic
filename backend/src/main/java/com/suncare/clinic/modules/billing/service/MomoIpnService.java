@@ -23,15 +23,16 @@ public class MomoIpnService {
         byte[] verifiedSignature = momo.verifyIpn(ipn);
         var target = requests.findByOrder(ipn.orderId());
         boolean success = ipn.resultCode().signum() == 0;
-        if (target == null || !target.orderId().equals(ipn.orderId())
-                || !target.requestKey().equals(ipn.requestId()) || target.amount().compareTo(ipn.amount()) != 0
-                || (success && ipn.transId().signum() <= 0)) {
+        if (success && ipn.transId().signum() <= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "MOMO_IPN_INVALID", "Không xác minh được thông báo MoMo.");
         }
 
         String transactionRef = ipn.transId().signum() > 0 ? ipn.transId().toPlainString() : null;
         String resultCode = ipn.resultCode().toPlainString();
-        // The verified MAC fingerprints the signed payload without retaining callback fields or credentials.
-        events.process("IPN", target.id(), transactionRef, resultCode, verifiedSignature);
+        boolean matches = momo.matchesCheckout(ipn) && target != null && target.requestKey().equals(ipn.requestId())
+                && target.amount().compareTo(ipn.amount()) == 0;
+        // Even a signed mismatch is financial evidence; it must never be allocated as a normal receipt.
+        events.process("IPN", new MomoVerifiedEventService.Observation(target == null ? null : target.id(),
+                ipn.orderId(), ipn.requestId(), transactionRef, resultCode, ipn.amount(), ipn.responseTime(), matches), verifiedSignature);
     }
 }

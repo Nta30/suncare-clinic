@@ -20,6 +20,8 @@ async function request(path = '', method = 'GET', data) {
   if (!response.ok) {
     const error = new Error(body?.message || `Yêu cầu thất bại (HTTP ${response.status}).`)
     error.status = response.status
+    error.code = body?.code
+    error.details = body?.details || {}
     error.fieldErrors = body?.fieldErrors || {}
     throw error
   }

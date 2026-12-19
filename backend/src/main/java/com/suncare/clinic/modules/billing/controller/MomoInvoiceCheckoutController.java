@@ -1,11 +1,13 @@
 package com.suncare.clinic.modules.billing.controller;
 
+import com.suncare.clinic.modules.billing.service.InvoiceService;
+import com.suncare.clinic.modules.billing.dto.InvoicePrintResponse;
+import org.springframework.web.bind.annotation.GetMapping;
 import com.suncare.clinic.modules.billing.service.MomoInvoiceCheckoutService;
 import com.suncare.clinic.modules.billing.service.MomoInvoiceCheckoutService.CheckoutResponse;
 import com.suncare.clinic.modules.billing.service.MomoReconciliationService;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -14,10 +16,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class MomoInvoiceCheckoutController {
     private final MomoInvoiceCheckoutService checkout;
     private final MomoReconciliationService reconciliation;
+    private final InvoiceService invoices;
 
-    public MomoInvoiceCheckoutController(MomoInvoiceCheckoutService checkout, MomoReconciliationService reconciliation) {
+    public MomoInvoiceCheckoutController(MomoInvoiceCheckoutService checkout, MomoReconciliationService reconciliation,
+                                         InvoiceService invoices) {
         this.checkout = checkout;
         this.reconciliation = reconciliation;
+        this.invoices = invoices;
+    }
+
+    @GetMapping("/{invoiceId}/print-detail")
+    public InvoicePrintResponse print(@PathVariable long invoiceId) {
+        return invoices.printForCashier(invoiceId);
     }
 
     @PostMapping("/{invoiceId}/momo-checkout")
@@ -26,17 +36,8 @@ public class MomoInvoiceCheckoutController {
     }
 
     @PostMapping("/{invoiceId}/momo-reconciliation")
-    public MomoReconciliationService.Result reconcile(@PathVariable long invoiceId,
-                                                       @RequestBody(required = false) DemoScan request) {
-        if (request != null && request.key() != null) return checkout.demoStatus(invoiceId, request.key());
+    public MomoReconciliationService.Result reconcile(@PathVariable long invoiceId) {
         return reconciliation.reconcile(invoiceId);
     }
 
-    @PostMapping("/demo-scan")
-    public java.util.Map<String, Boolean> demoScan(@RequestBody DemoScan request) {
-        checkout.confirmDemo(request.key());
-        return java.util.Map.of("confirmed", true);
-    }
-
-    public record DemoScan(String key) {}
 }

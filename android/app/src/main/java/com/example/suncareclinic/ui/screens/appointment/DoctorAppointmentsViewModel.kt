@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.suncareclinic.data.dto.AppointmentScheduleDetailDto
 import com.example.suncareclinic.data.dto.AppointmentScheduleListItemDto
-import com.example.suncareclinic.data.dto.DoctorOnlineSlotDto
-import com.example.suncareclinic.data.dto.DoctorSlotPatientDto
 import com.example.suncareclinic.data.dto.DoctorWorkShiftDto
 import com.example.suncareclinic.data.repository.ApiResult
 import com.example.suncareclinic.data.repository.AppointmentScheduleRepository
@@ -28,12 +26,6 @@ enum class DoctorScheduleSection(val label: String) {
     Timetable("Lịch trực công bố"),
 }
 
-enum class DoctorVisitModeFilter(val code: String?, val label: String) {
-    All(null, "Mọi hình thức"),
-    Onsite("ONSITE", "Trực tiếp"),
-    Online("ONLINE", "Trực tuyến"),
-}
-
 enum class DoctorTimetableRange(val daysAhead: Long, val label: String) {
     Today(0, "Hôm nay"),
     Next7Days(6, "7 ngày tới"),
@@ -41,20 +33,12 @@ enum class DoctorTimetableRange(val daysAhead: Long, val label: String) {
     Next30Days(29, "30 ngày tới"),
 }
 
-data class SlotGroupState(
-    val loading: Boolean = false,
-    val slots: List<DoctorOnlineSlotDto> = emptyList(),
-    val error: String? = null,
-    val loaded: Boolean = false,
-)
-
 data class DoctorAppointmentsUiState(
     val section: DoctorScheduleSection = DoctorScheduleSection.Appointments,
     val appointmentsLoading: Boolean = true,
     val appointments: List<AppointmentScheduleListItemDto> = emptyList(),
     val appointmentsError: String? = null,
     val statusFilter: PatientAppointmentFilter = PatientAppointmentFilter.All,
-    val visitModeFilter: DoctorVisitModeFilter = DoctorVisitModeFilter.All,
     val timetableRange: DoctorTimetableRange = DoctorTimetableRange.Next7Days,
     val timetableFrom: String = LocalDate.now(DOCTOR_VIETNAM_ZONE).format(ISO_DATE_FORMATTER),
     val timetableTo: String = LocalDate.now(DOCTOR_VIETNAM_ZONE).plusDays(6).format(ISO_DATE_FORMATTER),
@@ -62,24 +46,16 @@ data class DoctorAppointmentsUiState(
     val timetableLoaded: Boolean = false,
     val shifts: List<DoctorWorkShiftDto> = emptyList(),
     val timetableError: String? = null,
-    val expandedShiftIds: Set<Long> = emptySet(),
-    val shiftSlots: Map<Long, SlotGroupState> = emptyMap(),
     val selectedAppointmentId: Long? = null,
     val detailLoading: Boolean = false,
     val detail: AppointmentScheduleDetailDto? = null,
     val detailError: String? = null,
-    val selectedSlotId: Long? = null,
-    val slotPatientLoading: Boolean = false,
-    val slotPatient: DoctorSlotPatientDto? = null,
-    val slotPatientError: String? = null,
 ) {
     val filteredAppointments: List<AppointmentScheduleListItemDto>
         get() = appointments.filter { item ->
             val matchStatus = statusFilter.code == null ||
                 item.appointmentStatus.equals(statusFilter.code, ignoreCase = true)
-            val matchMode = visitModeFilter.code == null ||
-                item.visitMode.equals(visitModeFilter.code, ignoreCase = true)
-            matchStatus && matchMode
+            matchStatus
         }
 }
 
@@ -94,7 +70,6 @@ class DoctorAppointmentsViewModel(
     private var appointmentsJob: Job? = null
     private var timetableJob: Job? = null
     private var detailJob: Job? = null
-    private var slotPatientJob: Job? = null
 
     init {
         loadAppointments()
@@ -149,10 +124,6 @@ class DoctorAppointmentsViewModel(
         _uiState.update { it.copy(statusFilter = filter) }
     }
 
-    fun selectVisitModeFilter(filter: DoctorVisitModeFilter) {
-        _uiState.update { it.copy(visitModeFilter = filter) }
-    }
-
     fun selectTimetableRange(range: DoctorTimetableRange) {
         val today = LocalDate.now(DOCTOR_VIETNAM_ZONE)
         val from = today.format(ISO_DATE_FORMATTER)
@@ -162,8 +133,6 @@ class DoctorAppointmentsViewModel(
                 timetableRange = range,
                 timetableFrom = from,
                 timetableTo = to,
-                expandedShiftIds = emptySet(),
-                shiftSlots = emptyMap(),
             )
         }
         loadTimetable()
@@ -198,63 +167,6 @@ class DoctorAppointmentsViewModel(
                             timetableLoaded = true,
                             timetableError = result.message,
                         )
-                    }
-                }
-            }
-        }
-    }
-
-    fun toggleShiftSlots(assignmentId: Long) {
-        val currentExpanded = _uiState.value.expandedShiftIds
-        if (currentExpanded.contains(assignmentId)) {
-            _uiState.update { it.copy(expandedShiftIds = currentExpanded - assignmentId) }
-            return
-        }
-        _uiState.update { it.copy(expandedShiftIds = currentExpanded + assignmentId) }
-        val existing = _uiState.value.shiftSlots[assignmentId]
-        if (existing == null || (!existing.loading && !existing.loaded)) {
-            loadShiftSlots(assignmentId)
-        }
-    }
-
-    fun loadShiftSlots(assignmentId: Long) {
-        viewModelScope.launch {
-            _uiState.update { state ->
-                val updated = state.shiftSlots.toMutableMap()
-                updated[assignmentId] = (updated[assignmentId] ?: SlotGroupState()).copy(
-                    loading = true,
-                    error = null,
-                )
-                state.copy(shiftSlots = updated)
-            }
-            when (val result = repository.getDoctorTimetableSlots(assignmentId)) {
-                is ApiResult.Success -> {
-                    _uiState.update { state ->
-                        val updated = state.shiftSlots.toMutableMap()
-                        updated[assignmentId] = SlotGroupState(
-                            loading = false,
-                            slots = result.data,
-                            error = null,
-                            loaded = true,
-                        )
-                        state.copy(shiftSlots = updated)
-                    }
-                }
-
-                is ApiResult.Error -> {
-                    if (result.status == 401) {
-                        onSessionExpired()
-                        return@launch
-                    }
-                    _uiState.update { state ->
-                        val updated = state.shiftSlots.toMutableMap()
-                        updated[assignmentId] = SlotGroupState(
-                            loading = false,
-                            slots = emptyList(),
-                            error = result.message,
-                            loaded = false,
-                        )
-                        state.copy(shiftSlots = updated)
                     }
                 }
             }
@@ -312,61 +224,6 @@ class DoctorAppointmentsViewModel(
                 detailLoading = false,
                 detail = null,
                 detailError = null,
-            )
-        }
-    }
-
-    fun openSlotPatient(slotId: Long) {
-        slotPatientJob?.cancel()
-        _uiState.update {
-            it.copy(
-                selectedSlotId = slotId,
-                slotPatientLoading = true,
-                slotPatient = null,
-                slotPatientError = null,
-            )
-        }
-        slotPatientJob = viewModelScope.launch {
-            when (val result = repository.getDoctorSlotPatient(slotId)) {
-                is ApiResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            slotPatientLoading = false,
-                            slotPatient = result.data,
-                            slotPatientError = null,
-                        )
-                    }
-                }
-
-                is ApiResult.Error -> {
-                    if (result.status == 401) {
-                        onSessionExpired()
-                        return@launch
-                    }
-                    _uiState.update {
-                        it.copy(
-                            slotPatientLoading = false,
-                            slotPatientError = result.message,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun retrySlotPatient() {
-        val slotId = _uiState.value.selectedSlotId ?: return
-        openSlotPatient(slotId)
-    }
-
-    fun closeSlotPatient() {
-        slotPatientJob?.cancel()
-        _uiState.update {
-            it.copy(
-                selectedSlotId = null,
-                slotPatientLoading = false,
-                slotPatient = null,
-                slotPatientError = null,
             )
         }
     }

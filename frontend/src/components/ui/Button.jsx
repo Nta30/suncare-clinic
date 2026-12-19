@@ -1,4 +1,5 @@
 const styles = {
+  success: 'border-transparent bg-clinical-success text-white hover:bg-clinical-ink',
   primary: 'border-transparent bg-suncare-400 text-clinical-ink hover:bg-suncare-500',
   outline: 'border-clinical-border-strong bg-white text-clinical-ink hover:bg-suncare-50',
   danger: 'border-clinical-danger bg-white text-clinical-danger hover:bg-rose-50',

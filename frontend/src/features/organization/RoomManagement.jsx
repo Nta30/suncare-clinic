@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRotateRight, faPlus } from '@fortawesome/free-solid-svg-icons'
@@ -8,7 +9,7 @@ import { createRoom, getRooms, updateRoom } from '../../services/roomApi'
 
 const emptyForm = { code: '', name: '', roomType: 'CONSULTATION', departmentId: '', isActive: true }
 const inputClass = 'mt-1.5 min-h-11 w-full rounded-xl border border-clinical-border-strong bg-white px-3 py-2 text-sm text-clinical-ink focus-visible:outline-suncare-700 disabled:bg-suncare-50 disabled:text-clinical-muted'
-const roomTypes = { CONSULTATION: 'Phòng khám', LAB: 'Phòng cận lâm sàng', ONLINE: 'Phòng trực tuyến' }
+const roomTypes = { CONSULTATION: 'Phòng khám', LAB: 'Phòng cận lâm sàng' }
 
 function RoomForm({ item, departments, busy, error, fieldErrors, onCancel, onSubmit }) {
   const [form, setForm] = useState(() => item ? { ...item } : { ...emptyForm })
@@ -25,7 +26,7 @@ function RoomForm({ item, departments, busy, error, fieldErrors, onCancel, onSub
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(form) }} noValidate className='rounded-2xl border border-suncare-200 bg-suncare-50 p-4 sm:p-5'>
       <h2 className='text-lg font-bold'>{item ? 'Chỉnh sửa phòng' : 'Thêm phòng'}</h2>
       {item && <p className='mt-1 text-sm text-clinical-muted'>Khoa và loại phòng được giữ nguyên để bảo toàn lịch sử sử dụng.</p>}
-      {error && <p role='alert' className='mt-3 rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</p>}
+      {error && <Notification as='p' type='error' inline role='alert' className='mt-3 rounded-lg border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{error}</Notification>}
       <div className='mt-4 grid gap-4 sm:grid-cols-2'>
         <label className='block text-sm font-semibold'>Mã phòng <span className='text-clinical-danger'>*</span>
           <input name='code' value={form.code} onChange={change} maxLength={40} aria-invalid={Boolean(fieldErrors.code)} className={inputClass} />
@@ -39,7 +40,7 @@ function RoomForm({ item, departments, busy, error, fieldErrors, onCancel, onSub
           <select name='roomType' value={form.roomType} onChange={change} disabled={Boolean(item)} className={inputClass}>
             <option value='CONSULTATION'>Phòng khám</option>
             <option value='LAB'>Phòng cận lâm sàng</option>
-            <option value='ONLINE'>Phòng trực tuyến</option>
+
           </select>
         </label>
         <label className='block text-sm font-semibold'>Khoa phụ trách <span className='text-clinical-danger'>*</span>
@@ -145,12 +146,12 @@ export default function RoomManagement({ onSessionExpired }) {
       <header className='flex flex-wrap items-start justify-between gap-3'>
         <div><p className='text-xs font-bold uppercase tracking-widest text-suncare-700'>Quản trị hệ thống / Danh mục</p>
           <h1 id='room-title' className='mt-2 text-2xl font-bold sm:text-3xl'>Quản lý phòng</h1>
-          <p className='mt-2 text-sm text-clinical-muted'>Phòng khám và phòng trực tuyến thuộc khoa khám; phòng CLS thuộc khoa cận lâm sàng.</p></div>
+          <p className='mt-2 text-sm text-clinical-muted'>Phòng khám thuộc khoa khám; phòng CLS thuộc khoa cận lâm sàng.</p></div>
         <Button onClick={() => void load()} disabled={loading || busy}><FontAwesomeIcon icon={faArrowRotateRight} aria-hidden='true' /> Tải lại</Button>
       </header>
-      {message && <p role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</p>}
-      {listError && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{listError} <button type='button' onClick={() => void load()} className='font-bold underline'>Thử lại</button></p>}
-      {actionError && !editing && <p role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{actionError}</p>}
+      {message && <Notification as='p' type='success' role='status' className='rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success'>{message}</Notification>}
+      {listError && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{listError} <button type='button' onClick={() => void load()} className='font-bold underline'>Thử lại</button></Notification>}
+      {actionError && !editing && <Notification as='p' type='error' inline role='alert' className='rounded-xl border border-clinical-danger bg-rose-50 p-3 text-sm text-clinical-danger'>{actionError}</Notification>}
       {editing && <RoomForm key={editing.item?.id || 'new'} item={editing.item} departments={departments} busy={busy} error={actionError} fieldErrors={fieldErrors} onCancel={() => setEditing(null)} onSubmit={(form) => void save(form)} />}
       <div className='flex justify-end'><Button variant='primary' onClick={() => openForm()}><FontAwesomeIcon icon={faPlus} aria-hidden='true' /> Thêm phòng</Button></div>
       <div className='grid gap-3 rounded-2xl border border-clinical-border bg-white p-4 sm:grid-cols-3'>
@@ -162,7 +163,7 @@ export default function RoomManagement({ onSessionExpired }) {
         </label>
         <label className='text-sm font-semibold'>Loại phòng
           <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className={inputClass}>
-            <option value='ALL'>Mọi loại phòng</option><option value='CONSULTATION'>Phòng khám</option><option value='LAB'>Phòng CLS</option><option value='ONLINE'>Phòng trực tuyến</option>
+            <option value='ALL'>Mọi loại phòng</option><option value='CONSULTATION'>Phòng khám</option><option value='LAB'>Phòng CLS</option>
           </select>
         </label>
         <label className='text-sm font-semibold'>Trạng thái

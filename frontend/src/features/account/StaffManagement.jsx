@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -97,9 +98,14 @@ function messageOf(error, fallback) {
 }
 
 function Avatar({ person, large = false }) {
+  const [failedUrl, setFailedUrl] = useState(null)
+  const avatarUrl = person?.avatarUrl
   return (
-    <div className={`${large ? 'h-16 w-16 text-xl' : 'h-11 w-11 text-sm'} flex shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-amber-100 font-extrabold text-amber-900`}>
-      {initials(person)}
+    <div className={`${large ? 'h-16 w-16 text-xl' : 'h-11 w-11 text-sm'} flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-amber-200 bg-amber-100 font-extrabold text-amber-900`}>
+      {avatarUrl && avatarUrl !== failedUrl
+        ? <img src={avatarUrl} alt={`Ảnh đại diện ${nameOf(person)}`} className='h-full w-full object-cover'
+          onError={() => setFailedUrl(avatarUrl)} />
+        : initials(person)}
     </div>
   )
 }
@@ -586,14 +592,14 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
       </div>
 
       {message && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+        <Notification as='div' type='success' role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           <Icon name="check" size={18} /> <span>{message}</span>
-        </div>
+        </Notification>
       )}
       {listError && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <Notification as='div' type='error' inline role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           <Icon name="info" size={18} /> <span>{listError}</span>
-        </div>
+        </Notification>
       )}
 
       {/* Full staff directory */}
@@ -786,7 +792,7 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
             {panel.kind === 'create' ? (
               <form onSubmit={submitCreate} className="flex min-h-0 flex-1 flex-col" noValidate>
                 <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
-                  {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{actionError}</p>}
+                  {actionError && <Notification as='p' type='error' inline role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{actionError}</Notification>}
                   <div className="space-y-4">
                     <div>
                       <h3 className="font-extrabold">01. Thông tin đăng nhập</h3>
@@ -838,7 +844,7 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
                         )
                       })}
                     </div>
-                    {formErrors.roles && <p role="alert" className="text-xs font-medium text-rose-700">{formErrors.roles}</p>}
+                    {formErrors.roles && <Notification as='p' type='error' inline role="alert" className="text-xs font-medium text-rose-700">{formErrors.roles}</Notification>}
                   </fieldset>
                 </div>
                 <div className="flex shrink-0 items-center justify-end gap-3 border-t border-clinical-border bg-white px-5 py-4 sm:px-7">
@@ -854,8 +860,8 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
                   <p className="rounded-xl bg-amber-50 p-4 text-sm">Nhân viên không còn trong danh sách. Hãy tải lại dữ liệu.</p>
                 ) : (
                   <>
-                    {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{actionError}</p>}
-                    {detailMessage && <p role="status" className="rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success">{detailMessage}</p>}
+                    {actionError && <Notification as='p' type='error' inline role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{actionError}</Notification>}
+                    {detailMessage && <Notification as='p' type='success' role="status" className="rounded-xl border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success">{detailMessage}</Notification>}
                     <div className="flex items-center gap-4 rounded-2xl border border-clinical-border bg-white p-4">
                       {isProtected(selectedStaff) && <Avatar person={selectedStaff} large />}
                       <div className="min-w-0 flex-1">
@@ -960,9 +966,9 @@ export default function StaffManagement({ currentAccountId, onSessionExpired }) 
                         }) : <p className="text-sm text-clinical-muted">Tài khoản chưa được cấp vai trò nào.</p>}
                       </div>
                       {selectedStaffHasHeadRole && !selectedStaffHasDoctorRole && (
-                        <p role="alert" className="mt-3 rounded-xl border border-clinical-warning bg-amber-50 p-3 text-xs text-clinical-warning">
+                        <Notification as='p' type='warning' inline role="alert" className="mt-3 rounded-xl border border-clinical-warning bg-amber-50 p-3 text-xs text-clinical-warning">
                           Quyền trưởng khoa chưa có hiệu lực vì thiếu vai trò bác sĩ. Hãy cấp vai trò bác sĩ cho đúng nhân sự hoặc thu hồi quyền trưởng khoa.
-                        </p>
+                        </Notification>
                       )}
                       {!isProtected(selectedStaff) && availableStaffRoles.length > 0 && (
                         <div className="mt-4 flex flex-col gap-2 sm:flex-row">

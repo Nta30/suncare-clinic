@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   clinicalTotals,
+  canCancelClinicalOrder,
   encounterSteps,
   performingDepartment
 } from './clinicalOrderState.js'
@@ -45,10 +46,23 @@ test('CLS totals preserve integer precision and use actual line allocation', () 
     outstanding: 9007199254690993n
   })
 })
-test('cancelled orders/lines are excluded; missing accounting data remains unknown', () => {
+test('only cancelled financial lines are excluded; expired paid orders keep their money', () => {
   assert.deepEqual(
-    clinicalTotals([{ status: 'CANCELLED' }, { lineStatus: 'CANCELLED' }]),
-    { total: 0n, paid: 0n, outstanding: 0n }
+    clinicalTotals([{ status: 'CANCELLED', lineStatus: 'ACTIVE', amount: '150000', paidAmount: '150000', outstandingAmount: '0' }, { lineStatus: 'CANCELLED' }]),
+    { total: 150000n, paid: 150000n, outstanding: 0n }
   )
   assert.equal(clinicalTotals([{ amount: '150000', paidAmount: null }]), null)
+})
+
+test('manual cancellation is only offered for verified unpaid active pending orders', () => {
+  const unpaid = { status: 'PENDING_PAYMENT', lineStatus: 'ACTIVE', invoiceStatus: 'ISSUED', paymentStatus: 'UNPAID', paidAmount: '0', fullyPaidAt: null }
+  assert.equal(canCancelClinicalOrder(unpaid), true)
+  assert.equal(canCancelClinicalOrder({ ...unpaid, invoiceStatus: 'DRAFT', paymentStatus: 'NOT_DUE' }), true)
+  for (const patch of [
+    { paymentStatus: 'PARTIAL', paidAmount: '50000' },
+    { paymentStatus: 'PAID' }, { fullyPaidAt: '2026-12-04T00:00:00Z' },
+    { paidAmount: null }, { lineStatus: 'CANCELLED' }, { invoiceStatus: 'VOID' },
+    { status: 'READY' }, { status: 'ACCEPTED' }, { status: 'IN_PROGRESS' }, { status: 'CANCELLED' }
+  ]) assert.equal(canCancelClinicalOrder({ ...unpaid, ...patch }), false)
+  assert.equal(canCancelClinicalOrder(null), false)
 })

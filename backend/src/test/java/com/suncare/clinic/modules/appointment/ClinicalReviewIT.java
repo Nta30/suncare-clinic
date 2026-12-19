@@ -266,5 +266,34 @@ class ClinicalReviewIT extends OnsiteAppointmentBookingIT {
         client.perform(get(contentPath).header("Authorization","Bearer "+field("patientOneToken"))).andExpect(status().isForbidden());
         client.perform(delete(contentPath).header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
         review("imaging","Đã đọc mô tả và ảnh demo");assertArrayEquals(stored,db.queryForObject("SELECT binary_data FROM dbo.FileObject WHERE id=?",byte[].class,file));
+        String patientPath="/api/patient/medical-records/"+encounterId+"/results/"+resultId+"/attachments";
+        String patientToken=(String)field("patientOneToken");
+        client.perform(get(patientPath).header("Authorization","Bearer "+patientToken)).andExpect(status().isNotFound());
+        db.update("UPDATE dbo.Encounter SET status='COMPLETED',completed_at=SYSUTCDATETIME() WHERE id=?",encounterId);
+        db.update("UPDATE dbo.Appointment SET status='COMPLETED' WHERE id=(SELECT appointment_id FROM dbo.Encounter WHERE id=?)",encounterId);
+        client.perform(get(patientPath).header("Authorization","Bearer "+patientToken)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(jsonPath("$[0].id").value(file)).andExpect(jsonPath("$[0].url").doesNotExist())
+                .andExpect(jsonPath("$[0].binaryData").doesNotExist());
+        String patientContent=patientPath+"/"+file+"/content";
+        byte[] patientBytes=client.perform(get(patientContent).header("Authorization","Bearer "+patientToken))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+                .andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(header().string("X-Content-Type-Options","nosniff"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertArrayEquals(stored,patientBytes);
+        client.perform(get(patientContent).header("Authorization","Bearer "+field("patientTwoToken"))).andExpect(status().isNotFound());
+        client.perform(get(patientContent).header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
+        client.perform(get(patientContent)).andExpect(status().isUnauthorized());
+        client.perform(get(patientPath+"/99999999/content").header("Authorization","Bearer "+patientToken)).andExpect(status().isNotFound());
+        db.update("UPDATE dbo.ResultVersion SET status='DRAFT' WHERE id=?",resultId);
+        client.perform(get(patientPath).header("Authorization","Bearer "+patientToken)).andExpect(status().isNotFound());
+        client.perform(get(patientContent).header("Authorization","Bearer "+patientToken)).andExpect(status().isNotFound());
+        db.update("UPDATE dbo.ResultVersion SET status='PUBLISHED' WHERE id=?",resultId);
+        client.perform(get("/api/patient/medical-records/"+encounterId+"/results/99999999/attachments/"+file+"/content")
+                .header("Authorization","Bearer "+patientToken)).andExpect(status().isNotFound());
+        db.update("UPDATE dbo.ResultVersion SET status='CONFIRMED' WHERE id=?",resultId);
+        client.perform(get(patientContent).header("Authorization","Bearer "+patientToken)).andExpect(status().isNotFound());
+        db.update("UPDATE dbo.ResultVersion SET status='PUBLISHED' WHERE id=?",resultId);
     }
 }

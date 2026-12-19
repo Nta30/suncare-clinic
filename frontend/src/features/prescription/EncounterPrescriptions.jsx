@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCapsules, faTriangleExclamation, faRotateRight } from '@fortawesome/free-solid-svg-icons'
@@ -9,6 +10,7 @@ import DrugLookup from './DrugLookup'
 import PrescriptionItemEditor from './PrescriptionItemEditor'
 import PrescriptionDraftList from './PrescriptionDraftList'
 import { validatePrescriptionItem } from './prescriptionUtils'
+import EncounterDocumentPrint from '../encounter/EncounterDocumentPrint'
 
 const toForm = (document) => ({ instruction: document?.instruction || '', items: (document?.items || []).map((item) => ({ ...item, quantity: String(item.quantity), uiId: crypto.randomUUID() })) })
 const bodyFor = (form, version) => ({
@@ -26,7 +28,7 @@ const formSignature = (form, version) => JSON.stringify({
 })
 
 
-export default function EncounterPrescriptions({ encounterId, active, writable, onSessionExpired, allergies = [], onGuardChange }) {
+export default function EncounterPrescriptions({ encounterId, active, writable, onSessionExpired, allergies = [], onGuardChange, printDisabled = false }) {
   const [state, setState] = useState({ loading: true, drugs: [], document: null })
   const [form, setForm] = useState(() => toForm(null))
   const [reload, setReload] = useState(0)
@@ -263,12 +265,12 @@ export default function EncounterPrescriptions({ encounterId, active, writable, 
         <p key={item.id} className='mt-1 break-words'>{item.substance || item.otherNote || 'Chất chưa đối chiếu'} · {severityLabels[item.severity] || 'Chưa xác định mức độ'}{item.reaction ? ' · ' + item.reaction : ''}</p>)}</div>
     </div> : <p className='text-xs text-clinical-muted'>Chưa ghi nhận thông tin dị ứng; chưa xác nhận người bệnh không có dị ứng.</p>}
     {state.loading && <p role='status' className='text-sm'>Đang tải đơn thuốc...</p>}
-    {state.error && <div role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{state.error}</p><Button onClick={refresh}>Thử lại đơn thuốc</Button></div>}
-    {state.drugError && <p role='alert' className='text-sm text-clinical-danger'>Chưa tải được danh mục thuốc: {state.drugError} Chọn Tải lại đơn thuốc để thử lại.</p>}
-    {message && <p role='status' className='text-xs font-semibold text-clinical-success'>{message}</p>}
-    {error && <div role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{error.message}</p>
+    {state.error && <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{state.error}</p><Button onClick={refresh}>Thử lại đơn thuốc</Button></Notification>}
+    {state.drugError && <Notification as='p' type='error' inline role='alert' className='text-sm text-clinical-danger'>Chưa tải được danh mục thuốc: {state.drugError} Chọn Tải lại đơn thuốc để thử lại.</Notification>}
+    {message && <Notification as='p' type='success' role='status' className='text-xs font-semibold text-clinical-success'>{message}</Notification>}
+    {error && <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{error.message}</p>
       {error.blocked && <p>Nội dung nhập vẫn được giữ. Kiểm tra và tải lại đơn thuốc trước khi tiếp tục.</p>}
-      {error.fields?.items && <p>{error.fields.items}</p>}</div>}
+      {error.fields?.items && <p>{error.fields.items}</p>}</Notification>}
     {pending && <div role='status' className='space-y-2 rounded-lg border border-clinical-border bg-clinical-canvas p-3 text-sm'>
       <p>{busy ? 'Đang xử lý đơn thuốc...' : 'Yêu cầu chưa xác minh được kết quả. Thử lại sẽ dùng đúng yêu cầu đã gửi.'}</p>
       {!busy && <Button onClick={() => run(pending)}>Thử lại yêu cầu đơn thuốc</Button>}
@@ -278,7 +280,7 @@ export default function EncounterPrescriptions({ encounterId, active, writable, 
       {!document && !composing && <div className='space-y-3'><p className='text-sm text-clinical-muted'>Chưa có đơn thuốc</p>
         <p className='text-xs text-clinical-muted'>Đơn thuốc không bắt buộc đối với lượt khám.</p>
         {writable && <Button variant='primary' disabled={disabled} onClick={() => { setComposing(true); setMessage(''); setError(null) }}>Tạo đơn thuốc</Button>}</div>}
-      {issued && <PrescriptionLines document={document} />}
+      {issued && <><PrescriptionLines document={document} /><EncounterDocumentPrint encounterId={encounterId} prescriptionId={document.id} disabled={printDisabled || busy || Boolean(pending)} onSessionExpired={onSessionExpired} /></>}
       {draft && <>
         {writable && <DrugLookup drugs={state.drugs} disabled={disabled || Boolean(state.drugError)} onSelect={chooseDrug} />}
         {editor && writable && <PrescriptionItemEditor key={editor.uiId} item={editor} items={form.items} index={editor.index ?? -1}

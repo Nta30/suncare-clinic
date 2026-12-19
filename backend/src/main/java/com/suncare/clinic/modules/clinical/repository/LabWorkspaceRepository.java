@@ -11,7 +11,10 @@ import java.util.UUID;
 @Repository
 public class LabWorkspaceRepository {
     private final JdbcTemplate jdbc;
-    public LabWorkspaceRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final com.suncare.clinic.modules.scheduling.repository.WorkScheduleRepository scheduling;
+    public LabWorkspaceRepository(JdbcTemplate jdbc,com.suncare.clinic.modules.scheduling.repository.WorkScheduleRepository scheduling) {
+        this.jdbc=jdbc; this.scheduling=scheduling;
+    }
 
     // Use the database clock throughout the transaction; all timestamps are UTC.
     public java.time.LocalDateTime now() {
@@ -26,7 +29,7 @@ public class LabWorkspaceRepository {
                 FROM dbo.WorkAssignment wa JOIN dbo.WorkSchedule ws ON ws.id=wa.schedule_id
                 JOIN dbo.Room r ON r.id=wa.room_id JOIN dbo.Department d ON d.id=r.department_id
                 JOIN dbo.Staff s ON s.id=wa.staff_id
-                WHERE wa.staff_id=? AND ws.status='PUBLISHED' AND wa.mode='LAB'
+                WHERE wa.status='ACTIVE' AND wa.staff_id=? AND ws.status='PUBLISHED' AND wa.mode='LAB'
                     AND s.is_active=1 AND r.is_active=1 AND d.is_active=1 AND r.room_type='LAB'
                     AND d.id=ws.department_id AND d.department_type='LAB'
                     AND EXISTS (SELECT 1 FROM dbo.StaffDepartment sd WHERE sd.staff_id=wa.staff_id
@@ -45,7 +48,7 @@ public class LabWorkspaceRepository {
                 JOIN dbo.WorkSchedule ws WITH (HOLDLOCK) ON ws.id=wa.schedule_id
                 JOIN dbo.Room r WITH (HOLDLOCK) ON r.id=wa.room_id
                 JOIN dbo.Department d WITH (HOLDLOCK) ON d.id=r.department_id
-                WHERE wa.staff_id=? AND wa.room_id=? AND wa.mode='LAB' AND ws.status='PUBLISHED'
+                WHERE wa.status='ACTIVE' AND wa.staff_id=? AND wa.room_id=? AND wa.mode='LAB' AND ws.status='PUBLISHED'
                   AND wa.starts_at<=? AND wa.ends_at>? AND r.is_active=1 AND r.room_type='LAB'
                   AND d.id=ws.department_id AND d.is_active=1 AND d.department_type='LAB'
                   AND EXISTS (SELECT 1 FROM dbo.StaffDepartment sd WITH (HOLDLOCK)
@@ -115,13 +118,14 @@ public class LabWorkspaceRepository {
     public List<LabOrderResponse> queue(long staffId,long roomId,boolean duty) {
         return jdbc.query(SELECT+"""
                 WHERE (q.accepted_by=? AND o.status IN ('ACCEPTED','IN_PROGRESS'))
-                  OR (?=1 AND o.status='READY' AND o.started_at IS NULL AND o.fully_paid_at IS NOT NULL AND o.expires_at>SYSUTCDATETIME()
-                    AND i.status='ISSUED' AND l.status='ACTIVE' AND q.id IS NULL
+                  OR (?=1 AND o.status IN ('READY','QUEUED') AND o.started_at IS NULL AND o.fully_paid_at IS NOT NULL AND o.expires_at>SYSUTCDATETIME()
+                    AND i.status='ISSUED' AND l.status='ACTIVE'
+                    AND ((o.status='READY' AND q.id IS NULL) OR (o.status='QUEUED' AND q.status='WAITING' AND q.room_id=?))
                     AND EXISTS (SELECT 1 FROM dbo.Room r JOIN dbo.RoomService rs ON rs.room_id=r.id
                       WHERE r.id=? AND r.department_id=o.performing_department_id AND rs.service_id=o.service_id
                         AND r.is_active=1 AND rs.is_active=1))
                 ORDER BY CASE WHEN q.accepted_by=? THEN 0 ELSE 1 END,o.fully_paid_at,o.id
-                """,this::map,staffId,duty?1:0,roomId,staffId).stream()
+                """,this::map,staffId,duty?1:0,roomId,roomId,staffId).stream()
                 .filter(o->o.acceptedBy()!=null || o.paid()).toList();
     }
 
@@ -140,6 +144,8 @@ public class LabWorkspaceRepository {
     }
 
     public void lock(long encounterId,long staffId,long orderId) {
+        // Accept/start/result/image writers share this entry point before Encounter -> Staff -> Order.
+        scheduling.lockMutation();
         jdbc.queryForList("SELECT id FROM dbo.Encounter WITH (UPDLOCK,HOLDLOCK) WHERE id=?",encounterId);
         var active=jdbc.queryForList("SELECT id FROM dbo.Staff WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND is_active=1",staffId);
         if(active.isEmpty()) throw new com.suncare.clinic.common.exception.ApiException(
@@ -165,6 +171,17 @@ public class LabWorkspaceRepository {
                 """,id,roomId,accountId,now,staffId,now);
         jdbc.update("UPDATE dbo.ClinicalOrder SET status='ACCEPTED',updated_at=? WHERE id=?",now,id);
         event(id,accountId,"READY","QUEUED",now);
+        event(id,accountId,"QUEUED","ACCEPTED",now);
+    }
+
+    public void acceptWaiting(long id,long roomId,long accountId,long staffId,java.time.LocalDateTime now) {
+        int changed=jdbc.update("""
+                UPDATE dbo.ClinicalQueueEntry SET status='ACCEPTED',accepted_by=?,accepted_at=?,updated_at=?
+                WHERE order_id=? AND room_id=? AND status='WAITING' AND accepted_by IS NULL
+                """,staffId,now,now,id,roomId);
+        if(changed!=1) throw new com.suncare.clinic.common.exception.ApiException(
+                org.springframework.http.HttpStatus.CONFLICT,"LAB_STATE_CONFLICT","Hàng chờ đã thay đổi. Hãy tải lại.");
+        jdbc.update("UPDATE dbo.ClinicalOrder SET status='ACCEPTED',updated_at=? WHERE id=? AND status='QUEUED'",now,id);
         event(id,accountId,"QUEUED","ACCEPTED",now);
     }
 

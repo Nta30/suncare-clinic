@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useId, useRef, useState } from 'react'
 import Button from '../../components/ui/Button'
 import { searchDiagnosisConcepts } from '../../services/encounterApi'
@@ -89,7 +90,7 @@ export default function DiagnosisLookup({ value, onSelect, disabled, onSessionEx
       </div>
       {!canSearch && <p className='text-sm text-clinical-muted'>Nhập ít nhất 2 ký tự hoặc chọn “Duyệt nhóm ICD” để xem danh mục.</p>}
       {canSearch && state.loading && <p role='status' className='text-sm'>Đang tra cứu danh mục...</p>}
-      {canSearch && state.error && <div role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{state.error}</p><Button disabled={disabled} onClick={retry}>Thử lại danh mục</Button></div>}
+      {canSearch && state.error && <Notification as='div' type='error' inline role='alert' className='space-y-2 text-sm text-clinical-danger'><p>{state.error}</p><Button disabled={disabled} onClick={retry}>Thử lại danh mục</Button></Notification>}
       {canSearch && data && <>
         <p role='status' className='text-sm text-clinical-muted'>{data.totalElements ? `${data.totalElements} ${groups ? 'nhóm bệnh' : 'mã phù hợp'} · ${Math.min((page - 1) * data.pageSize + 1, data.totalElements)}–${Math.min(page * data.pageSize, data.totalElements)}` : 'Không tìm thấy kết quả phù hợp.'}</p>
         {data.items.length === 0 && <div className='space-y-2 text-sm'><p>Danh mục chưa có tên chứa đầy đủ các từ bạn nhập. Hãy thử một từ chính hoặc duyệt nhóm; tên triệu chứng có thể khác tên trong danh mục.</p>{!groups && smallerTerms.length > 1 && <div className='flex flex-wrap gap-2'>{smallerTerms.map((term) => <Button key={term} disabled={disabled} onClick={() => change(term)}>Tìm “{term}”</Button>)}</div>}</div>}

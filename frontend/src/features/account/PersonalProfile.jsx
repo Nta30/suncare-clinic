@@ -1,3 +1,4 @@
+import Notification from '../../components/ui/Notification'
 import { useEffect, useState } from 'react'
 import { getPersonalProfile, getToken, updatePersonalProfile } from '../../services/accountApi'
 import ProfileAvatar from './ProfileAvatar'
@@ -141,10 +142,11 @@ export default function PersonalProfile({ account, onSessionExpired }) {
     </div>
     {loading ? <p role="status" className="rounded-xl border border-clinical-border bg-white p-6">Đang tải hồ sơ...</p> :
       !form ? <div className="rounded-xl border border-clinical-border bg-white p-6">
-        <p role="alert" className="text-rose-700">{error || 'Chưa có hồ sơ để hiển thị.'}</p>
+        <Notification as='p' type='error' inline role="alert" className="text-rose-700">{error || 'Chưa có hồ sơ để hiển thị.'}</Notification>
         <button type="button" onClick={reload} className="mt-4 rounded-xl bg-suncare-400 px-5 py-3 font-semibold text-clinical-ink">Thử lại</button>
       </div> : <div className="rounded-2xl border border-clinical-border bg-white p-5 sm:p-8">
-        <ProfileAvatar profile={profile} disabled={editing || saving} saving={savingAvatar} onSaving={setSavingAvatar}
+        <ProfileAvatar key={`${profile.code}:${profile.version}:${revision}`} profile={profile}
+          disabled={editing || saving} saving={savingAvatar} onSaving={setSavingAvatar} onReload={reload}
           onSessionExpired={onSessionExpired} onSaved={(updated) => {
             setProfile(updated)
             setForm(toForm(updated))
@@ -152,10 +154,10 @@ export default function PersonalProfile({ account, onSessionExpired }) {
             setSuccess('Đã lưu ảnh đại diện.')
           }} />
         <div className="mb-7 flex flex-wrap items-start justify-between gap-3 border-b border-clinical-border pb-5">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-clinical-muted">Mã hồ sơ</p>
-            <p className="mt-1 font-semibold">{profile.code}</p>
-            <p className="mt-2 text-sm text-clinical-muted">{isPatient ? 'Bệnh nhân' : 'Nhân viên'} · {account.loginName}</p>
+            <p className="mt-1 break-all font-semibold">{profile.code}</p>
+            <p className="mt-2 break-all text-sm text-clinical-muted">{isPatient ? 'Bệnh nhân' : 'Nhân viên'} · {account.loginName}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={reload} disabled={saving || savingAvatar} className="rounded-lg border border-clinical-border-strong px-4 py-2 text-sm font-semibold hover:bg-suncare-50 disabled:opacity-60">Tải lại</button>
@@ -163,8 +165,8 @@ export default function PersonalProfile({ account, onSessionExpired }) {
               className="rounded-lg bg-suncare-400 px-4 py-2 text-sm font-semibold text-clinical-ink hover:bg-suncare-500 disabled:opacity-60">Chỉnh sửa hồ sơ</button>}
           </div>
         </div>
-        {error && <p role="alert" className="mb-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-        {success && <p role="status" className="mb-5 rounded-lg border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success">{success}</p>}
+        {error && <Notification as='p' type='error' inline role="alert" className="mb-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</Notification>}
+        {success && <Notification as='p' type='success' role="status" className="mb-5 rounded-lg border border-clinical-leaf bg-clinical-leaf-soft p-3 text-sm text-clinical-success">{success}</Notification>}
         {!editing ? <>
           <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {detail('fullName', profile.fullName)}

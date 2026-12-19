@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @EnabledIfSystemProperty(named="suncare.browser",matches="true")
+@org.springframework.test.annotation.DirtiesContext(classMode=org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT,properties={"server.port=8081",
         "spring.flyway.enabled=false","suncare.clinical.carryover-enabled=false",
         "suncare.billing.facility-name=P20 Test Clinic","suncare.billing.facility-address=P20 fictional address"})
@@ -47,6 +48,8 @@ class ClinicalReviewBrowserIT extends OnsiteAppointmentBookingIT {
     private void runReview(String type) throws Exception {
         assertEquals("SuncareClinicMigrationTest",db.queryForObject("SELECT DB_NAME()",String.class));
         long orderId=(long)fixture("resultSetup",new Class<?>[0]);
+        String moneyBefore=financialState(orderId);
+        String deadlineBefore=db.queryForObject("SELECT (SELECT fully_paid_at,validity_days,expires_at FROM dbo.ClinicalOrder WHERE id=? FOR JSON PATH)",String.class,orderId);
         long roomId=(long)field("labRoom");String token=(String)field("doctorToken"),prefix=(String)field("prefix");
         MockMvc client=(MockMvc)field("mvc");
         if(type.equals("IMAGING")) db.update("UPDATE dbo.Service SET result_type='IMAGING' WHERE id=(SELECT service_id FROM dbo.ClinicalOrder WHERE id=?)",orderId);
@@ -85,5 +88,18 @@ class ClinicalReviewBrowserIT extends OnsiteAppointmentBookingIT {
         assertEquals("COMPLETED",db.queryForObject("SELECT status FROM dbo.ClinicalOrder WHERE id=?",String.class,orderId));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status='DONE'",Integer.class,orderId));
         if(type.equals("LAB")) assertEquals(new BigDecimal("999999999999.123456"),db.queryForObject("SELECT numeric_value FROM dbo.ResultValue WHERE result_version_id=? AND analyte_id=?",BigDecimal.class,resultId,numeric));
+        assertEquals(moneyBefore,financialState(orderId));
+        assertEquals(deadlineBefore,db.queryForObject("SELECT (SELECT fully_paid_at,validity_days,expires_at FROM dbo.ClinicalOrder WHERE id=? FOR JSON PATH)",String.class,orderId));
+    }
+
+    private String financialState(long orderId) {
+        return db.queryForObject("""
+                SELECT (SELECT
+                  (SELECT i.* FROM dbo.Invoice i WHERE i.encounter_id=(SELECT encounter_id FROM dbo.ClinicalOrder WHERE id=?) ORDER BY i.id FOR JSON PATH,INCLUDE_NULL_VALUES) AS invoices,
+                  (SELECT l.* FROM dbo.InvoiceLine l JOIN dbo.Invoice i ON i.id=l.invoice_id WHERE i.encounter_id=(SELECT encounter_id FROM dbo.ClinicalOrder WHERE id=?) ORDER BY l.id FOR JSON PATH,INCLUDE_NULL_VALUES) AS lines,
+                  (SELECT p.* FROM dbo.Payment p JOIN dbo.Invoice i ON i.id=p.invoice_id WHERE i.encounter_id=(SELECT encounter_id FROM dbo.ClinicalOrder WHERE id=?) ORDER BY p.id FOR JSON PATH,INCLUDE_NULL_VALUES) AS payments,
+                  (SELECT a.* FROM dbo.PaymentAllocation a JOIN dbo.Payment p ON p.id=a.payment_id JOIN dbo.Invoice i ON i.id=p.invoice_id WHERE i.encounter_id=(SELECT encounter_id FROM dbo.ClinicalOrder WHERE id=?) ORDER BY a.id FOR JSON PATH,INCLUDE_NULL_VALUES) AS allocations
+                FOR JSON PATH,WITHOUT_ARRAY_WRAPPER)
+                """,String.class,orderId,orderId,orderId,orderId);
     }
 }

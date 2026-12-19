@@ -5,8 +5,6 @@ import com.example.suncareclinic.data.api.SuncareApi
 import com.example.suncareclinic.data.dto.ApiErrorDto
 import com.example.suncareclinic.data.dto.AppointmentScheduleDetailDto
 import com.example.suncareclinic.data.dto.AppointmentScheduleListItemDto
-import com.example.suncareclinic.data.dto.DoctorOnlineSlotDto
-import com.example.suncareclinic.data.dto.DoctorSlotPatientDto
 import com.example.suncareclinic.data.dto.DoctorWorkShiftDto
 import com.example.suncareclinic.data.local.TokenStorage
 import retrofit2.Response
@@ -77,34 +75,6 @@ class AppointmentScheduleRepository(
             val body = response.body()
             if (body != null) ApiResult.Success(body)
             else ApiResult.Error(message = "Máy chủ trả về lịch trực không hợp lệ.")
-        } else {
-            if (response.code() == 401) tokenStorage.clearToken()
-            parseError(response)
-        }
-    }
-
-    suspend fun getDoctorTimetableSlots(
-        assignmentId: Long,
-    ): ApiResult<List<DoctorOnlineSlotDto>> = safeCall {
-        val response = api.getDoctorTimetableSlots(assignmentId)
-        if (response.isSuccessful) {
-            val body = response.body()
-            if (body != null) ApiResult.Success(body)
-            else ApiResult.Error(message = "Máy chủ trả về danh sách slot trực tuyến không hợp lệ.")
-        } else {
-            if (response.code() == 401) tokenStorage.clearToken()
-            parseError(response)
-        }
-    }
-
-    suspend fun getDoctorSlotPatient(
-        slotId: Long,
-    ): ApiResult<DoctorSlotPatientDto> = safeCall {
-        val response = api.getDoctorSlotPatient(slotId)
-        if (response.isSuccessful) {
-            val body = response.body()
-            if (body != null) ApiResult.Success(body)
-            else ApiResult.Error(message = "Máy chủ trả về thông tin bệnh nhân không hợp lệ.")
         } else {
             if (response.code() == 401) tokenStorage.clearToken()
             parseError(response)

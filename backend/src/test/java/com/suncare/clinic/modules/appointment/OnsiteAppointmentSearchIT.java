@@ -258,7 +258,7 @@ class OnsiteAppointmentSearchIT {
     }
 
     @Test
-    void requiresPatientRoleAndRejectsPastOrSundayDates() throws Exception {
+    void requiresPatientRoleRejectsPastAndAllowsSundaySearch() throws Exception {
         mvc.perform(get("/api/appointments/onsite/options")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/appointments/onsite/options").header("Authorization", "Bearer " + doctorToken))
                 .andExpect(status().isForbidden());
@@ -267,8 +267,7 @@ class OnsiteAppointmentSearchIT {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_WORK_DATE"));
         mvc.perform(search(workDate.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_WORK_DATE"));
+                .andExpect(status().isOk());
     }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder search(LocalDate date) {

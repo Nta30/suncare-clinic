@@ -68,6 +68,16 @@ class ApiExceptionHandlerTests {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
+    @Test
+    void returnsConflictDetailsAndKeepsTransientSqlFailurePrivate() throws Exception {
+        mockMvc.perform(post("/test/details")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.details.roomId").value(42));
+        mockMvc.perform(post("/test/deadlock")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RETRYABLE_CONFLICT"))
+                .andExpect(jsonPath("$.trace").doesNotExist())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private SQL"))));
+    }
+
     @RestController
     static class TestController {
         @PostMapping("/test/validate")
@@ -78,6 +88,16 @@ class ApiExceptionHandlerTests {
         @PostMapping("/test/conflict")
         void conflict() {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_EXISTS", "Đã tồn tại.");
+        }
+
+        @PostMapping("/test/details")
+        void details() {
+            throw new ApiException(HttpStatus.CONFLICT,"ROOM_STAFF_CAPACITY_EXCEEDED","Chọn ca khác.",java.util.Map.of("roomId",42));
+        }
+
+        @PostMapping("/test/deadlock")
+        void deadlock() {
+            throw new org.springframework.dao.CannotAcquireLockException("private SQL fixture");
         }
     }
 

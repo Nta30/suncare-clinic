@@ -1,5 +1,6 @@
 package com.suncare.clinic.modules.billing.controller;
 
+import com.suncare.clinic.modules.billing.service.MomoInvoiceCheckoutService;
 import com.suncare.clinic.modules.account.dto.CurrentAccountResponse;
 import com.suncare.clinic.modules.billing.dto.InvoiceResponse;
 import com.suncare.clinic.modules.billing.dto.InvoicePrintResponse;
@@ -14,7 +15,16 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/doctor/encounters/{encounterId}/invoices")
 public class InvoiceController {
     private final InvoiceService invoices;
-    public InvoiceController(InvoiceService invoices) { this.invoices=invoices; }
+    private final MomoInvoiceCheckoutService momo;
+    public InvoiceController(InvoiceService invoices, MomoInvoiceCheckoutService momo) {
+        this.invoices=invoices;
+        this.momo=momo;
+    }
+    @PostMapping("/{invoiceId}/momo-checkout")
+    public MomoInvoiceCheckoutService.CheckoutResponse prepareQr(
+            @AuthenticationPrincipal CurrentAccountResponse account, @PathVariable long encounterId, @PathVariable long invoiceId) {
+        return momo.createForDoctor(account, encounterId, invoiceId);
+    }
     @GetMapping
     public List<InvoiceResponse> list(@AuthenticationPrincipal CurrentAccountResponse account,@PathVariable long encounterId) {
         return invoices.list(account,encounterId);

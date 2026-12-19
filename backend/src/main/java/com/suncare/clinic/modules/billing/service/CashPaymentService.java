@@ -1,5 +1,6 @@
 package com.suncare.clinic.modules.billing.service;
 
+import com.suncare.clinic.modules.encounter.repository.EncounterRepository;
 import com.suncare.clinic.common.exception.ApiException;
 import com.suncare.clinic.modules.account.dto.CurrentAccountResponse;
 import com.suncare.clinic.modules.billing.dto.CashPaymentRequest;
@@ -17,11 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CashPaymentService {
+    private final EncounterRepository encounters;
     private final CashPaymentRepository payments;
     private final InvoiceRepository invoices;
     private final CashierWorkspaceRepository workspace;
 
-    public CashPaymentService(CashPaymentRepository payments, InvoiceRepository invoices, CashierWorkspaceRepository workspace) {
+    public CashPaymentService(CashPaymentRepository payments, InvoiceRepository invoices, CashierWorkspaceRepository workspace, EncounterRepository encounters) {
+        this.encounters = encounters;
         this.payments = payments;
         this.invoices = invoices;
         this.workspace = workspace;
@@ -111,6 +114,7 @@ public class CashPaymentService {
                 payments.ready(order.orderId(),paymentId,validity);
             }
         }
+        encounters.waitForPaidClinicalOrders(source.encounterId());
         payments.audit(actor.accountId(), paymentId);
         return payments.detail(paymentId, false);
     }
@@ -118,8 +122,6 @@ public class CashPaymentService {
     private CashPaymentRepository.Source lock(long invoiceId) {
         var source = payments.source(invoiceId);
         if (source == null) throw notFound();
-        if (source.holdId() != null)
-            throw conflict("ONLINE_HOLD_CASH_NOT_ALLOWED", "Không thu tiền mặt cho hóa đơn giữ chỗ khám online.");
         if (source.encounterId() == null || source.appointmentId() == null) throw notFound();
         payments.lockSource(source);
         invoices.lockClinicalOrders(invoiceId);

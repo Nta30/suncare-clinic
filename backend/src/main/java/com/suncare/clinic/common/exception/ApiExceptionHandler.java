@@ -19,6 +19,13 @@ import java.util.Map;
 public class ApiExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    @ExceptionHandler(org.springframework.dao.TransientDataAccessException.class)
+    public ResponseEntity<ApiError> handleConcurrentDataAccess(org.springframework.dao.TransientDataAccessException exception) {
+        LOG.warn("Concurrent database operation could not complete", exception);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("RETRYABLE_CONFLICT",
+                "Dữ liệu đang được thao tác đồng thời; giao dịch chưa hoàn tất. Tải lại trạng thái hoặc thử lại cùng khóa yêu cầu (Idempotency-Key)."));
+    }
+
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ApiError> handleDataAccess(DataAccessException exception) {
         LOG.error("Database operation failed", exception);
@@ -43,7 +50,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApiException(ApiException exception) {
         return ResponseEntity.status(exception.getStatus())
-                .body(new ApiError(exception.getCode(), exception.getMessage()));
+                .body(new ApiError(exception.getCode(), exception.getMessage(), java.util.Map.of(), exception.getDetails()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -61,5 +68,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleInvalidJson() {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiError("INVALID_JSON", "Dữ liệu JSON không hợp lệ."));
+    }
+
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleInvalidParameter(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException exception) {
+        return ResponseEntity.badRequest().body(new ApiError("INVALID_PARAMETER",
+                "Tham số " + exception.getName() + " sai định dạng. Kiểm tra mã số, ngày YYYY-MM-DD hoặc giá trị true/false.",
+                Map.of(exception.getName(),"Sai định dạng; nhập lại giá trị hợp lệ.")));
     }
 }

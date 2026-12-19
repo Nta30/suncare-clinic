@@ -24,10 +24,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @EnabledIfSystemProperty(named="suncare.browser", matches="true")
+@org.springframework.test.annotation.DirtiesContext(classMode=org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT, properties={"server.port=8081",
         "spring.flyway.enabled=false", "suncare.clinical.carryover-enabled=false",
         "suncare.billing.facility-name=P20 Test Clinic", "suncare.billing.facility-address=P20 fictional address"})
 class ClinicalCompletionBrowserIT extends OnsiteAppointmentBookingIT {
+    @Autowired private com.suncare.clinic.modules.clinical.service.ClinicalOrderExpiryService expiry;
     @Autowired private JdbcTemplate db;
     @Autowired private ObjectMapper mapper;
     private long encounter, actor;
@@ -84,6 +86,8 @@ class ClinicalCompletionBrowserIT extends OnsiteAppointmentBookingIT {
                         "version",version("ResultVersion",result),"orderVersion",version("ClinicalOrder",order)))))
                     .andExpect(status().isOk());
             otherOrder=db.queryForObject("SELECT id FROM dbo.ClinicalOrder WHERE encounter_id=? AND id<>?",Long.class,encounter,order);
+            db.update("UPDATE dbo.ClinicalOrder SET fully_paid_at=DATEADD(day,-11,SYSUTCDATETIME()),validity_days=10,expires_at=DATEADD(day,-1,SYSUTCDATETIME()) WHERE id=?",otherOrder);
+            assertTrue(expiry.expireOne(otherOrder));
             db.update("UPDATE dbo.Encounter SET status='WAITING_CLS' WHERE id=?",encounter);
         }
         actor=(long)fixture("accountIdForStaff",new Class<?>[]{long.class},field("doctorOneId"));
@@ -114,7 +118,8 @@ class ClinicalCompletionBrowserIT extends OnsiteAppointmentBookingIT {
         assertEquals(type.equals("NONE")?0:1,db.queryForObject("SELECT COUNT(*) FROM dbo.EncounterEvent WHERE encounter_id=? AND from_status='WAITING_CLS' AND to_status='IN_PROGRESS'",Integer.class,encounter));
         if(!type.equals("NONE")) {
             assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status='DONE'",Integer.class,order));
-            assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM dbo.RefundRequest WHERE status='REQUESTED' AND idempotency_key=?",Integer.class,"p28d-refund-"+otherOrder));
+            assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM dbo.RefundRequest WHERE allocation_id IN (SELECT a.id FROM dbo.PaymentAllocation a JOIN dbo.InvoiceLine l ON l.id=a.invoice_line_id WHERE l.order_id=?)",Integer.class,otherOrder));
+            assertEquals("ACTIVE",db.queryForObject("SELECT status FROM dbo.InvoiceLine WHERE order_id=?",String.class,otherOrder));
         }
     }
 }

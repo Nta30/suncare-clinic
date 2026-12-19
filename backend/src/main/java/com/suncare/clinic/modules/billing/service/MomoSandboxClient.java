@@ -97,11 +97,14 @@ public class MomoSandboxClient {
                 Map.entry("requestId", ipn.requestId()), Map.entry("responseTime", ipn.responseTime().toPlainString()),
                 Map.entry("resultCode", ipn.resultCode().toPlainString()), Map.entry("transId", ipn.transId().toPlainString()));
         byte[] received = HexFormat.of().parseHex(ipn.signature());
-        if (!MessageDigest.isEqual(signature(fields), received) || !partnerCode.equals(ipn.partnerCode())
-                || !ORDER_INFO.equals(ipn.orderInfo()) || !ipn.extraData().isEmpty()) {
+        if (!MessageDigest.isEqual(signature(fields), received) || !partnerCode.equals(ipn.partnerCode())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "MOMO_IPN_INVALID", "Không xác minh được thông báo MoMo.");
         }
         return received;
+    }
+
+    boolean matchesCheckout(MomoIpnRequest ipn) {
+        return ORDER_INFO.equals(ipn.orderInfo()) && ipn.extraData().isEmpty();
     }
 
     void validateAmount(long amount) {
@@ -162,7 +165,8 @@ public class MomoSandboxClient {
             if (response == null || !partnerCode.equals(response.partnerCode())
                     || !orderId.equals(response.orderId()) || !queryId.equals(response.requestId())
                     || response.resultCode() == null || response.amount() == null
-                    || response.amount().compareTo(expectedAmount) != 0) {
+                    || response.amount().signum() <= 0 || response.amount().scale() > 0
+                    || response.amount().precision() > 19) {
                 throw queryError();
             }
             int resultCode = response.resultCode().intValueExact();
@@ -170,7 +174,8 @@ public class MomoSandboxClient {
             if (resultCode == 0 && transId <= 0) {
                 throw queryError();
             }
-            return new QueryResult(resultCode, transId > 0 ? Long.toString(transId) : null);
+            return new QueryResult(resultCode, transId > 0 ? Long.toString(transId) : null,
+                    response.amount(), response.responseTime());
         } catch (RestClientException | ArithmeticException ex) {
             throw queryError();
         }
@@ -215,11 +220,14 @@ public class MomoSandboxClient {
     }
 
     public record Checkout(String payUrl, String qrCodeData) {}
-    public record QueryResult(int resultCode, String transactionRef) {}
+    public record QueryResult(int resultCode, String transactionRef, BigDecimal amount, BigDecimal responseTime) {
+        // Kept only for compiling historical fixture callers; no amount means reconciliation is rejected.
+        public QueryResult(int resultCode, String transactionRef) { this(resultCode, transactionRef, null, null); }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record QueryResponse(String partnerCode, String requestId, String orderId,
-                                 BigDecimal amount, BigDecimal transId, BigDecimal resultCode) {}
+                                 BigDecimal amount, BigDecimal transId, BigDecimal resultCode, BigDecimal responseTime) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record CreateResponse(String partnerCode, String orderId, String requestId, Long amount,

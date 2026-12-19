@@ -16,18 +16,23 @@ public class MomoSettlementRepository {
     public Event event(String key) {
         return jdbc.query("""
                 SELECT e.id,e.processing_status,e.result_code,e.provider_transaction_ref,
-                       r.id request_id,r.invoice_id,r.amount
-                FROM dbo.PaymentEvent e JOIN dbo.PaymentRequest r ON r.id=e.payment_request_id
+                       r.id request_id,r.invoice_id,
+                       COALESCE(TRY_CONVERT(decimal(19,0),JSON_VALUE(
+                         CASE WHEN ISJSON(e.redacted_payload)=1 THEN e.redacted_payload ELSE '{}' END,'$.amount')),r.amount) amount,
+                       CASE WHEN e.redacted_payload IS NULL OR JSON_VALUE(
+                         CASE WHEN ISJSON(e.redacted_payload)=1 THEN e.redacted_payload ELSE '{}' END,'$.matchesRequest')='true'
+                         THEN 1 ELSE 0 END matches_request
+                FROM dbo.PaymentEvent e LEFT JOIN dbo.PaymentRequest r ON r.id=e.payment_request_id
                 WHERE e.provider_event_key=? AND e.provider='MOMO' AND e.verification_status='VALID'
                 """, (rs, row) -> new Event(rs.getLong(1), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getLong(5), rs.getLong(6), rs.getBigDecimal(7)), key)
+                rs.getString(4), rs.getObject(5,Long.class), rs.getObject(6,Long.class), rs.getBigDecimal(7), rs.getBoolean(8)), key)
                 .stream().findFirst().orElse(null);
     }
 
-    public Long paymentRequestForTransaction(String reference) {
+    public Recorded recorded(String reference) {
         return jdbc.query("""
-                SELECT payment_request_id FROM dbo.Payment WHERE method='MOMO' AND provider_transaction_ref=?
-                """, (rs, row) -> rs.getLong(1), reference).stream().findFirst().orElse(null);
+                SELECT payment_request_id,amount FROM dbo.Payment WHERE method='MOMO' AND provider_transaction_ref=?
+                """, (rs, row) -> new Recorded(rs.getObject(1,Long.class),rs.getBigDecimal(2)), reference).stream().findFirst().orElse(null);
     }
 
     public long insertPayment(Event event) {
@@ -41,21 +46,8 @@ public class MomoSettlementRepository {
                 event.reference(), "MOMO:" + event.reference(), event.id());
     }
 
-    public void requestOverpaymentRefund(long paymentId, BigDecimal amount) {
-        requestRefund(paymentId, amount, "OVERPAYMENT", "MOMO_OVERPAYMENT_REQUESTED");
-    }
-
-    public void requestLatePaymentRefund(long paymentId, BigDecimal amount) {
-        requestRefund(paymentId, amount, "LATE_PAYMENT", "MOMO_LATE_PAYMENT_REFUND_REQUESTED");
-    }
-
-    private void requestRefund(long paymentId, BigDecimal amount, String reason, String action) {
-        long refundId = jdbc.queryForObject("""
-                INSERT dbo.RefundRequest(code,payment_id,reason,amount,status,requested_at,idempotency_key)
-                OUTPUT INSERTED.id
-                VALUES (?,?,?,?,'REQUESTED',SYSUTCDATETIME(),?)
-                """, Long.class, code("RFQ"), paymentId, reason, amount, "MOMO_" + reason + ":" + paymentId);
-        audit(action, "RefundRequest", refundId);
+    public void lockInvoice(long invoiceId) {
+        jdbc.query("SELECT id FROM dbo.Invoice WITH (UPDLOCK,HOLDLOCK) WHERE id=?", (rs,n)->rs.getLong(1),invoiceId);
     }
 
     public void audit(String action, String entity, long id) {
@@ -92,5 +84,6 @@ public class MomoSettlementRepository {
     }
 
     public record Event(long id, String status, String result, String reference,
-                        long requestId, long invoiceId, BigDecimal amount) {}
+                        Long requestId, Long invoiceId, BigDecimal amount, boolean matchesRequest) {}
+    public record Recorded(Long requestId, BigDecimal amount) {}
 }

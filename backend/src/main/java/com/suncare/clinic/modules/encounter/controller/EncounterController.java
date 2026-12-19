@@ -5,8 +5,6 @@ import com.suncare.clinic.modules.encounter.dto.EncounterStartResponse;
 import com.suncare.clinic.modules.encounter.dto.EncounterCompleteRequest;
 import com.suncare.clinic.modules.encounter.dto.EncounterCompleteResponse;
 import com.suncare.clinic.modules.encounter.dto.EncounterStartRequest;
-import com.suncare.clinic.modules.encounter.dto.EncounterNoShowRequest;
-import com.suncare.clinic.modules.encounter.dto.EncounterNoShowResponse;
 import jakarta.validation.Valid;
 import com.suncare.clinic.modules.encounter.service.EncounterService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -50,12 +48,6 @@ public class EncounterController {
             @AuthenticationPrincipal CurrentAccountResponse account, @PathVariable long encounterId,
             @Valid @RequestBody EncounterCompleteRequest request) {
         return service.complete(account, encounterId);
-    }
-
-    @PostMapping("/{encounterId}/no-show")
-    public EncounterNoShowResponse noShow(@AuthenticationPrincipal CurrentAccountResponse account,
-            @PathVariable long encounterId, @Valid @RequestBody EncounterNoShowRequest request) {
-        return service.noShow(account, encounterId, request.reason().strip());
     }
 
     @GetMapping

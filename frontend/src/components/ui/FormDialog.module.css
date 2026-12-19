@@ -1,0 +1,34 @@
+.backdrop {
+  animation: backdropEnter 280ms ease-out both;
+}
+
+.panel {
+  animation: panelEnter 280ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.closing { animation: backdropExit 220ms ease-in both; }
+.closing .panel { animation: panelExit 220ms ease-in both; pointer-events: none; }
+
+@keyframes backdropExit {
+  from { background-color: rgb(2 6 23 / .55); }
+  to { background-color: transparent; }
+}
+
+@keyframes panelExit {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(20px) scale(.97); }
+}
+
+@keyframes backdropEnter {
+  from { background-color: transparent; }
+  to { background-color: rgb(2 6 23 / .55); }
+}
+
+@keyframes panelEnter {
+  from { opacity: 0; transform: translateY(20px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop, .panel, .closing .panel { animation: none; }
+}

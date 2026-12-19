@@ -11,9 +11,11 @@ public class ClinicalOrderExpiryRepository {
 
     public List<Long> candidates() {
         return jdbc.query("""
-                SELECT TOP (100) id FROM dbo.ClinicalOrder
-                WHERE fully_paid_at IS NOT NULL AND started_at IS NULL AND expires_at<=SYSUTCDATETIME()
-                  AND status IN ('READY','QUEUED','ACCEPTED') ORDER BY expires_at,id
+                SELECT TOP (100) o.id FROM dbo.ClinicalOrder o
+                JOIN dbo.Encounter e ON e.id=o.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id
+                WHERE a.visit_mode='ONSITE' AND o.fully_paid_at IS NOT NULL
+                  AND o.started_at IS NULL AND o.expires_at<=SYSUTCDATETIME()
+                  AND o.status IN ('READY','QUEUED','ACCEPTED') ORDER BY o.expires_at,o.id
                 """,(rs,n)->rs.getLong(1));
     }
 
@@ -31,9 +33,11 @@ public class ClinicalOrderExpiryRepository {
     public String eligibleStatus(long orderId) {
         // Read the SQL clock after waiting for locks, including the exact expiry boundary.
         return jdbc.query("""
-                SELECT status FROM dbo.ClinicalOrder WHERE id=? AND fully_paid_at IS NOT NULL
-                  AND started_at IS NULL AND expires_at<=SYSUTCDATETIME()
-                  AND status IN ('READY','QUEUED','ACCEPTED')
+                SELECT o.status FROM dbo.ClinicalOrder o
+                JOIN dbo.Encounter e ON e.id=o.encounter_id JOIN dbo.Appointment a ON a.id=e.appointment_id
+                WHERE o.id=? AND a.visit_mode='ONSITE' AND o.fully_paid_at IS NOT NULL
+                  AND o.started_at IS NULL AND o.expires_at<=SYSUTCDATETIME()
+                  AND o.status IN ('READY','QUEUED','ACCEPTED')
                   AND NOT EXISTS (SELECT 1 FROM dbo.ResultVersion WHERE order_id=?)
                   AND NOT EXISTS (SELECT 1 FROM dbo.ClinicalQueueEntry WHERE order_id=? AND status IN ('STARTED','DONE'))
                 """,(rs,n)->rs.getString(1),orderId,orderId,orderId).stream().findFirst().orElse(null);
