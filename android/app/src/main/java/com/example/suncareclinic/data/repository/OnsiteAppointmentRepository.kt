@@ -3,6 +3,8 @@ package com.example.suncareclinic.data.repository
 import com.example.suncareclinic.data.api.ApiClient
 import com.example.suncareclinic.data.api.SuncareApi
 import com.example.suncareclinic.data.dto.ApiErrorDto
+import com.example.suncareclinic.data.dto.OnlineHoldRequestDto
+import com.example.suncareclinic.data.dto.OnlinePrevisitRequestDto
 import com.example.suncareclinic.data.dto.OnsiteAppointmentBookingRequestDto
 import com.example.suncareclinic.data.dto.OnsiteAppointmentBookingResponseDto
 import com.example.suncareclinic.data.dto.OnsiteAppointmentOptionsDto
@@ -10,11 +12,41 @@ import com.example.suncareclinic.data.dto.OnsiteAvailabilityDto
 import com.example.suncareclinic.data.local.TokenStorage
 import retrofit2.Response
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 class OnsiteAppointmentRepository(
     private val api: SuncareApi,
     private val tokenStorage: TokenStorage,
 ) {
+    suspend fun getOnlineSlots(specialtyId: Long, date: String, shiftId: Long) = onlineCall {
+        api.getOnlineSlots(specialtyId, date, shiftId)
+    }
+
+    suspend fun createOnlineHold(key: String, request: OnlineHoldRequestDto) = onlineCall {
+        api.createOnlineHold(key, request)
+    }
+
+    suspend fun getOnlineHold(code: String) = onlineCall { api.getOnlineHold(code) }
+    suspend fun createOnlineCheckout(code: String) = onlineCall { api.createOnlineCheckout(code) }
+    suspend fun reconcileOnlineHold(code: String) = onlineCall { api.reconcileOnlineHold(code) }
+    suspend fun getOnlineCancellation(id: Long) = onlineCall { api.getOnlineCancellation(id) }
+    suspend fun cancelOnlineAppointment(id: Long) = onlineCall { api.cancelOnlineAppointment(id) }
+    suspend fun getPrevisit(id: Long, isDoctor: Boolean) = onlineCall {
+        if (isDoctor) api.getDoctorPrevisit(id) else api.getPatientPrevisit(id)
+    }
+    suspend fun submitPrevisit(id: Long, request: OnlinePrevisitRequestDto) = onlineCall {
+        api.submitPatientPrevisit(id, request)
+    }
+
+    private suspend fun <T> onlineCall(request: suspend () -> Response<T>): ApiResult<T> = safeCall {
+        val response = request()
+        if (response.isSuccessful) {
+            response.body()?.let { ApiResult.Success(it) } ?: ApiResult.Error(message = "Phản hồi đặt lịch không hợp lệ.")
+        } else {
+            if (response.code() == 401) tokenStorage.clearToken()
+            parseError(response)
+        }
+    }
     suspend fun getOptions(): ApiResult<OnsiteAppointmentOptionsDto> = safeCall {
         val response = api.getOnsiteAppointmentOptions()
         if (response.isSuccessful) {
@@ -72,6 +104,8 @@ class OnsiteAppointmentRepository(
     private suspend fun <T> safeCall(block: suspend () -> ApiResult<T>): ApiResult<T> {
         return try {
             block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: IOException) {
             ApiResult.Error(
                 code = "NETWORK_ERROR",

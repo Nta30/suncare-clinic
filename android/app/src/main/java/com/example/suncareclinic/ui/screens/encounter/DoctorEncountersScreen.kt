@@ -37,7 +37,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,6 +85,8 @@ enum class EncounterDetailTab(val label: String) {
     VitalsNotes("Sinh hiệu & Ghi chú"),
     Diagnoses("Chẩn đoán"),
     Prescriptions("Đơn thuốc"),
+    ClinicalOrders("Chỉ định CLS"),
+    ClinicalResults("Kết quả CLS"),
     PreviousHistory("Lịch sử khám"),
     Invoices("Hóa đơn"),
 }
@@ -393,14 +395,16 @@ private fun EncounterDetailView(
             onSessionExpired = onSessionExpired,
         ),
     )
-    val clinicalState by clinicalViewModel.uiState.collectAsState()
+    val clinicalState by clinicalViewModel.uiState.collectAsStateWithLifecycle()
     val encounterStatus = state.detail?.encounter?.status
     val displayedClinicalState = if (encounterStatus == "COMPLETED" && clinicalState.clinical?.editable == true) {
         clinicalState.copy(clinical = clinicalState.clinical?.copy(editable = false))
     } else clinicalState
     val hasUnfinishedEdits = clinicalState.notesDraft.dirty || clinicalState.notesDraft.saving ||
         clinicalState.vitalForm != null || clinicalState.diagnosisForm != null ||
-        clinicalState.invoiceActionBusy != null || state.historyForm != null || state.allergyForm != null
+        clinicalState.invoiceActionBusy != null || clinicalState.orderPending != null ||
+        clinicalState.reviewPending != null || clinicalState.cancellationPending != null ||
+        state.historyForm != null || state.allergyForm != null
     val completionLocked = state.completionPhase != EncounterCompletionPhase.Idle
 
     LaunchedEffect(encounterStatus) {
@@ -421,7 +425,8 @@ private fun EncounterDetailView(
             EncounterDetailTab.VitalsNotes, EncounterDetailTab.Diagnoses -> clinicalViewModel.ensureClinicalLoaded()
             EncounterDetailTab.PreviousHistory -> clinicalViewModel.ensureHistoryLoaded()
             EncounterDetailTab.Invoices -> clinicalViewModel.ensureInvoicesLoaded()
-            EncounterDetailTab.History, EncounterDetailTab.Prescriptions -> Unit
+            EncounterDetailTab.ClinicalOrders -> clinicalViewModel.loadOrders()
+            EncounterDetailTab.History, EncounterDetailTab.Prescriptions, EncounterDetailTab.ClinicalResults -> Unit
         }
     }
 
@@ -513,10 +518,11 @@ private fun EncounterDetailView(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.brandText,
                             )
-                            if (enc.status.equals("PENDING", ignoreCase = true)) {
+                            if (enc.status in setOf("PENDING", "PLANNED", "WAITING_CLS")) {
                                 SuncareButton(
-                                    text = "Xác nhận có mặt & bắt đầu khám",
+                                    text = if (enc.status == "WAITING_CLS") "Tiếp tục khám" else "Xác nhận có mặt & bắt đầu khám",
                                     onClick = { showStartConfirm = true },
+                                    enabled = !hasUnfinishedEdits && !completionLocked && !state.detailLoading,
                                     loading = state.startBusy,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -581,6 +587,20 @@ private fun EncounterDetailView(
                             onOpenAddDiagnosis = clinicalViewModel::openAddDiagnosis,
                             onOpenEditDiagnosis = clinicalViewModel::openEditDiagnosis,
                         )
+                    }
+                } else if (activeTab == EncounterDetailTab.ClinicalOrders) {
+                    item {
+                        EncounterOrders(
+                            clinicalViewModel, clinicalState,
+                            writable = enc.status in setOf("IN_PROGRESS", "WAITING_CLS"),
+                            onSessionExpired = onSessionExpired,
+                        )
+                    }
+                } else if (activeTab == EncounterDetailTab.ClinicalResults) {
+                    item {
+                        EncounterResults(encounterId, doctorEncounterRepository, clinicalViewModel, clinicalState,
+                            writable = enc.status in setOf("IN_PROGRESS", "WAITING_CLS"),
+                            onSessionExpired = onSessionExpired)
                     }
                 } else if (activeTab == EncounterDetailTab.Prescriptions) {
                     encounterPrescriptions(clinicalState.prescriptions, clinicalViewModel::loadPrescriptions)
@@ -914,25 +934,27 @@ private fun EncounterDetailView(
     }
 
     if (showStartConfirm) {
+        val resuming = encounterStatus == "WAITING_CLS"
         AlertDialog(
             onDismissRequest = { if (!state.startBusy) showStartConfirm = false },
             title = {
                 Text(
-                    text = "Xác nhận bắt đầu lượt khám?",
+                    text = if (resuming) "Xác nhận tiếp tục lượt khám?" else "Xác nhận bắt đầu lượt khám?",
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.ink,
                 )
             },
             text = {
                 Text(
-                    text = "Hệ thống sẽ xác nhận bệnh nhân có mặt, chuyển lượt khám sang Đang khám và chốt một lần snapshot tiền sử bệnh & dị ứng đang hiệu lực.",
+                    text = if (resuming) "Xác nhận bệnh nhân đã quay lại. Thông tin tiền sử và dị ứng đã chốt được giữ nguyên."
+                    else "Hệ thống sẽ xác nhận bệnh nhân có mặt, chuyển lượt khám sang Đang khám và chốt tiền sử, dị ứng.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.muted,
                 )
             },
             confirmButton = {
                 SuncareButton(
-                    text = "Bắt đầu khám",
+                    text = if (resuming) "Tiếp tục khám" else "Bắt đầu khám",
                     onClick = {
                         showStartConfirm = false
                         onStartEncounter()

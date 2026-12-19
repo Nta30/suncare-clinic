@@ -1,8 +1,10 @@
 # Tiến độ triển khai Android — Suncare Clinic
 
-Cập nhật: 2026-11-27  
-Việc hiện tại: A13 — Hoàn tất lượt khám trên Android  
-Trạng thái: IN_PROGRESS — P23 đã sẵn sàng, đang kiểm tra tích hợp A13
+Cập nhật: 2026-12-16
+
+Việc hiện tại: A16 — Hiển thị QR MoMo khi giữ chỗ khám trực tuyến
+
+Trạng thái: IN_PROGRESS — Đã build QR Android, còn nghiệm thu MoMo Sandbox
 
 > **Phạm vi sổ tiến độ này**: Theo dõi tiến độ ứng dụng di động Android trong thư mục `android/` theo mã `Axx`.  
 > Mọi thay đổi Backend, Database (Flyway) và Web Frontend vẫn quản lý duy nhất tại `docs/implementation/PROGRESS.md` (mã `P00`–`P47`). Không ghi trùng trạng thái hoàn thành của API Backend sang file này.  
@@ -47,11 +49,72 @@ Trạng thái: IN_PROGRESS — P23 đã sẵn sàng, đang kiểm tra tích hợ
 | A11 | Màn hình Bác sĩ **Hóa đơn phí khám trực tiếp** (xem danh sách, tạo nháp, xác nhận phát hành với `Idempotency-Key` & `ROWVERSION`, xử lý 409/503 — khớp điểm dừng Web `P20.b`). | P20 | DONE | Đã nghiệm thu tạo hóa đơn nháp và phát hành `ISSUED` (`300.000 đ`) với `Idempotency-Key` & `version` trên `SuncareClinicMigrationTest` + unit test Gson + sửa layout mã hóa đơn dài; `:app:testDebugUnitTest :app:assembleDebug` PASS (0 lỗi, 0 cảnh báo). |
 | A03.UI | Làm mới các màn sau đăng nhập cho Bệnh nhân và Bác sĩ. | A03–A11 | DONE | Build debug, 4 unit test và kiểm tra trực quan hai vai trò trên emulator với API `migrationtest`. |
 | A12 | Bác sĩ xem đơn thuốc của lượt khám hiện tại, gồm đơn nháp và đơn đã phát hành. | P22, A09 | DONE | Build, 6 unit test, kiểm tra hiển thị ba trạng thái trên emulator và quyền đọc bằng API thật trên DB V23 riêng. |
-| A13 | Bác sĩ xác nhận hoàn tất lượt khám trực tiếp không cận lâm sàng và Android cập nhật trạng thái từ phản hồi API. | P23, A09–A12 | IN_PROGRESS | Đã nối API hoàn tất từ bản P23 mới lấy về, đang kiểm tra trên emulator và DB thử. |
+| A13 | Bác sĩ xác nhận hoàn tất lượt khám trực tiếp không cận lâm sàng và Android cập nhật trạng thái từ phản hồi API. | P23, A09–A12 | DONE | APK debug, 8 unit test, emulator với API thật và hồi quy hoàn tất/retry trên Backend mới, SQL Server V28. |
+| A14 | Bác sĩ xem, tạo, hủy chỉ định CLS và xem yêu cầu hoàn. | P24, P29 | IN_PROGRESS | Đã xem danh sách trên emulator, kiểm tra tạo và hủy qua integration test. Còn thử tạo, hủy và xem yêu cầu hoàn CLS trên Android. |
+| A15 | Bác sĩ xem kết quả phát hành, xem ảnh, đánh giá và tiếp tục khám. | P28, P40.a | DONE | Emulator xem kết quả và ảnh phát hành, gửi đánh giá, tiếp tục khám. Kiểm tra SQL ghi một đánh giá và một event tiếp tục khám, API từ chối bác sĩ ngoài phạm vi. |
+| A16 | Bệnh nhân tra slot, giữ chỗ, thanh toán/đối soát và xem hoàn tiền. | P31–P35 | IN_PROGRESS | Emulator từng kiểm tra tìm slot, giữ chỗ, tải lại sau IPN thử có chữ ký, hủy lịch và xem yêu cầu hoàn. Đã bổ sung QR trong app, còn quét và đối soát với MoMo Sandbox. |
+| A17 | Bệnh nhân gửi bảng khai trước khám, bác sĩ phụ trách xem bảng khai. | P36 | IN_PROGRESS | Bệnh nhân gửi bảng khai từ emulator, bác sĩ phụ trách đọc đúng qua API. Còn xác nhận màn hình bác sĩ trên emulator. |
+| A18 | Gọi video cho bệnh nhân và bác sĩ. | P37 | TODO | Còn tích hợp LiveKit Android, quyền thiết bị và nghiệm thu hai đầu gọi. |
+| A19 | Bệnh nhân đọc hồ sơ khám đã công bố, đơn thuốc và kết quả CLS trong phạm vi của mình. | P41 | BLOCKED | P41 hiện có API lịch sử cho bác sĩ. Cần API EMR dành cho bệnh nhân. |
 
 ---
 
 ## Nhật ký triển khai chi tiết (từ A00 đến hiện tại)
+
+### A16 — Lệnh khởi động Android local (2026-12-16)
+
+- Từ thư mục gốc, với Java 21 và emulator đã khởi động, chạy `.\android\Start-AndroidLocal.ps1 -AdbPath 'D:/Sdk/platform-tools/adb.exe' -JdbcAuthDirectory 'D:/TaiLieu/Nam4Ky1/Project_1/jdbc-auth/13.4.0'`. Thêm `-Offline` nếu Maven đã có đủ phụ thuộc trong bộ nhớ đệm. Với thiết bị khác, truyền `-DeviceSerial`.
+- Script khởi động profile `migrationtest` tại `127.0.0.1:8081`, tắt Flyway, bootstrap và các job CLS. Nếu đã có Suncare backend vượt qua hai kiểm tra health ở 8081, script dùng lại tiến trình đó. Chạy thành công cả khi khởi động mới và khi dùng lại, xác nhận JDBC trong log và trạng thái kết nối trên emulator. Log khởi động nằm ở `android/build/android-local-backend.out.log` và `android/build/android-local-backend.err.log`.
+
+### A16 — Kiểm tra kết nối Android với database hiện có (2026-12-16)
+
+- Khởi động Spring Boot profile `migrationtest` trên `127.0.0.1:8081` dùng `SuncareClinicMigrationTest` ở cổng SQL 1433. Tắt Flyway, bootstrap và hai job CLS tự động. `/actuator/health` trả `UP` và log Hikari xác nhận kết nối JDBC.
+- Cài APK debug trên `emulator-5554`, ánh xạ cổng Android 8080 sang cổng máy chủ 8081 bằng ADB reverse. Android mở thành công và hiển thị trạng thái đã kết nối. Chưa nghiệm thu luồng có đăng nhập hoặc ghi dữ liệu.
+
+### A16 — Kiểm tra SQL Server và chạy lại test Android (2026-12-16)
+
+- SQL Server cổng 1433 có `Suncare` (59 bảng người dùng) và `SuncareClinicMigrationTest` (63 bảng ngoài lịch sử Flyway), đều ONLINE. Không thấy `SuncareClinic` trên cổng 1433 hoặc 1434. Cấu hình backend mặc định vẫn trỏ tới tên đó.
+- `DBCC CHECKDB WITH PHYSICAL_ONLY` trên database thử ở cổng 1433 đạt. Lịch sử Flyway V24–V26 theo nhánh online cũ và thiếu `ServiceAnalyte.value_type`, `FileObject.binary_data`. Chỉ kiểm tra đọc metadata và tính toàn vẹn, chưa chạy migration hay nghiệm thu qua API và database.
+- `.\gradlew.bat :app:testDebugUnitTest :app:connectedDebugAndroidTest :app:assembleDebug --console=plain --rerun-tasks` chạy thành công. 14/14 unit test và 1/1 instrumentation test đạt trên `emulator-5554`. Ca instrumentation hiện kiểm tra package ID của ứng dụng.
+
+### A16 — Đồng bộ Android Studio và rà soát lint (2026-12-16)
+
+- Đồng bộ lại dự án Gradle trong Android Studio. Sau đồng bộ, 37 lỗi nhận diện thư viện trong `MainActivity.kt` đã biến mất.
+- Sửa cảnh báo tham số `Modifier` ở component Compose, bỏ nhãn Activity trùng và màu mẫu không dùng, chuyển thao tác lưu token sang `SharedPreferences.edit` của KTX.
+- `.\gradlew.bat :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` thành công. 14/14 unit test đạt. Lint còn 0 lỗi, 13 cảnh báo về phiên bản SDK và thư viện.
+
+### A16 — Tách trạng thái đặt lịch trực tuyến khỏi Compose (2026-12-16)
+
+- Áp dụng [khuyến nghị kiến trúc của Android Developers](https://developer.android.com/topic/architecture/recommendations). `OnlineBookingViewModel` nhận thao tác từ màn hình, gọi repository hiện có và cung cấp `StateFlow<OnlineBookingUiState>`. Các màn Compose đang dùng StateFlow thu thập bằng `collectAsStateWithLifecycle`.
+- `SavedStateHandle` lưu bộ lọc, mã giữ chỗ và tham số cùng khóa giữ chỗ chờ thử lại. Khi ViewModel được tạo lại, app đọc trạng thái giữ chỗ bằng API. Mã QR và liên kết thanh toán chỉ nằm trong bộ nhớ. Màn Compose dựng QR và mở liên kết.
+- Build debug và 14 unit test đạt. Ba ca mới kiểm tra hạn QR, ẩn QR khi đã xác nhận lịch và khóa bộ lọc khi chờ thử lại. Còn kiểm tra khôi phục tiến trình và thanh toán MoMo Sandbox trên thiết bị.
+
+### A16 — QR MoMo trong màn giữ chỗ (2026-12-16)
+
+- Màn đặt lịch nhận QR và hạn checkout từ API Spring Boot. Android mã hóa QR trên thiết bị bằng ZXing, có nút mở liên kết thanh toán HTTPS nếu API cung cấp. Mã được ẩn khi qua hạn checkout, qua hạn giữ chỗ hoặc trạng thái giữ chỗ thay đổi. Việc xác nhận lịch vẫn dựa vào trạng thái API.
+- Chạy `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain` trong `android/`: build thành công, 11 unit test đạt. ADB không thấy thiết bị và không có API thử lắng nghe cổng 8081 tại thời điểm kiểm tra. Chưa quét QR hoặc đối soát trên MoMo Sandbox.
+
+### A14–A17 — Nghiệm thu API thật trên DB thử (2026-12-03)
+
+- Chạy Spring Boot cổng 8081, SQL Server trên DB riêng `SuncareClinicAndroidA14Test` với Flyway V28 và dữ liệu giả. Ca tích hợp dùng API và transaction thật. Lượt đầu một số lớp chạy trước khi schema được khởi tạo, rồi chạy lại sau khi Flyway áp dụng đủ migration.
+- Luồng CLS tạo chỉ định, thu và phát hành kết quả bằng ca tích hợp. Bác sĩ trên emulator xem danh sách, kết quả và ảnh PNG, đánh giá phiên bản hiện hành, sau đó chuyển từ `WAITING_CLS` về `IN_PROGRESS`. SQL xác nhận đúng một đánh giá và một event tiếp tục khám. Bác sĩ ngoài phạm vi nhận HTTP 404.
+- Bệnh nhân trên emulator tìm slot, giữ chỗ, tải lại lịch xác nhận sau IPN thử có chữ ký, gửi bảng khai, hủy lịch và xem yêu cầu hoàn `REQUESTED`. Ca tích hợp xác nhận lịch `CANCELLED`, đúng một yêu cầu hoàn và API bác sĩ phụ trách đọc được bảng khai đã gửi.
+- Sửa lỗi chia cho 0 khi giải mã ảnh CLS và lỗi ẩn nút hủy khi thời gian API có offset. Build lại APK, 11 unit test đạt. Tám lượt integration test đạt qua ba đợt chạy, gồm luồng emulator CLS và luồng emulator trực tuyến. Ảnh và báo cáo thử nằm trong `app/build/`.
+- Đã dọn DB riêng và trả ánh xạ adb về cổng 8080. Việc tiếp theo là thử tạo/hủy chỉ định và xem yêu cầu hoàn CLS trực tiếp trên Android để chốt A14.
+
+### A14–A17 — Đồng bộ các luồng của Bệnh nhân và Bác sĩ (2026-12-03)
+
+- Bác sĩ có tab chỉ định và kết quả CLS. Các thao tác tạo/hủy chỉ định và đánh giá kết quả giữ nguyên khóa cùng nội dung khi thử lại một yêu cầu chưa xác minh. Khi hủy, Android gửi phiên bản và lý do. Ảnh kết quả được đọc qua endpoint kiểm tra quyền, giới hạn 5 MiB và hiển thị trong app.
+- Bệnh nhân có nhánh tra slot và giữ chỗ trực tuyến. Android chỉ hiển thị đã xác nhận khi API trả lịch hẹn, có tải lại và đối soát theo mã giữ chỗ. Chi tiết lịch online hỗ trợ hủy, xem yêu cầu hoàn và bảng khai. Bác sĩ xem bảng khai từ chi tiết lịch thuộc mình.
+- Điều phối LAB và xử lý chi hoàn vẫn thuộc phạm vi Web theo quy tắc Android. Android còn gọi video, QR trong app và nghiệm thu luồng mới. ADB chưa thấy thiết bị và backend thử 8081 chưa chạy tại thời điểm kiểm tra.
+- Chạy `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --offline --console=plain` trong `android/`: build thành công, 11 unit test đạt. Ba ca mới kiểm tra JSON tự phân đúng giờ, giữ chỗ hết hạn có hoàn tiền mà chưa có lịch hẹn, giá trị CLS BigDecimal và phiên bản đánh giá. `git diff --check` đạt.
+
+### A13 — Chốt nghiệm thu sau khi cập nhật Web/Backend (2026-12-03)
+
+- Web đã hoàn thành P23–P30. P31–P36 còn nghiệm thu MoMo Sandbox và P37.e còn nghiệm thu AT44 qua Suncare. Giữ phạm vi Android theo vai trò Bệnh nhân/Bác sĩ.
+- A13 có hộp xác nhận, chặn nội dung chưa lưu, hiển thị lý do Backend từ chối, khóa và cho thử lại nếu chưa xác minh được phản hồi. Khi thành công, chi tiết chuyển chỉ đọc và app yêu cầu tải lại danh sách.
+- Lượt tích hợp trước chạy `:app:testDebugUnitTest :app:assembleDebug`, đạt 8 unit test. Emulator với API thật trên DB thử đã kiểm thiếu FINAL, còn nợ, còn đơn nháp, hoàn tất không đơn, mất phản hồi rồi thử lại và hồ sơ chỉ đọc. Kiểm quyền bác sĩ khác qua API. SQL xác nhận Encounter/Appointment cùng COMPLETED và mỗi event hoàn tất chỉ ghi một lần. Script chưa xác nhận riêng được badge ở thẻ danh sách.
+- Lượt 03/12 đối chiếu hợp đồng trên `74d8b49` và chạy `OnsiteAppointmentBookingIT#completionWithoutPrescriptionIsAtomicAndRetryDoesNotDuplicateEvents`, đạt 1/1 trên DB A13 riêng V28. Phần kiểm emulator ở trên thuộc lượt tích hợp trước. Backend local cổng 8080 không lắng nghe lúc kiểm tra hôm nay.
 
 ### A13 — Tích hợp API hoàn tất lượt khám sau khi lấy P23 (2026-11-27)
 
@@ -263,7 +326,7 @@ Trạng thái: IN_PROGRESS — P23 đã sẵn sàng, đang kiểm tra tích hợ
 
 ## Bàn giao phiên sau
 
-- **Trạng thái Android**: `A00`–`A12` đã đạt `DONE`. Bác sĩ có thể xem đơn thuốc của lượt khám hiện tại qua `P22`.
-- **Việc tiếp theo trên Android**: `A13` — Nối API `P23` khi hợp đồng hoàn tất lượt khám sẵn sàng. Kiểm tra quyền, điều kiện chẩn đoán, khoản phải thu và đơn nháp theo phản hồi Backend.
+- **Trạng thái Android**: `A00`–`A13` đã đạt `DONE`.
+- **Việc tiếp theo trên Android**: Nghiệm thu A14–A17 trên emulator và API thật với DB thử cách ly, ưu tiên luồng chỉ định → kết quả → đánh giá → tiếp tục khám trước khi nối LiveKit.
 - **Đọc trước**: `docs/implementation/PROGRESS.md` (khi làm Backend/Web) hoặc `android/ANDROID_PROGRESS.md` (khi làm tiếp Android).
 - **Lưu ý kết nối**: Khi mở Emulator mới, chạy lại `D:\Sdk\platform-tools\adb.exe reverse tcp:8080 tcp:8080`.

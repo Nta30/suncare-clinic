@@ -1,5 +1,12 @@
 package com.example.suncareclinic.ui.screens.encounter
 
+import com.example.suncareclinic.data.dto.ClinicalOrderDto
+import com.example.suncareclinic.data.dto.CancelClinicalOrderDto
+import com.example.suncareclinic.data.dto.ClinicalCancellationDto
+import com.example.suncareclinic.data.dto.ClinicalOrderOptionDto
+import com.example.suncareclinic.data.dto.CreateClinicalOrderDto
+import com.example.suncareclinic.data.dto.ReviewClinicalResultDto
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -83,7 +90,22 @@ data class DiagnosisFormState(
     val icdShowResults: Boolean = false,
 )
 
+data class PendingClinicalOrder(val key: String, val request: CreateClinicalOrderDto)
+data class PendingClinicalReview(val id: Long, val key: String, val request: ReviewClinicalResultDto)
+data class PendingClinicalCancellation(val id: Long, val key: String, val request: CancelClinicalOrderDto)
+
 data class EncounterClinicalUiState(
+    val orders: ApiResult<List<ClinicalOrderDto>>? = null,
+    val orderOptions: ApiResult<List<ClinicalOrderOptionDto>>? = null,
+    val orderPending: PendingClinicalOrder? = null,
+    val orderSaving: Boolean = false,
+    val orderCreated: Boolean = false,
+    val orderError: String? = null,
+    val cancellationPending: PendingClinicalCancellation? = null,
+    val reviewPending: PendingClinicalReview? = null,
+    val reviewSaving: Boolean = false,
+    val reviewRevision: Int = 0,
+    val reviewError: String? = null,
     val clinicalLoaded: Boolean = false,
     val clinicalLoading: Boolean = false,
     val clinical: EncounterClinicalResponseDto? = null,
@@ -129,6 +151,37 @@ class EncounterClinicalViewModel(
     private val repository: DoctorEncounterRepository,
     private val onSessionExpired: () -> Unit,
 ) : ViewModel() {
+    suspend fun readOrderCancellation(id: Long): ApiResult<ClinicalCancellationDto> {
+        return repository.getClinicalCancellation(encounterId, id)
+    }
+
+    fun cancelOrder(id: Long, request: CancelClinicalOrderDto) {
+        if (_uiState.value.cancellationPending != null || _uiState.value.orderSaving) return
+        _uiState.update { it.copy(cancellationPending = PendingClinicalCancellation(id, UUID.randomUUID().toString(), request)) }
+        retryCancellation()
+    }
+
+    fun retryCancellation() {
+        val pending = _uiState.value.cancellationPending ?: return
+        if (_uiState.value.orderSaving) return
+        _uiState.update { it.copy(orderSaving = true, orderCreated = false, orderError = null) }
+        viewModelScope.launch {
+            when (val result = repository.cancelClinicalOrder(encounterId, pending.id, pending.key, pending.request)) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(cancellationPending = null, orderSaving = false) }
+                    loadOrders()
+                    loadInvoices()
+                }
+                is ApiResult.Error -> {
+                    val rejected = result.status in setOf(400, 401, 403, 404, 409, 422)
+                    _uiState.update { it.copy(orderSaving = false, orderError = result.message,
+                        cancellationPending = if (rejected) null else pending) }
+                    if (result.status == 401) onSessionExpired()
+                }
+            }
+        }
+    }
+
 
     private val _uiState = MutableStateFlow(EncounterClinicalUiState())
     val uiState: StateFlow<EncounterClinicalUiState> = _uiState.asStateFlow()
@@ -705,6 +758,89 @@ class EncounterClinicalViewModel(
                 previousDetail = null,
                 previousDetailError = null,
             )
+        }
+    }
+
+    private var ordersJob: Job? = null
+    private var orderSearchJob: Job? = null
+
+    fun loadOrders() {
+        ordersJob?.cancel()
+        ordersJob = viewModelScope.launch {
+            _uiState.update { it.copy(orders = null) }
+            val result = repository.getClinicalOrders(encounterId)
+            ensureActive()
+            if (result is ApiResult.Error && result.status == 401) onSessionExpired()
+            _uiState.update { it.copy(orders = result) }
+        }
+    }
+
+    fun searchOrderOptions(search: String) {
+        orderSearchJob?.cancel()
+        orderSearchJob = viewModelScope.launch {
+            _uiState.update { it.copy(orderOptions = null, orderCreated = false) }
+            val result = repository.getClinicalOrderOptions(encounterId, search.trim())
+            ensureActive()
+            if (result is ApiResult.Error && result.status == 401) onSessionExpired()
+            _uiState.update { it.copy(orderOptions = result) }
+        }
+    }
+
+    fun createOrder(request: CreateClinicalOrderDto) {
+        if (_uiState.value.orderPending != null || _uiState.value.cancellationPending != null) return
+        _uiState.update { it.copy(orderPending = PendingClinicalOrder(UUID.randomUUID().toString(), request)) }
+        retryOrder()
+    }
+
+    fun retryOrder() {
+        val state = _uiState.value
+        val pending = state.orderPending ?: return
+        if (state.orderSaving) return
+        _uiState.update { it.copy(orderSaving = true, orderCreated = false, orderError = null) }
+        viewModelScope.launch {
+            when (val result = repository.createClinicalOrder(encounterId, pending.key, pending.request)) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(orderPending = null, orderSaving = false, orderCreated = true) }
+                    loadOrders()
+                    loadInvoices()
+                }
+                is ApiResult.Error -> {
+                    val rejected = result.status in setOf(400, 401, 403, 404, 409, 422)
+                    _uiState.update {
+                        it.copy(orderSaving = false, orderPending = if (rejected) null else pending, orderError = result.message)
+                    }
+                    if (result.status == 401) onSessionExpired()
+                }
+            }
+        }
+    }
+
+    fun submitReview(id: Long, request: ReviewClinicalResultDto) {
+        if (_uiState.value.reviewPending != null) return
+        _uiState.update { it.copy(reviewPending = PendingClinicalReview(id, UUID.randomUUID().toString(), request)) }
+        retryReview()
+    }
+
+    fun retryReview() {
+        val current = _uiState.value
+        val pending = current.reviewPending ?: return
+        if (current.reviewSaving) return
+        _uiState.update { it.copy(reviewSaving = true, reviewError = null) }
+        viewModelScope.launch {
+            when (val result = repository.reviewClinicalResult(encounterId, pending.id, pending.key, pending.request)) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(reviewPending = null, reviewSaving = false, reviewRevision = it.reviewRevision + 1)
+                }
+                is ApiResult.Error -> {
+                    val rejected = result.status in setOf(400, 401, 403, 404, 409, 422)
+                    _uiState.update {
+                        it.copy(reviewSaving = false, reviewPending = if (rejected) null else pending,
+                            reviewError = result.message,
+                            reviewRevision = if (result.status == 409) it.reviewRevision + 1 else it.reviewRevision)
+                    }
+                    if (result.status == 401) onSessionExpired()
+                }
+            }
         }
     }
 

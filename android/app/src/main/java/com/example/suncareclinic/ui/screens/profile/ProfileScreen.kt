@@ -161,7 +161,7 @@ fun ProfileScreen(
             if (isPatient) {
                 item {
                     SuncareCard {
-                        SuncareSectionHeading("Thông tin bệnh nhân", "Giấy tờ và liên hệ khẩn cấp")
+                        SuncareSectionHeading("Thông tin bệnh nhân", description = "Giấy tờ và liên hệ khẩn cấp")
                         Spacer(modifier = Modifier.height(12.dp))
                         InfoRow("Số giấy tờ tùy thân", profile.identityNumber)
                         InfoDivider()
@@ -173,7 +173,7 @@ fun ProfileScreen(
             } else {
                 item {
                     SuncareCard {
-                        SuncareSectionHeading("Thông tin chuyên môn", "Do quản trị viên quản lý")
+                        SuncareSectionHeading("Thông tin chuyên môn", description = "Do quản trị viên quản lý")
                         Spacer(modifier = Modifier.height(12.dp))
                         InfoRow("Số giấy phép hành nghề", profile.professionalLicense)
                         InfoDivider()

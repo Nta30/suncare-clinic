@@ -35,7 +35,7 @@ internal fun LazyListScope.encounterPrescriptions(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SuncareSectionHeading("Đơn thuốc", "Chỉ xem · Lượt khám hiện tại", modifier = Modifier.weight(1f))
+            SuncareSectionHeading("Đơn thuốc", description = "Chỉ xem · Lượt khám hiện tại", modifier = Modifier.weight(1f))
             if (result is ApiResult.Success) {
                 TextButton(onClick = onReload) {
                     Text("Làm mới", color = SuncareTheme.colors.brandText)
@@ -45,7 +45,7 @@ internal fun LazyListScope.encounterPrescriptions(
     }
 
     when (result) {
-        null -> item { SuncareLoadingView("Đang tải đơn thuốc…") }
+        null -> item { SuncareLoadingView(message = "Đang tải đơn thuốc…") }
         is ApiResult.Error -> item {
             val inaccessible = result.status == 403 || result.status == 404
             SuncareErrorView(
@@ -103,7 +103,7 @@ private fun PrescriptionDrugCard(drug: PrescriptionItemDto) {
     val details = listOfNotNull(drug.strength?.ifBlank { null }, drug.dosageForm?.ifBlank { null })
     SuncareCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SuncareSectionHeading(drug.drugName, details.joinToString(" · "))
+            SuncareSectionHeading(drug.drugName, description = details.joinToString(" · "))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrescriptionFact("Liều dùng", drug.displayDose(), Modifier.weight(1f))
                 PrescriptionFact("Số lượng cấp phát", drug.displayQuantity(), Modifier.weight(1f))

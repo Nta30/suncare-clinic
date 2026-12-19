@@ -261,12 +261,15 @@ class DoctorEncountersViewModel(
 
     fun startSelectedEncounter() {
         val encounterId = _uiState.value.selectedEncounterId ?: return
-        if (_uiState.value.startBusy) return
+        if (_uiState.value.startBusy || _uiState.value.completionPhase != EncounterCompletionPhase.Idle) return
+        val resuming = _uiState.value.detail?.encounter?.status == "WAITING_CLS"
         viewModelScope.launch {
             _uiState.update { it.copy(startBusy = true, actionError = null, actionBanner = null) }
             when (val result = repository.startEncounter(encounterId)) {
                 is ApiResult.Success -> {
-                    val msg = if (result.data.replayed) {
+                    val msg = if (resuming) {
+                        "Đã tiếp tục lượt khám và giữ nguyên tiền sử, dị ứng đã chốt."
+                    } else if (result.data.replayed) {
                         "Lượt khám đã được bắt đầu trước đó và giữ nguyên snapshot ban đầu."
                     } else {
                         "Đã xác nhận có mặt, bắt đầu lượt khám và chốt snapshot tiền sử/dị ứng."

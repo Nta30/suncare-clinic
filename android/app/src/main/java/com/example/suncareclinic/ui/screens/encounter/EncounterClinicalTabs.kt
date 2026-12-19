@@ -295,7 +295,7 @@ fun DiagnosesSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SuncareSectionHeading("Chẩn đoán", "${diagnoses.size} mục", modifier = Modifier.weight(1f))
+                        SuncareSectionHeading("Chẩn đoán", description = "${diagnoses.size} mục", modifier = Modifier.weight(1f))
                         if (editable) {
                             TextButton(onClick = onOpenAddDiagnosis) {
                                 Text("+ Thêm chẩn đoán", color = colors.brandText)
@@ -400,7 +400,7 @@ fun PreviousEncountersSection(
     val colors = SuncareTheme.colors
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SuncareSectionHeading("Lịch sử khám", "Các lượt khám đã hoàn tất, ở chế độ chỉ đọc.")
+        SuncareSectionHeading("Lịch sử khám", description = "Các lượt khám đã hoàn tất, ở chế độ chỉ đọc.")
         when {
             state.historyLoading && state.previousItems.isEmpty() -> {
                 SuncareLoadingView(message = "Đang tải lịch sử khám đã hoàn tất...")
@@ -1002,7 +1002,7 @@ fun EncounterInvoicesSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SuncareSectionHeading("Hóa đơn phí khám", "Khám trực tiếp", modifier = Modifier.weight(1f))
+                SuncareSectionHeading("Hóa đơn phí khám", description = "Khám trực tiếp", modifier = Modifier.weight(1f))
                 TextButton(onClick = onReload, enabled = !busy && !state.invoicesLoading) {
                     Text(
                         text = if (state.invoicesLoading) "Đang tải..." else "Tải lại",
@@ -1285,7 +1285,7 @@ private fun invoiceStatusBadge(status: String?): Pair<String, BadgeTone> =
         else -> (status ?: "Không rõ") to BadgeTone.Neutral
     }
 
-private fun formatClinVnd(raw: String?): String {
+internal fun formatClinVnd(raw: String?): String {
     if (raw.isNullOrBlank()) return "0 đ"
     return runCatching {
         val amount = BigDecimal(raw.trim())

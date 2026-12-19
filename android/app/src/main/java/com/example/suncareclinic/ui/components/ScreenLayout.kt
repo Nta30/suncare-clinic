@@ -91,7 +91,7 @@ fun SuncareScreenHeader(
                     SuncareIconTile(icon)
                     action?.invoke()
                 }
-                SuncareSectionHeading(title, description, prominent = true)
+                SuncareSectionHeading(title, description = description, prominent = true)
             }
         }
     }
@@ -100,8 +100,8 @@ fun SuncareScreenHeader(
 @Composable
 fun SuncareSectionHeading(
     title: String,
-    description: String? = null,
     modifier: Modifier = Modifier,
+    description: String? = null,
     prominent: Boolean = false,
 ) {
     val colors = SuncareTheme.colors

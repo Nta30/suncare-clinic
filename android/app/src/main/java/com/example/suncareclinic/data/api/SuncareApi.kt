@@ -1,5 +1,28 @@
 package com.example.suncareclinic.data.api
 
+import okhttp3.ResponseBody
+import retrofit2.http.Streaming
+
+import com.example.suncareclinic.data.dto.OnlineSlotDto
+import com.example.suncareclinic.data.dto.OnlineHoldRequestDto
+import com.example.suncareclinic.data.dto.OnlineHoldDto
+import com.example.suncareclinic.data.dto.OnlineCheckoutDto
+import com.example.suncareclinic.data.dto.OnlineBookingStatusDto
+import com.example.suncareclinic.data.dto.OnlineCancellationDto
+import com.example.suncareclinic.data.dto.OnlinePrevisitDto
+import com.example.suncareclinic.data.dto.OnlinePrevisitRequestDto
+
+import com.example.suncareclinic.data.dto.ClinicalOrderDto
+import com.example.suncareclinic.data.dto.ClinicalOrderOptionDto
+import com.example.suncareclinic.data.dto.ClinicalOrderCreatedDto
+import com.example.suncareclinic.data.dto.CreateClinicalOrderDto
+import com.example.suncareclinic.data.dto.ClinicalResultSummaryDto
+import com.example.suncareclinic.data.dto.ClinicalResultDetailDto
+import com.example.suncareclinic.data.dto.ClinicalResultReviewDto
+import com.example.suncareclinic.data.dto.ReviewClinicalResultDto
+import com.example.suncareclinic.data.dto.ClinicalCancellationDto
+import com.example.suncareclinic.data.dto.CancelClinicalOrderDto
+
 import com.example.suncareclinic.data.dto.AppointmentScheduleDetailDto
 import com.example.suncareclinic.data.dto.AppointmentScheduleListItemDto
 import com.example.suncareclinic.data.dto.CurrentAccountDto
@@ -69,6 +92,37 @@ interface SuncareApi {
     suspend fun updatePersonalProfile(
         @Body request: PersonalProfileRequestDto,
     ): Response<PersonalProfileResponseDto>
+
+    @GET("api/patient/appointments/{id}/cancel")
+    suspend fun getOnlineCancellation(@Path("id") id: Long): Response<OnlineCancellationDto>
+
+    @POST("api/patient/appointments/{id}/cancel")
+    suspend fun cancelOnlineAppointment(@Path("id") id: Long): Response<OnlineCancellationDto>
+
+    @GET("api/patient/appointments/{id}/previsit")
+    suspend fun getPatientPrevisit(@Path("id") id: Long): Response<OnlinePrevisitDto>
+
+    @POST("api/patient/appointments/{id}/previsit")
+    suspend fun submitPatientPrevisit(@Path("id") id: Long, @Body request: OnlinePrevisitRequestDto): Response<OnlinePrevisitDto>
+
+    @GET("api/doctor/appointments/{id}/previsit")
+    suspend fun getDoctorPrevisit(@Path("id") id: Long): Response<OnlinePrevisitDto>
+
+    @GET("api/appointments/online/slots")
+    suspend fun getOnlineSlots(@Query("specialtyId") specialtyId: Long, @Query("date") date: String,
+        @Query("shiftId") shiftId: Long): Response<List<OnlineSlotDto>>
+
+    @POST("api/appointments/online/holds")
+    suspend fun createOnlineHold(@Header("Idempotency-Key") key: String, @Body request: OnlineHoldRequestDto): Response<OnlineHoldDto>
+
+    @GET("api/appointments/online/holds/{code}")
+    suspend fun getOnlineHold(@Path("code") code: String): Response<OnlineBookingStatusDto>
+
+    @POST("api/appointments/online/holds/{code}/momo-checkout")
+    suspend fun createOnlineCheckout(@Path("code") code: String): Response<OnlineCheckoutDto>
+
+    @POST("api/appointments/online/holds/{code}/momo-reconciliation")
+    suspend fun reconcileOnlineHold(@Path("code") code: String): Response<OnlineBookingStatusDto>
 
     @GET("api/appointments/onsite/options")
     suspend fun getOnsiteAppointmentOptions(): Response<OnsiteAppointmentOptionsDto>
@@ -223,6 +277,52 @@ interface SuncareApi {
         @Path("contextId") contextId: Long,
         @Path("previousId") previousId: Long,
     ): Response<PreviousEncounterDetailDto>
+
+    @GET("api/doctor/encounters/{encounterId}/clinical-results")
+    suspend fun getClinicalResults(@Path("encounterId") id: Long): Response<List<ClinicalResultSummaryDto>>
+
+    @GET("api/doctor/encounters/{encounterId}/clinical-results/{resultId}")
+    suspend fun getClinicalResult(
+        @Path("encounterId") id: Long, @Path("resultId") resultId: Long,
+    ): Response<ClinicalResultDetailDto>
+
+    @Streaming
+    @GET("api/doctor/encounters/{encounterId}/clinical-results/{resultId}/attachments/{fileId}/content")
+    suspend fun getClinicalAttachment(
+        @Path("encounterId") id: Long, @Path("resultId") resultId: Long, @Path("fileId") fileId: Long,
+    ): Response<ResponseBody>
+
+    @POST("api/doctor/encounters/{encounterId}/clinical-results/{resultId}/review")
+    suspend fun reviewClinicalResult(
+        @Path("encounterId") id: Long, @Path("resultId") resultId: Long,
+        @Header("Idempotency-Key") key: String, @Body request: ReviewClinicalResultDto,
+    ): Response<ClinicalResultReviewDto>
+
+    @GET("api/doctor/encounters/{encounterId}/clinical-orders")
+    suspend fun getClinicalOrders(@Path("encounterId") id: Long): Response<List<ClinicalOrderDto>>
+
+    @GET("api/doctor/encounters/{encounterId}/clinical-orders/{orderId}/cancellation")
+    suspend fun getClinicalCancellation(
+        @Path("encounterId") id: Long, @Path("orderId") orderId: Long,
+    ): Response<ClinicalCancellationDto>
+
+    @POST("api/doctor/encounters/{encounterId}/clinical-orders/{orderId}/cancel")
+    suspend fun cancelClinicalOrder(
+        @Path("encounterId") id: Long, @Path("orderId") orderId: Long,
+        @Header("Idempotency-Key") key: String, @Body request: CancelClinicalOrderDto,
+    ): Response<ClinicalCancellationDto>
+
+    @GET("api/doctor/encounters/{encounterId}/clinical-orders/options")
+    suspend fun getClinicalOrderOptions(
+        @Path("encounterId") id: Long, @Query("search") search: String,
+    ): Response<List<ClinicalOrderOptionDto>>
+
+    @POST("api/doctor/encounters/{encounterId}/clinical-orders")
+    suspend fun createClinicalOrder(
+        @Path("encounterId") id: Long,
+        @Header("Idempotency-Key") key: String,
+        @Body request: CreateClinicalOrderDto,
+    ): Response<ClinicalOrderCreatedDto>
 
     @GET("api/doctor/encounters/{encounterId}/prescriptions")
     suspend fun getEncounterPrescriptions(

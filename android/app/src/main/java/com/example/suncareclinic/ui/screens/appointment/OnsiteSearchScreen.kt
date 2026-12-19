@@ -91,6 +91,7 @@ fun OnsiteSearchScreen(
     onSymptomsChange: (String) -> Unit,
     onConfirmBooking: () -> Unit,
     onStartNewSearch: () -> Unit,
+    onOpenOnline: () -> Unit,
 ) {
     val colors = SuncareTheme.colors
     var showDateRangeSheet by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +123,7 @@ fun OnsiteSearchScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 StatusBadge(label = "Khám trực tiếp", tone = BadgeTone.Warning)
-                StatusBadge(label = "Khám trực tuyến · Sắp mở", tone = BadgeTone.Neutral)
+                TextButton(onClick = onOpenOnline, enabled = !state.isBookingBusy) { Text("Khám trực tuyến") }
             }
         }
 

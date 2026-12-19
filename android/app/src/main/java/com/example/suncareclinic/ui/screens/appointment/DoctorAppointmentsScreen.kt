@@ -1,5 +1,7 @@
 package com.example.suncareclinic.ui.screens.appointment
 
+import com.example.suncareclinic.data.repository.OnsiteAppointmentRepository
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +88,8 @@ fun DoctorAppointmentsScreen(
     onOpenAppointmentDetail: (Long) -> Unit,
     onRetryAppointmentDetail: () -> Unit,
     onCloseAppointmentDetail: () -> Unit,
+    onlineRepository: OnsiteAppointmentRepository,
+    onSessionExpired: () -> Unit,
     onSelectTimetableRange: (DoctorTimetableRange) -> Unit,
     onToggleShiftSlots: (Long) -> Unit,
     onRetryShiftSlots: (Long) -> Unit,
@@ -376,6 +380,9 @@ fun DoctorAppointmentsScreen(
                 error = state.detailError,
                 onRetry = onRetryAppointmentDetail,
                 onClose = onCloseAppointmentDetail,
+                onlineActions = { detail ->
+                    OnlineAppointmentActions(detail, onlineRepository, doctor = true, onSessionExpired = onSessionExpired)
+                },
             )
         }
     }
@@ -452,7 +459,7 @@ private fun DoctorWorkShiftCard(
             shift.shiftName?.ifBlank { null },
             shift.shiftCode?.ifBlank { null }?.let { "($it)" },
         ).joinToString(" ").ifBlank { "Ca làm việc" }
-        SuncareSectionHeading(shiftLabel, formatDoctorTimeOnlyRange(shift.startsAt, shift.endsAt))
+        SuncareSectionHeading(shiftLabel, description = formatDoctorTimeOnlyRange(shift.startsAt, shift.endsAt))
 
         Spacer(modifier = Modifier.height(4.dp))
 
@@ -573,6 +580,7 @@ private fun DoctorAppointmentDetailSheet(
     error: String?,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    onlineActions: @Composable (AppointmentScheduleDetailDto) -> Unit,
 ) {
     val colors = SuncareTheme.colors
 
@@ -600,6 +608,7 @@ private fun DoctorAppointmentDetailSheet(
             }
 
             detail != null -> {
+                onlineActions(detail)
                 val apptStatus = doctorAppointmentStatusBadge(detail.appointmentStatus)
                 val encStatus = detail.encounterStatus?.let { doctorEncounterStatusBadge(it) }
 

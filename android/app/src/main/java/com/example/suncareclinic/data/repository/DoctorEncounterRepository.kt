@@ -1,5 +1,12 @@
 package com.example.suncareclinic.data.repository
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+import com.example.suncareclinic.data.dto.CreateClinicalOrderDto
+import com.example.suncareclinic.data.dto.ReviewClinicalResultDto
+import com.example.suncareclinic.data.dto.CancelClinicalOrderDto
+
 import com.example.suncareclinic.data.api.ApiClient
 import com.example.suncareclinic.data.api.SuncareApi
 import com.example.suncareclinic.data.dto.ApiErrorDto
@@ -160,6 +167,56 @@ class DoctorEncounterRepository(
     ): ApiResult<PreviousEncounterDetailDto> = safeCall {
         val response = api.getPreviousEncounterDetail(contextId = contextId, previousId = previousId)
         handleResponse(response, "Máy chủ trả về chi tiết lượt khám cũ không hợp lệ.")
+    }
+
+    suspend fun getClinicalResults(id: Long) = safeCall {
+        handleResponse(api.getClinicalResults(id), "Không đọc được danh sách kết quả CLS.")
+    }
+
+    suspend fun getClinicalResult(id: Long, resultId: Long) = safeCall {
+        handleResponse(api.getClinicalResult(id, resultId), "Không đọc được kết quả CLS.")
+    }
+
+    suspend fun getClinicalAttachment(id: Long, resultId: Long, fileId: Long): ApiResult<ByteArray> = safeCall {
+        when (val result = handleResponse(api.getClinicalAttachment(id, resultId, fileId), "Không tải được ảnh.")) {
+            is ApiResult.Error -> result
+            is ApiResult.Success -> withContext(Dispatchers.IO) {
+                result.data.use { body ->
+                    val type = body.contentType()
+                    if (type?.type != "image" || type.subtype !in setOf("jpeg", "png")) {
+                        return@withContext ApiResult.Error(message = "Định dạng ảnh không hợp lệ.")
+                    }
+                    val limit = 5L * 1024 * 1024
+                    val source = body.source()
+                    if (source.request(limit + 1)) ApiResult.Error(message = "Ảnh vượt quá giới hạn.")
+                    else ApiResult.Success(source.readByteArray())
+                }
+            }
+        }
+    }
+
+    suspend fun reviewClinicalResult(id: Long, resultId: Long, key: String, request: ReviewClinicalResultDto) = safeCall {
+        handleResponse(api.reviewClinicalResult(id, resultId, key, request), "Chưa xác minh được đánh giá kết quả CLS.")
+    }
+
+    suspend fun getClinicalOrders(id: Long) = safeCall {
+        handleResponse(api.getClinicalOrders(id), "Không đọc được danh sách chỉ định.")
+    }
+
+    suspend fun getClinicalCancellation(id: Long, orderId: Long) = safeCall {
+        handleResponse(api.getClinicalCancellation(id, orderId), "Không đọc được thông tin hủy chỉ định.")
+    }
+
+    suspend fun cancelClinicalOrder(id: Long, orderId: Long, key: String, request: CancelClinicalOrderDto) = safeCall {
+        handleResponse(api.cancelClinicalOrder(id, orderId, key, request), "Chưa xác minh được kết quả hủy.")
+    }
+
+    suspend fun getClinicalOrderOptions(id: Long, search: String) = safeCall {
+        handleResponse(api.getClinicalOrderOptions(id, search), "Không đọc được danh mục dịch vụ.")
+    }
+
+    suspend fun createClinicalOrder(id: Long, key: String, request: CreateClinicalOrderDto) = safeCall {
+        handleResponse(api.createClinicalOrder(id, key, request), "Chưa xác minh được chỉ định.")
     }
 
     suspend fun getPrescriptions(encounterId: Long): ApiResult<List<PrescriptionResponseDto>> = safeCall {

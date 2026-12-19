@@ -27,8 +27,8 @@ import com.example.suncareclinic.ui.theme.SuncareTheme
 
 @Composable
 fun SuncareLoadingView(
-    message: String = "Đang tải dữ liệu...",
     modifier: Modifier = Modifier,
+    message: String = "Đang tải dữ liệu...",
 ) {
     val colors = SuncareTheme.colors
     SuncareCard(
@@ -102,10 +102,10 @@ fun SuncareEmptyView(
 
 @Composable
 fun SuncareErrorView(
-    title: String = "Không thể tải dữ liệu",
     message: String,
-    onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    title: String = "Không thể tải dữ liệu",
+    onRetry: (() -> Unit)? = null,
 ) {
     val colors = SuncareTheme.colors
     Surface(

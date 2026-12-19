@@ -40,7 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +70,8 @@ import com.example.suncareclinic.ui.components.suncarePageWidth
 import com.example.suncareclinic.ui.screens.appointment.DoctorAppointmentsScreen
 import com.example.suncareclinic.ui.screens.appointment.DoctorAppointmentsViewModel
 import com.example.suncareclinic.ui.screens.appointment.OnsiteSearchScreen
+import com.example.suncareclinic.ui.screens.appointment.OnlineBookingScreen
+import com.example.suncareclinic.ui.screens.appointment.OnlineBookingViewModel
 import com.example.suncareclinic.ui.screens.appointment.OnsiteSearchViewModel
 import com.example.suncareclinic.ui.screens.appointment.PatientAppointmentsScreen
 import com.example.suncareclinic.ui.screens.appointment.PatientAppointmentsViewModel
@@ -128,6 +130,7 @@ fun SignedInShell(
     }
 
     var currentTabName by rememberSaveable { mutableStateOf(AppTab.Home.name) }
+    var showOnlineSearch by rememberSaveable(account.accountId) { mutableStateOf(false) }
     val currentTab = tabs.firstOrNull { it.name == currentTabName } ?: AppTab.Home
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -135,7 +138,7 @@ fun SignedInShell(
         key = "profile_${account.accountId}",
         factory = ProfileViewModel.Factory(profileRepository, onSessionExpired),
     )
-    val profileState by profileViewModel.uiState.collectAsState()
+    val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier
@@ -195,8 +198,17 @@ fun SignedInShell(
                     key = "onsite_search_${account.accountId}",
                     factory = OnsiteSearchViewModel.Factory(onsiteAppointmentRepository, onSessionExpired),
                 )
-                val searchState by searchViewModel.uiState.collectAsState()
-                OnsiteSearchScreen(
+                val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
+                if (showOnlineSearch) {
+                    val onlineBookingViewModel: OnlineBookingViewModel = viewModel(
+                        key = "online_booking_${account.accountId}",
+                        factory = OnlineBookingViewModel.factory(onsiteAppointmentRepository),
+                    )
+                    OnlineBookingScreen(
+                        onlineBookingViewModel, searchState.options, searchViewModel::loadOptions, innerPadding,
+                        onBack = { showOnlineSearch = false }, onSessionExpired = onSessionExpired,
+                    )
+                } else OnsiteSearchScreen(
                     state = searchState,
                     contentPadding = innerPadding,
                     onReloadOptions = searchViewModel::loadOptions,
@@ -215,6 +227,7 @@ fun SignedInShell(
                     onSymptomsChange = searchViewModel::updateSymptoms,
                     onConfirmBooking = searchViewModel::submitBooking,
                     onStartNewSearch = searchViewModel::startNewSearchAfterBooking,
+                    onOpenOnline = { showOnlineSearch = true },
                 )
             }
 
@@ -227,7 +240,7 @@ fun SignedInShell(
                             onSessionExpired,
                         ),
                     )
-                    val appointmentsState by appointmentsViewModel.uiState.collectAsState()
+                    val appointmentsState by appointmentsViewModel.uiState.collectAsStateWithLifecycle()
                     PatientAppointmentsScreen(
                         state = appointmentsState,
                         contentPadding = innerPadding,
@@ -237,6 +250,8 @@ fun SignedInShell(
                         onRetryDetail = appointmentsViewModel::retryDetail,
                         onCloseDetail = appointmentsViewModel::closeDetail,
                         onNavigateToSearch = { currentTabName = AppTab.Search.name },
+                        onlineRepository = onsiteAppointmentRepository,
+                        onSessionExpired = onSessionExpired,
                     )
                 } else {
                     val doctorAppointmentsViewModel: DoctorAppointmentsViewModel = viewModel(
@@ -246,7 +261,7 @@ fun SignedInShell(
                             onSessionExpired,
                         ),
                     )
-                    val doctorState by doctorAppointmentsViewModel.uiState.collectAsState()
+                    val doctorState by doctorAppointmentsViewModel.uiState.collectAsStateWithLifecycle()
                     DoctorAppointmentsScreen(
                         state = doctorState,
                         contentPadding = innerPadding,
@@ -257,6 +272,8 @@ fun SignedInShell(
                         onOpenAppointmentDetail = doctorAppointmentsViewModel::openAppointmentDetail,
                         onRetryAppointmentDetail = doctorAppointmentsViewModel::retryAppointmentDetail,
                         onCloseAppointmentDetail = doctorAppointmentsViewModel::closeAppointmentDetail,
+                        onlineRepository = onsiteAppointmentRepository,
+                        onSessionExpired = onSessionExpired,
                         onSelectTimetableRange = doctorAppointmentsViewModel::selectTimetableRange,
                         onToggleShiftSlots = doctorAppointmentsViewModel::toggleShiftSlots,
                         onRetryShiftSlots = doctorAppointmentsViewModel::loadShiftSlots,
@@ -275,7 +292,7 @@ fun SignedInShell(
                         onSessionExpired,
                     ),
                 )
-                val encountersState by encountersViewModel.uiState.collectAsState()
+                val encountersState by encountersViewModel.uiState.collectAsStateWithLifecycle()
                 DoctorEncountersScreen(
                     state = encountersState,
                     doctorEncounterRepository = doctorEncounterRepository,
@@ -435,7 +452,7 @@ private fun OverviewTab(
 
         item {
             SuncareCard {
-                SuncareSectionHeading("Tài khoản", "Mã tài khoản: #${account.accountId}")
+                SuncareSectionHeading("Tài khoản", description = "Mã tài khoản: #${account.accountId}")
                 Text(account.loginName, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                 Spacer(modifier = Modifier.height(12.dp))
                 FlowRow(

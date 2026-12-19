@@ -1,5 +1,7 @@
 package com.example.suncareclinic.ui.screens.appointment
 
+import com.example.suncareclinic.data.repository.OnsiteAppointmentRepository
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +70,8 @@ fun PatientAppointmentsScreen(
     onRetryDetail: () -> Unit,
     onCloseDetail: () -> Unit,
     onNavigateToSearch: () -> Unit,
+    onlineRepository: OnsiteAppointmentRepository,
+    onSessionExpired: () -> Unit,
 ) {
     val colors = SuncareTheme.colors
     val filtered = state.filteredItems
@@ -200,6 +204,10 @@ fun PatientAppointmentsScreen(
                 error = state.detailError,
                 onRetry = onRetryDetail,
                 onClose = onCloseDetail,
+                onlineActions = { detail ->
+                    OnlineAppointmentActions(detail, onlineRepository, doctor = false, onSessionExpired = onSessionExpired,
+                        onCancelled = { onCloseDetail(); onRefresh() })
+                },
             )
         }
     }
@@ -228,6 +236,7 @@ private fun AppointmentDetailSheetContent(
     error: String?,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    onlineActions: @Composable (AppointmentScheduleDetailDto) -> Unit,
 ) {
     val colors = SuncareTheme.colors
 
@@ -255,6 +264,7 @@ private fun AppointmentDetailSheetContent(
             }
 
             detail != null -> {
+                onlineActions(detail)
                 val apptStatus = appointmentStatusBadge(detail.appointmentStatus)
                 val encStatus = detail.encounterStatus?.let { encounterStatusBadge(it) }
 
